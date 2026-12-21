@@ -685,6 +685,76 @@ th{background:#fff3c4;color:var(--ink)}
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
+const MAX_PHOTO_CHARS = 12 * 1024 * 1024;
+const MAX_IMPORT_CHARS = 256 * 1024 * 1024;
+const MAX_RECORD_CHARS = 1024 * 1024;
+const MAX_IMPORT_RECORDS = 50000;
+const MAX_IMPORT_PHOTOS = 5000;
+const SAFE_RECORD_ID = /^[^\u0000-\u001F\u007F\\]{1,128}$/u;
+const FORBIDDEN_KEYS = new Set(["__proto__", "prototype", "constructor", "then"]);
+function isSafePhotoData(value) {
+  if (typeof value !== "string" || value.length > MAX_PHOTO_CHARS) return false;
+  const m = /^data:image\/(jpeg|png|webp|gif);base64,([A-Za-z0-9+/]+={0,2})$/.exec(value);
+  if (!m) return false;
+  const b64 = m[2];
+  if (b64.length % 4 === 1 || b64.length < 16) return false;
+  let head;
+  try { head = atob(b64.slice(0, 24)); } catch (e) { return false; }
+  if (m[1] === "jpeg") return head.charCodeAt(0) === 0xFF && head.charCodeAt(1) === 0xD8 && head.charCodeAt(2) === 0xFF;
+  if (m[1] === "png") return head.slice(0, 8) === "\x89PNG\r\n\x1a\n";
+  if (m[1] === "gif") return head.slice(0, 6) === "GIF87a" || head.slice(0, 6) === "GIF89a";
+  if (m[1] === "webp") return head.slice(0, 4) === "RIFF" && head.slice(8, 12) === "WEBP";
+  return false;
+}
+function safeRecordValue(value, depth, seen) {
+  if (depth > 8) return false;
+  if (value === null) return true;
+  const t = typeof value;
+  if (t === "string") return value.length <= 200000;
+  if (t === "number") return Number.isFinite(value);
+  if (t === "boolean") return true;
+  if (t === "undefined") return false;
+  if (Array.isArray(value)) {
+    if (value.length > 5000) return false;
+    if (seen.has(value)) return false;
+    seen.add(value);
+    return value.every(v => safeRecordValue(v, depth + 1, seen));
+  }
+  if (t === "object") {
+    if (seen.has(value)) return false;
+    seen.add(value);
+    const keys = Object.keys(value);
+    if (keys.length > 500) return false;
+    for (const key of keys) {
+      if (FORBIDDEN_KEYS.has(key) || key.length > 200) return false;
+      if (!safeRecordValue(value[key], depth + 1, seen)) return false;
+    }
+    return true;
+  }
+  return false;
+}
+function isSafeRecordId(id) { return typeof id === "string" && id !== "." && id !== ".." && SAFE_RECORD_ID.test(id) && !FORBIDDEN_KEYS.has(id); }
+function isSafeImportRecord(col, obj) {
+  if (!obj || typeof obj !== "object" || Array.isArray(obj)) return false;
+  if (!isSafeRecordId(obj.id)) return false;
+  if (obj.createdAt !== undefined && !(typeof obj.createdAt === "number" && Number.isFinite(obj.createdAt))) return false;
+  if (obj.updatedAt !== undefined && !(typeof obj.updatedAt === "number" && Number.isFinite(obj.updatedAt))) return false;
+  if (!safeRecordValue(obj, 0, new Set())) return false;
+  try { return JSON.stringify(obj).length <= MAX_RECORD_CHARS; } catch (e) { return false; }
+}
+function withSave(record, promise) {
+  if (record && typeof record === "object") {
+    Object.defineProperty(record, "then", {
+      configurable: true,
+      value: (resolve, reject) => Promise.resolve(promise).then(() => {
+        const copy = {};
+        for (const key of Object.keys(record)) if (key !== "then") copy[key] = record[key];
+        resolve(copy);
+      }, reject)
+    });
+  }
+  return record;
+}
 const pad = n => String(n).padStart(2, "0");
 const ymd = d => { d = new Date(d); return d.getFullYear() + "-" + pad(d.getMonth()+1) + "-" + pad(d.getDate()); };
 const today = () => ymd(new Date());
@@ -820,40 +890,176 @@ const PHASES = [
 /* ====================== 数据层（本机 IndexedDB，按记录保存修改时间，便于以后接云同步） ====================== */
 const DB = (() => {
   const mem = {}; let idb = null; let persistent = true;
+  let writeChain = Promise.resolve(); let writeError = null;
   const COLS = ["progress","customKp","mistakes","exams","sessions","materials","schools","todos","meta","mentor"];
   COLS.forEach(c => mem[c] = {});
+  function showFailure(err) {
+    if (typeof document === "undefined") return;
+    let node = document.getElementById("storage-warning");
+    if (!node) {
+      node = document.createElement("div");
+      node.id = "storage-warning";
+      node.style.cssText = "position:fixed;inset:0 0 auto;z-index:999999;padding:16px;background:#941212;color:white";
+      document.body.append(node);
+    }
+    const detail = err ? "（" + String(err.message || err).slice(0, 120) + "）" : "";
+    node.textContent = "本机数据库读写失败。请先导出备份，检查剩余磁盘空间，暂勿退出或同步。" + detail;
+  }
+  function reportFailure(err) { persistent = false; showFailure(err); }
   function open() {
     return new Promise(res => {
       try {
         const r = indexedDB.open("kaoyan-desk-community", 1);
         r.onupgradeneeded = () => { const d = r.result; d.createObjectStore("docs", { keyPath: "key" }); d.createObjectStore("photos", { keyPath: "id" }); };
         r.onsuccess = () => { idb = r.result; res(true); };
-        r.onerror = () => { persistent = false; res(false); };
-        r.onblocked = () => { persistent = false; res(false); };
-      } catch (e) { persistent = false; res(false); }
+        r.onerror = () => { reportFailure(r.error); res(false); };
+        r.onblocked = () => { reportFailure(new Error("数据库被其他页面占用")); res(false); };
+      } catch (e) { reportFailure(e); res(false); }
     });
   }
   function tx(store, mode) { return idb.transaction(store, mode).objectStore(store); }
   async function load() {
     if (!idb) return;
-    await new Promise(res => { try { const q = tx("docs","readonly").getAll(); q.onsuccess = () => { for (const r of q.result) { (mem[r.col] ||= {})[r.data.id] = r.data; } res(); }; q.onerror = () => res(); } catch (e) { res(); } });
+    await new Promise(res => {
+      try {
+        const q = tx("docs","readonly").getAll();
+        q.onsuccess = () => { for (const r of q.result) { if (r && r.col && r.data && r.data.id) (mem[r.col] ||= {})[r.data.id] = r.data; } res(); };
+        q.onerror = () => { reportFailure(q.error); res(); };
+      } catch (e) { reportFailure(e); res(); }
+    });
   }
-  function write(col, obj) { if (!idb) return; try { tx("docs","readwrite").put({ key: col + "/" + obj.id, col, data: obj }); } catch (e) {} }
+  function plain(obj) { return JSON.parse(JSON.stringify(obj)); }
+  function enqueue(task) {
+    const run = writeChain.then(task);
+    writeChain = run.catch(err => { writeError = err; reportFailure(err); });
+    return run;
+  }
+  function write(col, obj) {
+    if (!idb) return Promise.resolve();
+    const data = plain(obj);
+    return enqueue(() => new Promise((res, reject) => {
+      let t;
+      try {
+        t = idb.transaction("docs", "readwrite");
+        t.oncomplete = () => res();
+        t.onerror = () => reject(t.error || new Error("数据库写入失败"));
+        t.onabort = () => reject(t.error || new Error("数据库写入中止"));
+        t.objectStore("docs").put({ key: col + "/" + obj.id, col, data });
+      } catch (e) { reject(e); }
+    }));
+  }
+  function writePhoto(id, data) {
+    return enqueue(() => new Promise((res, reject) => {
+      let t;
+      try {
+        t = idb.transaction("photos", "readwrite");
+        t.oncomplete = () => res();
+        t.onerror = () => reject(t.error || new Error("照片写入失败"));
+        t.onabort = () => reject(t.error || new Error("照片写入中止"));
+        t.objectStore("photos").put({ id, data });
+      } catch (e) { reject(e); }
+    }));
+  }
   return {
     async init() { await open(); await load(); },
     get persistent() { return persistent && !!idb; },
     all(col) { return Object.values(mem[col] || {}).filter(x => !x.deleted); },
     raw(col) { return Object.values(mem[col] || {}); },
     get(col, id) { const x = (mem[col] || {})[id]; return x && !x.deleted ? x : null; },
-    put(col, obj) { obj.id ||= uid(); obj.createdAt ||= Date.now(); obj.updatedAt = Date.now(); (mem[col] ||= {})[obj.id] = obj; write(col, obj); return obj; },
-    del(col, id) { const x = (mem[col] || {})[id]; if (!x) return; x.deleted = true; x.updatedAt = Date.now(); write(col, x); },
-    merge(col, obj) { const cur = (mem[col] ||= {})[obj.id]; if (!cur || (obj.updatedAt || 0) > (cur.updatedAt || 0)) { mem[col][obj.id] = obj; write(col, obj); } },
+    put(col, obj) {
+      if (!Object.hasOwn(mem, col) || col === "__photos") throw new Error("无效集合");
+      obj.id ||= uid(); obj.createdAt ||= Date.now(); obj.updatedAt = Date.now();
+      (mem[col] ||= {})[obj.id] = obj;
+      return withSave(obj, write(col, obj));
+    },
+    del(col, id) {
+      const x = (mem[col] || {})[id]; if (!x) return;
+      x.deleted = true; x.updatedAt = Date.now();
+      return write(col, x);
+    },
+    merge(col, obj) {
+      if (!obj || !isSafeRecordId(obj.id)) throw new Error("无效记录");
+      const cur = (mem[col] ||= {})[obj.id];
+      if (!cur || (obj.updatedAt || 0) > (cur.updatedAt || 0)) { mem[col][obj.id] = obj; return write(col, obj); }
+    },
+    async flush() {
+      await writeChain;
+      if (writeError) { const err = writeError; writeError = null; throw err; }
+    },
     cols: COLS,
-    photoPut(id, data) { if (!idb) { mem.__photos ||= {}; mem.__photos[id] = data; return Promise.resolve(); } return new Promise(res => { try { const q = tx("photos","readwrite").put({ id, data }); q.onsuccess = res; q.onerror = res; } catch (e) { res(); } }); },
-    photoGet(id) { if (!idb) return Promise.resolve((mem.__photos || {})[id] || null); return new Promise(res => { try { const q = tx("photos","readonly").get(id); q.onsuccess = () => res(q.result ? q.result.data : null); q.onerror = () => res(null); } catch (e) { res(null); } }); },
-    photoAll() { if (!idb) return Promise.resolve(Object.entries(mem.__photos || {}).map(([id, data]) => ({ id, data }))); return new Promise(res => { try { const q = tx("photos","readonly").getAll(); q.onsuccess = () => res(q.result); q.onerror = () => res([]); } catch (e) { res([]); } }); },
-    photoClear() { if (!idb) { mem.__photos = {}; return Promise.resolve(); } return new Promise(res => { try { const q = tx("photos","readwrite").clear(); q.onsuccess = res; q.onerror = res; } catch (e) { res(); } }); },
-    clearAll() { COLS.forEach(c => mem[c] = {}); if (idb) { try { tx("docs","readwrite").clear(); tx("photos","readwrite").clear(); } catch (e) {} } },
+    async importAll(records, photos) {
+      const applyMem = () => {
+        for (const r of records) (mem[r.col] ||= {})[r.obj.id] = r.obj;
+        for (const p of photos) (mem.__photos ||= {})[p.id] = p.data;
+      };
+      if (!idb) { applyMem(); return; }
+      const docs = records.map(r => ({ key: r.col + "/" + r.obj.id, col: r.col, data: plain(r.obj) }));
+      const imgs = photos.map(p => ({ id: p.id, data: p.data }));
+      return enqueue(() => new Promise((res, reject) => {
+        let t;
+        try {
+          t = idb.transaction(["docs", "photos"], "readwrite");
+          t.oncomplete = () => { applyMem(); res(); };
+          t.onerror = () => reject(t.error || new Error("导入事务失败"));
+          t.onabort = () => reject(t.error || new Error("导入事务中止"));
+          const ds = t.objectStore("docs"); for (const d of docs) ds.put(d);
+          const ps = t.objectStore("photos"); for (const p of imgs) ps.put(p);
+        } catch (e) { try { if (t) t.abort(); } catch (_) {} reject(e); }
+      }));
+    },
+    photoPut(id, data) {
+      if (!isSafeRecordId(id)) return Promise.reject(new Error("图片编号不合法"));
+      if (!isSafePhotoData(data)) return Promise.reject(new Error("图片数据不合法"));
+      if (!idb) { mem.__photos ||= {}; mem.__photos[id] = data; return Promise.resolve(); }
+      return writePhoto(id, data);
+    },
+    photoGet(id) {
+      if (!idb) return Promise.resolve((mem.__photos || {})[id] || null);
+      return new Promise(res => {
+        try {
+          const q = tx("photos","readonly").get(id);
+          q.onsuccess = () => res(q.result ? q.result.data : null);
+          q.onerror = () => { reportFailure(q.error); res(null); };
+        } catch (e) { reportFailure(e); res(null); }
+      });
+    },
+    photoAll() {
+      if (!idb) return Promise.resolve(Object.entries(mem.__photos || {}).map(([id, data]) => ({ id, data })));
+      return new Promise(res => {
+        try {
+          const q = tx("photos","readonly").getAll();
+          q.onsuccess = () => res(q.result);
+          q.onerror = () => { reportFailure(q.error); res([]); };
+        } catch (e) { reportFailure(e); res([]); }
+      });
+    },
+    photoClear() {
+      if (!idb) { mem.__photos = {}; return Promise.resolve(); }
+      return enqueue(() => new Promise((res, reject) => {
+        let t;
+        try {
+          t = idb.transaction("photos", "readwrite");
+          t.oncomplete = () => res();
+          t.onerror = () => reject(t.error || new Error("照片清理失败"));
+          t.onabort = () => reject(t.error || new Error("照片清理中止"));
+          t.objectStore("photos").clear();
+        } catch (e) { reject(e); }
+      }));
+    },
+    clearAll() {
+      COLS.forEach(c => mem[c] = {});
+      if (!idb) { mem.__photos = {}; return Promise.resolve(); }
+      return enqueue(() => new Promise((res, reject) => {
+        let t;
+        try {
+          t = idb.transaction(["docs", "photos"], "readwrite");
+          t.oncomplete = () => res();
+          t.onerror = () => reject(t.error || new Error("清空数据库失败"));
+          t.onabort = () => reject(t.error || new Error("清空数据库中止"));
+          t.objectStore("docs").clear(); t.objectStore("photos").clear();
+        } catch (e) { reject(e); }
+      }));
+    },
   };
 })();
 
@@ -1012,7 +1218,7 @@ const THEME_KEYS = Object.keys(THEMES);
 const PHOTO_DIR = "photos/";
 function tk() { return THEMES[S().theme] ? S().theme : "shore"; }
 function theme() { return THEMES[tk()]; }
-function photoCSS(k, n) { k = k || tk(); if (heroPhoto && n === 1 && k === tk()) return "url('" + heroPhoto + "')"; return "linear-gradient(135deg, transparent 40%, #fff 100%)"; }
+function photoCSS(k, n) { k = k || tk(); if (heroPhoto && isSafePhotoData(heroPhoto) && n === 1 && k === tk()) return "url('" + heroPhoto + "')"; return "linear-gradient(135deg, transparent 40%, #fff 100%)"; }
 function emblem(k) { k = k || tk(); const t = THEMES[k]; return '<span class="emblem"><span>' + esc(t.short) + "</span>" + (t.logo ? '<img data-fallback src="' + PHOTO_DIR + k + '-logo.png" alt="' + esc(t.name) + '校徽" style="position:absolute;inset:0;background:#fff">' : "") + "</span>"; }
 function markW(k) { k = k || tk(); return THEMES[k].logo ? '<div class="mark" aria-hidden="true"><img data-fallback src="' + PHOTO_DIR + k + '-logo-w.png" alt=""></div>' : ""; }
 function fixImgs() { document.querySelectorAll("img[data-fallback]").forEach(img => { const bad = () => img.remove(); if (img.complete && !img.naturalWidth) bad(); else img.addEventListener("error", bad, { once: true }); }); }
@@ -1024,7 +1230,7 @@ function applyTheme() {
   r.setProperty("--b", t.t1); r.setProperty("--b2", t.t2); r.setProperty("--t3", t.t3);
   const m = document.querySelector('meta[name="theme-color"]'); if (m) m.content = t.t1;
 }
-async function loadHeroPhoto() { heroPhoto = S().bgKey ? await DB.photoGet(S().bgKey) : null; }
+async function loadHeroPhoto() { const d = S().bgKey ? await DB.photoGet(S().bgKey) : null; heroPhoto = isSafePhotoData(d) ? d : null; }
 
 /* ====================== 导航 ====================== */
 const ICONS = {
@@ -1530,7 +1736,7 @@ function kpSuggest(subj, sel) { const ks = allKps(subj); const recent = DB.all("
 function sheetMistake() {
   const d = ui.draft; d.imp ??= 1; d.redo ||= 2;
   openSheet(sheetHead("拍一道错题") + '<div class="form">' +
-    (d.photo ? '<img class="photo-prev" src="' + d.photo + '" alt="题目照片预览"><div class="row"><button class="btn sm" data-act="pickPhoto" data-cap="1">重拍</button><button class="btn sm" data-act="pickPhoto">换一张</button></div>' : '<div class="row"><button class="btn pri lg" data-act="pickPhoto" data-cap="1">拍照</button><button class="btn lg" data-act="pickPhoto">从相册选</button></div><p class="small muted" style="margin:0">拍第一遍做错的样子就好。也可以不拍照，只写文字。</p>') +
+    (d.photo && isSafePhotoData(d.photo) ? '<img class="photo-prev" src="' + d.photo + '" alt="题目照片预览"><div class="row"><button class="btn sm" data-act="pickPhoto" data-cap="1">重拍</button><button class="btn sm" data-act="pickPhoto">换一张</button></div>' : '<div class="row"><button class="btn pri lg" data-act="pickPhoto" data-cap="1">拍照</button><button class="btn lg" data-act="pickPhoto">从相册选</button></div><p class="small muted" style="margin:0">拍第一遍做错的样子就好。也可以不拍照，只写文字。</p>') +
     '<div class="subj-pick">' + SK.map(s => '<button class="c-' + s + (d.subj === s ? " on" : "") + '" data-act="dSubj" data-s="' + s + '">' + SUBJ[s].name + "</button>").join("") + "</div>" +
     '<div class="f"><span class="small muted" style="font-weight:650">范围（知识点）</span><div class="chips">' + kpSuggest(d.subj, d.kpId).map(k => '<button class="' + (d.kpId === k.id ? "on" : "") + '" data-act="dKpPick" data-id="' + esc(k.id) + '">' + esc(k.name) + "</button>").join("") + '</div><select id="dKp" style="margin-top:6px">' + kpOptions(d.subj, d.kpId) + "</select></div>" +
     '<div class="grid g2" style="gap:12px"><div class="f"><span class="small muted" style="font-weight:650">重要程度</span><div class="chips">' + IMP.map((n, i) => '<button class="' + (d.imp === i ? "on" : "") + '" data-act="dImp" data-v="' + i + '">' + stars(i) + " " + n + "</button>").join("") + '</div><span class="small muted">按遗忘曲线推送 ' + MI_TXT[d.imp ?? 1].split("：")[1] + '</span></div><div class="f"><span class="small muted" style="font-weight:650">要刷几遍</span><div class="chips">' + REDO.map(([v, n]) => '<button class="' + (String(d.redo) === v ? "on" : "") + '" data-act="dRedo" data-v="' + v + '">' + n + "</button>").join("") + "</div></div></div>" +
@@ -1546,7 +1752,20 @@ async function sheetMistakeView(id) {
     (m.note ? '<div class="note-banner" style="color:var(--fg);white-space:pre-wrap">' + esc(m.note) + "</div>" : "") +
     '<div class="small muted">' + mPlanTxt(m) + (mLog(m).length ? "　已刷 " + mLog(m).length + " 次：" + mLog(m).map(x => x.l + (x.ok ? "✓" : "✗")).join(" ") : "") + '<br>' + MI_TXT[impOf(m)] + "</div>" +
     '<div class="row"><button class="btn ' + (m.mastered ? "" : "pri") + '" data-act="mToggle" data-id="' + m.id + '">' + (m.mastered ? "标记为未弄懂" : "标记为已弄懂") + '</button><button class="btn danger" data-act="mDelAsk" data-id="' + m.id + '">删除</button></div><div id="mConfirm"></div>');
-  if (m.photoId) { const d = await DB.photoGet(m.photoId); const el = $("#mPhoto"); if (el) el.innerHTML = d ? '<img class="photo-full" src="' + d + '" alt="题目照片">' : '<div class="empty">图片不可用</div>'; }
+  if (m.photoId) {
+    const d = await DB.photoGet(m.photoId); const el = $("#mPhoto");
+    if (el && el.isConnected) {
+      if (isSafePhotoData(d)) {
+        const img = document.createElement("img");
+        img.className = "photo-full"; img.alt = "题目照片"; img.src = d;
+        el.replaceChildren(img);
+      } else {
+        const empty = document.createElement("div");
+        empty.className = "empty"; empty.textContent = "图片不可用";
+        el.replaceChildren(empty);
+      }
+    }
+  }
 }
 
 /* ---------- 可打印错题本 ---------- */
@@ -1570,7 +1789,7 @@ function mpBlock(m, i, img) {
     ["二刷", "三刷"].slice(0, r3 ? 2 : 1).map((lb, j) => { const lg = mLog(m)[j]; const pl = mPlan(m).find(x => x.l === lb); return '<div class="mp-box"><b>' + lb + " · " + (lg ? lg.d.slice(5).replace("-", ".") + " 已刷 " + (lg.ok ? "对 ☑ 错 □" : "对 □ 错 ☑") : (pl ? "推送 " + pl.d.slice(5).replace("-", ".") + "　" : "日期＿＿＿ ") + "对 □ 错 □") + "</b>错在哪：<div class=\"ln\"></div></div>"; }).join("") + "</div></div>" +
     '<div class="mp-redo" style="--rh:' + (m.subj === "eng" || m.subj === "pol" ? 150 : 260) + 'px"><span>重做区</span></div></div>';
 }
-async function mpData() { const list = mpList(); const imgs = []; for (const m of list) imgs.push(m.photoId ? await DB.photoGet(m.photoId) : null); return { list, imgs }; }
+async function mpData() { const list = mpList(); const imgs = []; for (const m of list) { const d = m.photoId ? await DB.photoGet(m.photoId) : null; imgs.push(isSafePhotoData(d) ? d : null); } return { list, imgs }; }
 function mpVars() { const r = document.documentElement.style; const b = r.getPropertyValue("--b") || "#6a1b7e"; return "--pb:" + b + ";--pbs:" + mixHex(theme().t1, .1); }
 async function exportMistakes(kind) {
   const out = $("#mpOut"); if (out) out.innerHTML = "";
@@ -1603,7 +1822,7 @@ async function exportMistakes(kind) {
 }
 
 async function fillPhotos() {
-  for (const el of document.querySelectorAll("[data-photo]")) { const id = el.dataset.photo; if (!id) continue; const d = await DB.photoGet(id); if (d && el.isConnected) { el.innerHTML = ""; const img = new Image(); img.src = d; img.alt = "题目照片"; el.appendChild(img); } else if (el.isConnected) el.textContent = "图片不可用"; }
+  for (const el of document.querySelectorAll("[data-photo]")) { const id = el.dataset.photo; if (!id) continue; const d = await DB.photoGet(id); if (isSafePhotoData(d) && el.isConnected) { el.replaceChildren(); const img = document.createElement("img"); img.src = d; img.alt = "题目照片"; el.appendChild(img); } else if (el.isConnected) el.textContent = "图片不可用"; }
 }
 
 /* ====================== 页面：复习 ====================== */
@@ -1850,7 +2069,7 @@ function sheetExam() {
     '<input type="text" id="eYear" value="' + esc(d.year || "") + '" placeholder="' + (d.type === "真题" ? "哪一年，点上面就行" : "哪一套，例如 李林 卷 3") + '">' +
     '<div class="grid g2" style="gap:10px"><label class="f"><span>得分（满分 ' + SUBJ[d.subj].full + '）</span><input type="number" inputmode="numeric" id="eScore" min="0" max="' + SUBJ[d.subj].full + '" value="' + esc(d.score || "") + '"></label><label class="f"><span>做题日期</span><input type="date" id="eDate" value="' + (d.date || today()) + '"></label></div>' +
     '<details class="fold"' + (d.note || d.minutes ? " open" : "") + '><summary class="small muted">用时、备注、照片（可选）</summary><div class="form" style="margin-top:8px"><input type="number" inputmode="numeric" id="eMin" min="0" value="' + esc(d.minutes || "") + '" placeholder="用时（分钟），例如 180"><input type="text" id="eNote" value="' + esc(d.note || "") + '" placeholder="备注，例如 大题时间不够">' +
-    (d.photo ? '<img class="photo-prev" src="' + d.photo + '" alt="试卷照片">' : "") + '<div class="row"><button class="btn sm" data-act="pickPhoto" data-cap="1">拍试卷</button><button class="btn sm" data-act="pickPhoto">从相册选</button></div></div></details>' +
+    (d.photo && isSafePhotoData(d.photo) ? '<img class="photo-prev" src="' + d.photo + '" alt="试卷照片">' : "") + '<div class="row"><button class="btn sm" data-act="pickPhoto" data-cap="1">拍试卷</button><button class="btn sm" data-act="pickPhoto">从相册选</button></div></div></details>' +
     '<button class="btn pri lg" data-act="saveExam">保存</button></div>');
 }
 
@@ -2060,7 +2279,7 @@ function backupAllowed(col, record) {
 }
 async function doExport() {
   const docs = {}; DB.cols.forEach(c => docs[c] = DB.raw(c).filter(o => backupAllowed(c, o)));
-  const photos = await DB.photoAll();
+  const photos = (await DB.photoAll()).filter(p => p && isSafeRecordId(p.id) && isSafePhotoData(p.data));
   const json = JSON.stringify({ app: "kaoyan-desk", version: 1, exportedAt: new Date().toISOString(), docs, photos });
   const name = "考研工作台备份-" + today() + ".json";
   let saved = false;
@@ -2069,14 +2288,56 @@ async function doExport() {
   if (!saved && window.top === window) { try { const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([json], { type: "application/json" })); a.download = name; document.body.appendChild(a); a.click(); a.remove(); saved = true; toast("已导出备份"); } catch (e) {} }
   if (!saved) { const box = $("#exportBox"); if (box) { box.innerHTML = '<p class="small muted">这里不能直接下载。请复制下面的全部内容，保存成一个 .json 文件。</p><textarea id="exportText" rows="6" readonly></textarea><button class="btn sm" data-act="copyExport">复制</button>'; $("#exportText").value = json; } }
 }
-async function doImport(text) {
-  let data; try { data = JSON.parse(text); } catch (e) { toast("文件格式不对，请选择导出的 .json 备份"); return; }
-  if (!data || data.app !== "kaoyan-desk" || !data.docs) { toast("这不是考研工作台的备份文件"); return; }
-  let n = 0; for (const c of DB.cols) for (const o of data.docs[c] || []) { if (o && o.id && backupAllowed(c, o)) { DB.merge(c, o); n++; } }
-  for (const p of data.photos || []) if (p && p.id && typeof p.data === "string" && p.data.startsWith("data:image/")) await DB.photoPut(p.id, p.data);
-  toast("已导入 " + n + " 条记录"); render();
+function validateBackup(data) {
+  if (!data || typeof data !== "object" || Array.isArray(data)) throw new Error("备份结构不对");
+  if (data.app !== "kaoyan-desk" || !data.docs || typeof data.docs !== "object" || Array.isArray(data.docs)) throw new Error("这不是考研工作台的备份文件");
+  const records = []; let total = 0;
+  for (const col of DB.cols) {
+    const list = data.docs[col];
+    if (list === undefined) continue;
+    if (!Array.isArray(list) || list.length > MAX_IMPORT_RECORDS) throw new Error("备份中的 " + col + " 记录格式不正确");
+    for (const obj of list) {
+      if (!obj || typeof obj !== "object" || Array.isArray(obj)) throw new Error("备份中的 " + col + " 记录格式不正确");
+      if (!backupAllowed(col, obj)) continue;
+      if (!isSafeImportRecord(col, obj)) throw new Error("备份中的 " + col + " 记录内容不合法");
+      records.push({ col, obj }); total++;
+      if (total > MAX_IMPORT_RECORDS) throw new Error("备份记录数量超过上限");
+    }
+  }
+  const photos = []; const list = data.photos === undefined ? [] : data.photos;
+  if (!Array.isArray(list) || list.length > MAX_IMPORT_PHOTOS) throw new Error("备份中的图片列表格式不正确");
+  for (const p of list) {
+    if (!p || typeof p !== "object" || !isSafeRecordId(p.id) || !isSafePhotoData(p.data)) throw new Error("备份中的图片数据不合法");
+    photos.push({ id: p.id, data: p.data });
+  }
+  return { records, photos };
 }
-$("#importFile").addEventListener("change", e => { const f = e.target.files[0]; e.target.value = ""; if (!f) return; const r = new FileReader(); r.onload = () => doImport(r.result); r.readAsText(f); });
+async function doImport(text) {
+  if (typeof text !== "string" || text.length > MAX_IMPORT_CHARS) { toast("备份文件太大，已取消导入"); return; }
+  let data; try { data = JSON.parse(text); } catch (e) { toast("文件格式不对，请选择导出的 .json 备份"); return; }
+  let parsed;
+  try { parsed = validateBackup(data); } catch (e) { toast("备份文件未通过检查：" + (e && e.message ? e.message : "格式不正确")); return; }
+  const current = {}; for (const col of DB.cols) current[col] = new Map(DB.raw(col).map(o => [o.id, o]));
+  const records = parsed.records.filter(r => { const cur = current[r.col].get(r.obj.id); return !cur || (r.obj.updatedAt || 0) > (cur.updatedAt || 0); });
+  try {
+    await DB.importAll(records, parsed.photos);
+    await DB.flush();
+  } catch (e) {
+    toast("导入失败，原有数据未改动。请检查存储空间后重试");
+    return;
+  }
+  toast("已导入 " + records.length + " 条记录" + (parsed.photos.length ? "、" + parsed.photos.length + " 张照片" : ""));
+  render();
+}
+$("#importFile").addEventListener("change", e => {
+  const f = e.target.files[0]; e.target.value = "";
+  if (!f) return;
+  if (f.size > MAX_IMPORT_CHARS) { toast("备份文件太大（上限 256MB），已取消导入"); return; }
+  const r = new FileReader();
+  r.onerror = () => toast("读取备份文件失败，请检查文件是否损坏");
+  r.onload = () => doImport(r.result);
+  r.readAsText(f);
+});
 
 /* ====================== 多端同步（腾讯云 CloudBase） ======================
    云数据库集合 kaoyan_sync：文档 <uid>_data（全部记录，gzip，可选加密）+ <uid>_p_<照片id>（每张照片一个文档，只传一次）
@@ -2085,9 +2346,16 @@ const SYNC = (() => {
   const LOCAL_ONLY = { meta: ["syncCfg", "syncState", "timer", "bulkSeen"] };
   const COL = "kaoyan_sync";
   let busy = false, timer = null, keyCache = null, app = null, appKey = "", uid = "";
+  let cred = { pass: "", secret: "" };
   const cfg = () => DB.get("meta", "syncCfg");
   const st = () => DB.get("meta", "syncState") || { id: "syncState" };
   const setSt = p => DB.put("meta", { ...st(), ...p, id: "syncState" });
+  const hasCred = () => !!cred.pass;
+  function setCred(pass, secret) {
+    if (typeof pass === "string" && pass) cred.pass = pass;
+    if (typeof secret === "string" && secret) cred.secret = secret;
+  }
+  function clearCred() { cred = { pass: "", secret: "" }; keyCache = null; }
   const canSync = () => location.protocol.startsWith("http") && !/claude\.(ai|site)|claudeusercontent/.test(location.host);
   const errText = e => { const m = (e && (e.message || e.msg || e.code)) || String(e); return String(m); };
   function friendly(e) {
@@ -2108,7 +2376,8 @@ const SYNC = (() => {
     let s = null; try { s = await auth.getLoginState(); } catch (e) {}
     const who = s && s.user && (s.user.username || s.user.name);
     if (!s || !s.user || s.user.isAnonymous || (who && who !== c.user)) {
-      const r = await auth.signInWithPassword({ username: c.user, password: c.pass });
+      if (!cred.pass) throw new Error("需要重新输入同步密码");
+      const r = await auth.signInWithPassword({ username: c.user, password: cred.pass });
       if (r && r.error) throw new Error(friendly(r.error));
       s = await auth.getLoginState();
     }
@@ -2133,10 +2402,10 @@ const SYNC = (() => {
   async function gz(bytes) { if (!window.CompressionStream) return null; return new Uint8Array(await new Response(new Blob([bytes]).stream().pipeThrough(new CompressionStream("gzip"))).arrayBuffer()); }
   async function gunz(bytes) { if (!window.DecompressionStream) throw new Error("这个浏览器太旧，读不了云端数据，请升级系统"); return new Uint8Array(await new Response(new Blob([bytes]).stream().pipeThrough(new DecompressionStream("gzip"))).arrayBuffer()); }
   async function key(c) {
-    if (!c.secret) return null;
-    const id = c.user.trim().toLowerCase() + "\n" + c.secret; if (keyCache && keyCache.id === id) return keyCache.k;
+    if (!cred.secret) return null;
+    const id = c.user.trim().toLowerCase() + "\n" + cred.secret; if (keyCache && keyCache.id === id) return keyCache.k;
     const salt = new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode("kaoyan-desk:" + c.user.trim().toLowerCase())));
-    const raw = await crypto.subtle.importKey("raw", new TextEncoder().encode(c.secret), "PBKDF2", false, ["deriveKey"]);
+    const raw = await crypto.subtle.importKey("raw", new TextEncoder().encode(cred.secret), "PBKDF2", false, ["deriveKey"]);
     const k = await crypto.subtle.deriveKey({ name: "PBKDF2", salt, iterations: 150000, hash: "SHA-256" }, raw, { name: "AES-GCM", length: 256 }, false, ["encrypt", "decrypt"]);
     keyCache = { id, k }; return k;
   }
@@ -2168,7 +2437,7 @@ const SYNC = (() => {
 
   async function run(opts) {
     opts = opts || {};
-    const c = cfg(); if (!c || typeof c.env !== "string" || !c.env.trim()) { if (opts.manual) toast("请先填写自己的腾讯云环境 ID"); return false; } if (!c.user || !c.pass) { if (opts.manual) toast("请先填写用户名和密码"); return false; }
+    const c = cfg(); if (!c || typeof c.env !== "string" || !c.env.trim()) { if (opts.manual) toast("请先填写自己的腾讯云环境 ID"); return false; } if (!c.user || !cred.pass) { setSt({ error: "需要重新输入同步密码" }); if (opts.manual) toast("请重新输入同步密码"); paint(); return false; }
     if (!canSync()) { const m = "预览页面里不能同步，请用云开发给你的网址打开学习台"; setSt({ error: m }); if (opts.manual) toast(m); return false; }
     if (busy) return false; busy = true; paint();
     try {
@@ -2178,19 +2447,19 @@ const SYNC = (() => {
       if (raw) remote = JSON.parse(dec(await unpack(c, raw)));
       // 2) 合并进本机（同一条记录取修改时间更新的）
       let pulled = 0; const rIdx = {};
-      if (remote && remote.docs) for (const cn of DB.cols) for (const o of remote.docs[cn] || []) { if (!o || !o.id || !syncable(cn, o)) continue; rIdx[cn + "/" + o.id] = o.updatedAt || 0; const cur = DB.raw(cn).find(x => x.id === o.id); if (!cur || (o.updatedAt || 0) > (cur.updatedAt || 0)) { DB.merge(cn, o); pulled++; } }
+      if (remote && remote.docs) for (const cn of DB.cols) for (const o of remote.docs[cn] || []) { if (!isSafeImportRecord(cn, o) || !syncable(cn, o)) continue; rIdx[cn + "/" + o.id] = o.updatedAt || 0; const cur = DB.raw(cn).find(x => x.id === o.id); if (!cur || (o.updatedAt || 0) > (cur.updatedAt || 0)) { DB.merge(cn, o); pulled++; } }
       // 3) 照片：下载本机缺的，上传云端缺的
       const refs = new Set(); for (const cn of DB.cols) for (const o of DB.all(cn)) if (o.photoId) refs.add(o.photoId);
-      const local = new Set((await photoIds()).filter(id => refs.has(id))); const remoteP = new Set(((remote && remote.photos) || []).filter(id => refs.has(id)));
+      const local = new Set((await photoIds()).filter(id => refs.has(id))); const remoteP = new Set(((remote && remote.photos) || []).filter(id => isSafeRecordId(id) && refs.has(id)));
       let down = 0, up = 0;
-      for (const id of remoteP) if (!local.has(id)) { const b = await getDoc(col, "p_" + id); if (b) { const s = dec(await unpack(c, b)); if (s.startsWith("data:image/")) { await DB.photoPut(id, s); local.add(id); down++; } } }
+      for (const id of remoteP) if (!local.has(id)) { const b = await getDoc(col, "p_" + id); if (b) { const s = dec(await unpack(c, b)); if (isSafePhotoData(s)) { await DB.photoPut(id, s); local.add(id); down++; } } }
       const uploaded = new Set(remoteP);
-      for (const id of local) if (!remoteP.has(id)) { const d = await DB.photoGet(id); if (!d) continue; await putDoc(col, "p_" + id, await pack(c, enc(await shrinkForUpload(d)))); uploaded.add(id); up++; }
+      for (const id of local) if (!remoteP.has(id)) { const d = await DB.photoGet(id); if (!isSafePhotoData(d)) continue; await putDoc(col, "p_" + id, await pack(c, enc(await shrinkForUpload(d)))); uploaded.add(id); up++; }
       // 4) 本机有云端没有（或比云端新）的记录才上传，省流量
       const docs = localDocs();
       const newer = DB.cols.some(cn => docs[cn].some(o => !((cn + "/" + o.id) in rIdx) || (o.updatedAt || 0) > rIdx[cn + "/" + o.id]));
-      const needPush = !remote || newer || up > 0 || remoteP.size !== ((remote && remote.photos) || []).length || (!!c.secret !== !!remote.enc);
-      if (needPush) await putDoc(col, "data", await pack(c, enc(JSON.stringify({ app: "kaoyan-desk", v: 1, at: Date.now(), enc: !!c.secret, docs, photos: [...uploaded] }))));
+      const needPush = !remote || newer || up > 0 || remoteP.size !== ((remote && remote.photos) || []).length || (!!cred.secret !== !!remote.enc);
+      if (needPush) await putDoc(col, "data", await pack(c, enc(JSON.stringify({ app: "kaoyan-desk", v: 1, at: Date.now(), enc: !!cred.secret, docs, photos: [...uploaded] }))));
       setSt({ error: "", lastAt: Date.now(), lastPush: maxStamp(docs), info: "收到 " + pulled + " 条、照片 " + down + " 张；传出照片 " + up + " 张" + (needPush ? "，已更新云端" : "") });
       if (pulled || down) { applyTheme(); await loadHeroPhoto(); if (!ui.sheet) render(); }
       if (opts.manual) toast("同步完成");
@@ -2203,13 +2472,14 @@ const SYNC = (() => {
   function statusHTML() {
     const s = st(); const c = cfg();
     if (!c || !c.user) return '<span class="muted">还没有设置</span>';
+    if (!cred.pass) return '<span class="warn">需要重新输入同步密码</span>';
     if (busy) return '<span class="muted">正在同步…</span>';
     if (s.error) return '<span class="warn">没同步上：' + esc(s.error) + "</span>";
     if (s.lastAt) { const d = new Date(s.lastAt); return '<span class="muted">上次同步 ' + (ymd(d) === today() ? "今天 " : ymd(d) + " ") + pad(d.getHours()) + ":" + pad(d.getMinutes()) + "，" + esc(s.info || "") + "</span>"; }
     return '<span class="muted">已设置，点“立即同步”试一下</span>';
   }
   // 自动同步：打开时、切回前台时、改动后 20 秒、每 10 分钟；离开页面时把改动推上去
-  function soon(ms) { const c = cfg(); if (!c || !c.auto || !c.user) return; clearTimeout(timer); timer = setTimeout(() => run(), ms); }
+  function soon(ms) { const c = cfg(); if (!c || !c.auto || !c.user || !cred.pass) return; clearTimeout(timer); timer = setTimeout(() => run(), ms); }
   function dirty() { const c = cfg(); if (!c || !c.auto) return false; return maxStamp(localDocs()) > (st().lastPush || 0); }
   function start() {
     soon(1500);
@@ -2218,20 +2488,29 @@ const SYNC = (() => {
     const put0 = DB.put; DB.put = function (cn, obj) { const r = put0.apply(this, arguments); if (syncable(cn, obj)) soon(20000); return r; };
     const del0 = DB.del; DB.del = function () { const r = del0.apply(this, arguments); soon(20000); return r; };
   }
-  return { run, start, statusHTML, paint, cfg, canSync };
+  return { run, start, statusHTML, paint, cfg, canSync, setCred, clearCred, hasCred };
 })();
 function syncCardHTML() {
   const c = SYNC.cfg() || {};
   return '<div class="card"><div class="card-head"><h2>多端同步（腾讯云）</h2><span class="small muted">默认仅保存在本机。同步需自备腾讯云 CloudBase 上海环境，使用自己的环境 ID 和应用账号。</span></div><div class="form">' +
     (!SYNC.canSync() ? '<div class="note-banner small">当前是预览页面，不能同步。用云开发给你的网址打开学习台，就能在这里登录同步。</div>' : "") +
     '<div class="grid g2" style="gap:10px"><label class="f"><span>用户名（在云开发后台建的）</span><input id="syUser" autocomplete="username" autocapitalize="off" value="' + esc(c.user || "") + '" placeholder="例如 student01"></label>' +
-    '<label class="f"><span>密码</span><input id="syPass" type="password" autocomplete="current-password" value="' + esc(c.pass || "") + '"></label></div>' +
-    '<label class="f"><span>加密口令（可选，自己设一个；每台设备要填一样的，忘了就读不回来）</span><input id="sySecret" type="password" autocomplete="new-password" value="' + esc(c.secret || "") + '" placeholder="不填就不加密"></label>' +
+    '<label class="f"><span>密码（仅本次打开有效，关闭后需重新输入）</span><input id="syPass" type="password" autocomplete="off" value="" placeholder="不保存在本机"></label></div>' +
+    '<label class="f"><span>加密口令（可选，仅本次打开有效；每台设备要填一样的，忘了就读不回来）</span><input id="sySecret" type="password" autocomplete="off" value="" placeholder="不填就不加密，不保存在本机"></label>' +
     '<details open><summary class="small muted" style="cursor:pointer">自己的云环境（上海地域）</summary><div class="grid g2" style="gap:10px;margin-top:8px"><label class="f"><span>环境 ID</span><input id="syEnv" placeholder="填写自己的 CloudBase 环境 ID" autocapitalize="off" value="' + esc(c.env || "") + '"></label><label class="f"><span>Publishable Key（登录提示要 Key 时才填）</span><input id="syKey" autocapitalize="off" value="' + esc(c.key || "") + '"></label></div></details>' +
     '<label class="row small" style="gap:8px;align-items:center"><input type="checkbox" id="syAuto"' + (c.auto === true ? " checked" : "") + '> 自动同步（打开、切回来、改动后自动进行）</label>' +
     '<div class="row"><button class="btn pri" data-act="syncSave">保存并同步</button><button class="btn" data-act="syncNow">立即同步</button>' + (c.user ? '<button class="btn danger" data-act="syncOff">退出同步</button>' : "") + '</div>' +
     '<div class="small" id="syncStatus">' + SYNC.statusHTML() + '</div>' +
-    '<p class="small muted" style="margin:0">同步凭据以明文保存在本机浏览器中，仅在私人设备上使用。照片上传前会压缩，每张只传一次。</p></div></div>';
+    '<p class="small muted" style="margin:0">同步密码和加密口令只保存在当前页面的内存中，不写入本机数据库、备份或浏览器存储；刷新或关闭后需要重新输入。照片上传前会压缩，每张只传一次。</p></div></div>';
+}
+function scrubLegacySyncSecrets() {
+  const c = DB.get("meta", "syncCfg");
+  if (!c) return false;
+  if (!Object.prototype.hasOwnProperty.call(c, "pass") && !Object.prototype.hasOwnProperty.call(c, "secret")) return false;
+  const clean = { id: "syncCfg" };
+  for (const key of ["user", "env", "key", "auto"]) if (c[key] !== undefined) clean[key] = c[key];
+  DB.put("meta", clean);
+  return true;
 }
 
 /* ====================== 示例数据 ====================== */
@@ -2495,7 +2774,15 @@ document.addEventListener("click", async e => {
     case "saveExam": { syncExamDraft(); const d = ui.draft; const sc = +d.score; if (!d.year || !(sc >= 0) || d.score === "") { toast("请填写试卷和得分"); return; } if (sc > SUBJ[d.subj].full) { toast("得分超过满分了"); return; } let photoId = ""; if (d.photo) { photoId = "p" + uid(); await DB.photoPut(photoId, d.photo); }
       DB.put("exams", { type: d.type || "真题", subj: d.subj, year: d.year.trim(), date: d.date || today(), score: sc, minutes: +d.minutes || 0, note: d.note || "", photoId }); ui.examSubj = d.subj; closeSheet(); toast("已记录"); render(); break; }
     case "delExam": DB.del("exams", id); render(); break;
-    case "viewPhoto": { openSheet(sheetHead("照片") + '<div id="vp" class="empty">加载中…</div>'); const d = await DB.photoGet(id); const v = $("#vp"); if (v) v.outerHTML = d ? '<img class="photo-full" src="' + d + '" alt="照片">' : '<div class="empty">图片不可用</div>'; break; }
+    case "viewPhoto": {
+      openSheet(sheetHead("照片") + '<div id="vp" class="empty">加载中…</div>');
+      const d = await DB.photoGet(id); const v = $("#vp");
+      if (v) {
+        if (isSafePhotoData(d)) { const img = document.createElement("img"); img.className = "photo-full"; img.alt = "照片"; img.src = d; v.replaceChildren(img); }
+        else { v.textContent = "图片不可用"; }
+      }
+      break;
+    }
     case "matCycle": { const m = DB.get("materials", id) || { id }; m.status = ((m.status || 0) + 1) % 3; if (id.startsWith("b")) { const b = MATERIALS[+id.slice(1)]; m.subj = b[0]; m.phase = b[1]; m.name = b[2]; } DB.put("materials", m); render(); break; }
     case "addMat": sheetSimple("添加资料", [{ id: "nmSubj", label: "科目", type: "select", options: SK.map(s => [s, SUBJ[s].name]) }, { id: "nmPhase", label: "阶段", type: "select", options: PHASES.map(p => [p.name, p.name]) }, { id: "nmName", label: "资料名称" }], "saveMat"); break;
     case "saveMat": { const n = $("#nmName").value.trim(); if (!n) { toast("请填写资料名称"); return; } DB.put("materials", { id: "c" + uid(), subj: $("#nmSubj").value, phase: $("#nmPhase").value, name: n, status: 0 }); closeSheet(); render(); break; }
@@ -2514,9 +2801,19 @@ document.addEventListener("click", async e => {
     case "qExam": closeSheet(); ui.draft = { subj: ui.examSubj, year: "" }; photoTarget = "exam"; ui.view = "exams"; render(); sheetExam(); break;
     case "ringGo": ui.kbSubj = el.dataset.s; go("kb"); break;
     case "export": doExport(); break;
-    case "syncSave": { const v = id => ($("#" + id) || {}).value || ""; const user = v("syUser").trim(), pass = v("syPass"); if (!v("syEnv").trim()) { toast("请填写自己的云环境 ID"); return; } if (!user || !pass) { toast("请填写用户名和密码"); return; } DB.put("meta", { id: "syncCfg", user, pass, secret: v("sySecret"), env: v("syEnv").trim(), key: v("syKey").trim(), auto: !!($("#syAuto") && $("#syAuto").checked) }); render(); SYNC.run({ manual: true }); break; }
+    case "syncSave": {
+      const v = id => ($("#" + id) || {}).value || "";
+      const user = v("syUser").trim(), pass = v("syPass"), secret = v("sySecret");
+      if (!v("syEnv").trim()) { toast("请填写自己的云环境 ID"); return; }
+      if (!user) { toast("请填写用户名"); return; }
+      if (!pass && !SYNC.hasCred()) { toast("请填写同步密码（关闭或刷新后需重新输入）"); return; }
+      DB.put("meta", { id: "syncCfg", user, env: v("syEnv").trim(), key: v("syKey").trim(), auto: !!($("#syAuto") && $("#syAuto").checked) });
+      SYNC.setCred(pass, secret);
+      render(); SYNC.run({ manual: true });
+      break;
+    }
     case "syncNow": SYNC.run({ manual: true }); break;
-    case "syncOff": DB.put("meta", { id: "syncCfg" }); DB.put("meta", { id: "syncState" }); toast("已退出同步，本机数据保留"); render(); break;
+    case "syncOff": SYNC.clearCred(); DB.put("meta", { id: "syncCfg" }); DB.put("meta", { id: "syncState" }); toast("已退出同步，本机数据保留"); render(); break;
     case "copyExport": { const t = $("#exportText"); try { await navigator.clipboard.writeText(t.value); toast("已复制"); } catch (err) { t.select(); toast("已选中，请手动复制"); } break; }
     case "import": $("#importFile").click(); break;
     case "askClear": ui.confirm = "clear"; render(); break;
@@ -2539,9 +2836,12 @@ document.addEventListener("visibilitychange", () => { if (!document.hidden && !u
 /* ====================== 启动 ====================== */
 (async () => {
   await DB.init(); applyTheme(); await loadHeroPhoto();
+  let legacySyncScrubbed = false;
+  try { legacySyncScrubbed = scrubLegacySyncSecrets(); } catch (e) {}
   try { if (navigator.storage && navigator.storage.persist) navigator.storage.persist(); } catch (e) {}
   let h = location.hash.slice(1); h = ALIAS[h] || h; ui.view = VIEW_KEYS.includes(h) || h === "more" ? h : "home";
   render(); showQuote(); SYNC.start();
+  if (legacySyncScrubbed) toast("已清除旧版本明文保存的同步密码，请重新输入");
   // 部署到自己的网址后（非嵌入页面），启用离线缓存与“添加到主屏幕”
   try { if (window.top === window && location.protocol.startsWith("http") && "serviceWorker" in navigator) { const l = document.createElement("link"); l.rel = "manifest"; l.href = "manifest.json"; document.head.appendChild(l); navigator.serviceWorker.register("sw.js").catch(() => {}); } } catch (e) {}
 })();

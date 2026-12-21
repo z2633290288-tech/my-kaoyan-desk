@@ -1,13 +1,60 @@
 name: Desktop installers
 on:
   workflow_dispatch:
+    inputs:
+      version:
+        description: "发布版本号（例如 1.0.1）。留空则自动递增补丁号"
+        required: false
+        type: string
 permissions:
   contents: read
 concurrency:
   group: kaoyan-desktop-release
   cancel-in-progress: false
 jobs:
+  version:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.compute.outputs.version }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - name: Compute and verify release version
+        id: compute
+        env:
+          REQUESTED_VERSION: ${{ inputs.version }}
+        run: |
+          set -euo pipefail
+          git fetch --tags --force origin
+          if [ -n "${REQUESTED_VERSION:-}" ]; then
+            V="$REQUESTED_VERSION"
+            if ! printf '%s' "$V" | grep -Eq '^[0-9]+\.[0-9]+\.[0-9]+$'; then
+              echo "::error::版本号必须是 x.y.z 格式：$V"
+              exit 1
+            fi
+          else
+            V="$(sed -n 's/.*"version":[[:space:]]*"\([^"]*\)".*/\1/p' package.json | head -n1)"
+            if [ -z "$V" ]; then
+              echo "::error::无法从 package.json 读取版本号"
+              exit 1
+            fi
+            if [ -n "$(git tag -l "v$V")" ]; then
+              LATEST="$(git tag -l 'v*' | sed 's/^v//' | grep -E '^[0-9]+\.[0-9]+\.[0-9]+$' | sort -V | tail -n1)"
+              IFS=. read -r MAJOR MINOR PATCH <<< "$LATEST"
+              V="$MAJOR.$MINOR.$((PATCH + 1))"
+            fi
+          fi
+          if git ls-remote --tags origin "refs/tags/v$V" | grep -q .; then
+            echo "::error::标签 v$V 已存在，已停止发布"
+            exit 1
+          fi
+          echo "version=$V" >> "$GITHUB_OUTPUT"
+          echo "Release version: $V"
   build:
+    needs: version
     if: github.ref == 'refs/heads/main'
     strategy:
       fail-fast: false
@@ -22,6 +69,12 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
+      - name: Apply release version
+        shell: bash
+        env:
+          RELEASE_VERSION: ${{ needs.version.outputs.version }}
+        run: |
+          node -e "const fs=require('fs');const v=process.env.RELEASE_VERSION;for(const p of ['package.json','package-lock.json','src-tauri/tauri.conf.json']){const j=JSON.parse(fs.readFileSync(p,'utf8'));j.version=v;if(p==='package-lock.json'&&j.packages&&j.packages[''])j.packages[''].version=v;fs.writeFileSync(p,JSON.stringify(j,null,2)+'\n');}"
       - name: Install Rust targets
         shell: bash
         run: |
@@ -63,10 +116,13 @@ jobs:
           path: dist/*
           if-no-files-found: error
   publish:
-    needs: build
+    needs: [version, build]
+    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     permissions:
       contents: write
+    env:
+      RELEASE_VERSION: ${{ needs.version.outputs.version }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -76,6 +132,20 @@ jobs:
           path: dist
           pattern: installer-*
           merge-multiple: true
+      - name: Verify release does not already exist
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          TAG="v$RELEASE_VERSION"
+          if gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/$TAG" >/dev/null 2>&1; then
+            echo "::error::标签 $TAG 已存在，拒绝覆盖旧发布"
+            exit 1
+          fi
+          if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            echo "::error::发布 $TAG 已存在，拒绝覆盖旧发布"
+            exit 1
+          fi
       - name: Publish both verified installers together
         env:
           GH_TOKEN: ${{ github.token }}
@@ -83,4 +153,4 @@ jobs:
           set -euo pipefail
           cd dist
           sha256sum Kaoyan-Desk-Windows-x64-Setup.exe Kaoyan-Desk-macOS-Universal.dmg > SHA256SUMS.txt
-          gh release create v1.0.0 --target "$GITHUB_SHA" --title "考研工作台 v1.0.0 · Windows 与 macOS" --notes-file ../src-tauri/RELEASE.md Kaoyan-Desk-Windows-x64-Setup.exe Kaoyan-Desk-macOS-Universal.dmg SHA256SUMS.txt
+          gh release create "v$RELEASE_VERSION" --target "$GITHUB_SHA" --title "考研工作台 v$RELEASE_VERSION · Windows 与 macOS" --notes-file ../src-tauri/RELEASE.md Kaoyan-Desk-Windows-x64-Setup.exe Kaoyan-Desk-macOS-Universal.dmg SHA256SUMS.txt

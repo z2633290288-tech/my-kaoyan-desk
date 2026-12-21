@@ -10,15 +10,15 @@ function patch(from,to,value) {
   assert(a>=0 && b>a,"Web source changed: "+from);
   html=html.slice(0,a)+value+"\n"+html.slice(b);
 }
-patch("const DB = (() => {","const DEFAULT_SETTINGS",read("desktop.js"));
 patch("async function saveBlob(name, blob)","function loadScript(","");
-patch("  let saved = false;\n  try { const dl = window.claude", "async function doImport(text)",`  const result = await saveBlob(name,new Blob([json],{type:"application/json"}));
+patch("const DB = (() => {","const DEFAULT_SETTINGS",read("desktop.js"));
+patch("  let saved = false;\n  try { const dl = window.claude", "function validateBackup(data)",`  const result = await saveBlob(name,new Blob([json],{type:"application/json"}));
   if (result) toast(result==="ok"?"已导出备份":"已取消导出");
 }`);
 patch("  // 部署到自己的网址后","})();","");
 html=html.replace('location.protocol.startsWith("http") && !/claude\\.(ai|site)|claudeusercontent/.test(location.host)', 'DB.persistent')
   .replace("数据保存在浏览器中","数据保存在本机独立 SQLite 数据库中")
-  .replace("同步凭据以明文保存在本机浏览器中","同步凭据以明文保存在本机，仅使用自己的环境。若云服务不接受客户端来源，请改用自建 HTTPS 网页同步")
+  .replace("同步密码和加密口令只保存在当前页面的内存中，不写入本机数据库、备份或浏览器存储；刷新或关闭后需要重新输入。","同步密码和加密口令只保存在当前内存中，不写入本机数据库或备份；重启后需要重新输入。")
   .replace("当前是预览页面，不能同步。用云开发给你的网址打开学习台，就能在这里登录同步。","本机存储不可用，暂时停止同步。")
   .replace("预览页面里不能同步，请用云开发给你的网址打开学习台","本机存储不可用，暂时停止同步")
   .replace('await DB.init();','try { await DB.init(); } catch { document.body.textContent="无法读取学习数据库。请检查磁盘空间和应用数据目录权限。"; return; }')
