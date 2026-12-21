@@ -1,8 +1,8 @@
 # 考研工作台桌面版
 
-[下载最新版本](https://github.com/wyyyy0207-ai/kaoyan-desk/releases/latest) · [网页版使用手册](../docs/guide.md)
+[桌面版发布页](https://github.com/z2633290288-tech/my-kaoyan-desk/releases) · [网页版使用手册](../docs/guide.md)
 
-下载 Releases 下的安装包。Source code 仅供开发，安装桌面版无需 Python、Node.js、腾讯云或 GitHub 账号。
+当前仓库的 Releases 还没有发布桌面安装包。下面的文件名是构建产物的名称说明，发布后才会出现在上面的发布页；需要现在安装时请从源码构建。Source code 仅供开发，安装桌面版无需 Python、Node.js、腾讯云或 GitHub 账号。
 
 - Windows 10/11 x64 选择 Windows-x64-Setup.exe，按安装向导操作。若尚未安装 WebView2 Runtime，首次安装需联网下载微软运行时。
 - macOS 12 及以上选择 macOS-Universal.dmg，打开磁盘映像，将 Kaoyan Desk 拖入「应用程序」。兼容 Apple 芯片和 Intel Mac。

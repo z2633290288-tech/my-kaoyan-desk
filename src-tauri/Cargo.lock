@@ -1789,6 +1789,7 @@ dependencies = [
  "base64 0.22.1",
  "rfd",
  "rusqlite",
+ "serde_json",
  "tauri",
  "tauri-build",
 ]

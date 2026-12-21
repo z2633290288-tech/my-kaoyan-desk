@@ -1,0 +1,21 @@
+# 第一阶段安全测试
+
+测试需要 Node.js 22+ 和 Playwright。Playwright 不是项目运行时依赖，可按需临时安装：
+
+```sh
+npm install --no-save --package-lock=false playwright@1.56.1
+npx playwright install chromium
+```
+
+运行：
+
+```sh
+node tests/phase1-security.test.mjs
+node tests/phase1-desktop-bridge.test.mjs
+```
+
+- `phase1-security.test.mjs`：图片白名单、备份校验、恶意导入、页面渲染、页面切换、刷新后数据、导入失败回滚。
+- `phase1-desktop-bridge.test.mjs`：桌面版 Tauri invoke 桥接、写入等待、写入失败提示、删除、批量导入回滚、图片校验。
+- Rust 后端参数校验测试在 `src-tauri/main.rs` 的 `#[cfg(test)]` 模块中，需要在 Windows / macOS 的 Tauri 构建环境运行 `cargo test --manifest-path src-tauri/Cargo.toml --locked`。
+
+这两个 Playwright 测试会启动本机临时 HTTP 服务，不会修改项目数据文件；桌面桥接测试会先生成被 `.gitignore` 忽略的 `src-tauri/web/`。
