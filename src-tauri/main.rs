@@ -10,7 +10,10 @@ type Reply<T> = Result<T, String>;
 
 fn open_db(path: &Path) -> rusqlite::Result<Connection> {
     let db = Connection::open(path)?;
-    db.execute_batch("CREATE TABLE IF NOT EXISTS items (
+    db.execute_batch("PRAGMA journal_mode=WAL;
+        PRAGMA synchronous=FULL;
+        PRAGMA busy_timeout=5000;
+        CREATE TABLE IF NOT EXISTS items (
         bucket TEXT NOT NULL, id TEXT NOT NULL, item TEXT NOT NULL,
         PRIMARY KEY(bucket,id)
     )")?;
@@ -30,6 +33,28 @@ fn write_item(state: State<'_, Store>, bucket: String, id: String, item: String)
     }
     let db = state.0.lock().map_err(|_| "Database busy")?;
     store(&db,&bucket,&id,&item).map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+fn import_items(state: State<'_, Store>, items: Vec<(String, String, String)>) -> Reply<()> {
+    if items.iter().any(|(bucket, id, _)| {
+        !matches!(bucket.as_str(), "docs" | "photos") || id.is_empty()
+    }) {
+        return Err("Invalid record".into());
+    }
+    let mut db = state.0.lock().map_err(|_| "Database busy")?;
+    let tx = db.transaction().map_err(|e| e.to_string())?;
+    {
+        let mut stmt = tx
+            .prepare("INSERT OR REPLACE INTO items(bucket,id,item) VALUES(?1,?2,?3)")
+            .map_err(|e| e.to_string())?;
+        for (bucket, id, item) in &items {
+            stmt.execute(params![bucket, id, item])
+                .map_err(|e| e.to_string())?;
+        }
+    }
+    tx.commit().map_err(|e| e.to_string())?;
+    Ok(())
 }
 
 #[tauri::command]
@@ -81,7 +106,7 @@ fn main() {
             app.manage(Store(Mutex::new(open_db(&dir.join("study.sqlite3"))?)));
             Ok(())
         })
-        .invoke_handler(tauri::generate_handler![write_item,list_items,read_photo,clear_photos,export_file])
+        .invoke_handler(tauri::generate_handler![write_item,import_items,list_items,read_photo,clear_photos,export_file])
         .run(tauri::generate_context!())
         .expect("Unable to launch Kaoyan Desk");
 }
