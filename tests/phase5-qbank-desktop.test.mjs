@@ -95,6 +95,15 @@ assert.equal(desktopCard.stage, 1);
 assert.equal(desktopCard.days, 3);
 assert.equal(desktopCard.logs, 1);
 
+const desktopPlan = await page.evaluate(async () => {
+  DB.put("studyPlans", { id: "dplan", date: today(), subj: "math", chapter: "函数、极限与连续", kp: "极限计算", minutes: 45, goal: "桌面学习计划", repeat: "daily", weekday: new Date(today() + "T00:00:00").getDay(), createdAt: Date.now(), updatedAt: Date.now() });
+  await DB.flush();
+  return { plans: allStudyPlans().length, minutes: allStudyPlans()[0].minutes, repeat: allStudyPlans()[0].repeat };
+});
+assert.equal(desktopPlan.plans, 1);
+assert.equal(desktopPlan.minutes, 45);
+assert.equal(desktopPlan.repeat, "daily");
+
 await page.reload();
 await page.waitForFunction(() => document.querySelector("#main")?.innerHTML.length > 50, null, { timeout: 15000 });
 await page.waitForTimeout(500);
@@ -107,7 +116,10 @@ const afterRestart = await page.evaluate((quizId) => ({
   mastered: DB.get("qWrong", "dq1")?.mastered,
   cards: allCards().length,
   cardStage: cardById("dcard")?.reviewStage || 0,
-  cardLogs: DB.all("cardReviewLogs").length
+  cardLogs: DB.all("cardReviewLogs").length,
+  plans: allStudyPlans().length,
+  planMinutes: allStudyPlans()[0]?.minutes || 0,
+  planRepeat: allStudyPlans()[0]?.repeat || ""
 }), desktopResult.quizId);
 assert.deepEqual(afterRestart.questions, ["dq1", "dq2"]);
 assert.match(afterRestart.stem, /修改/);
@@ -119,6 +131,9 @@ assert.equal(afterRestart.mastered, true);
 assert.equal(afterRestart.cards, 1);
 assert.equal(afterRestart.cardStage, 1);
 assert.equal(afterRestart.cardLogs, 1);
+assert.equal(afterRestart.plans, 1);
+assert.equal(afterRestart.planMinutes, 45);
+assert.equal(afterRestart.planRepeat, "daily");
 assert.deepEqual(errors, []);
 
 await browser.close();

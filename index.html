@@ -723,7 +723,7 @@ const MAX_RECORD_CHARS = 1024 * 1024;
 const MAX_IMPORT_RECORDS = 50000;
 const MAX_IMPORT_PHOTOS = 5000;
 const APP_VERSION = "1.0.0";
-const DATA_SCHEMA_VERSION = 9;
+const DATA_SCHEMA_VERSION = 10;
 const SAFE_RECORD_ID = /^[^\u0000-\u001F\u007F\\<>"'&]{1,128}$/u;
 const FORBIDDEN_KEYS = new Set(["__proto__", "prototype", "constructor", "then"]);
 const RECORD_SUBJECT_COLS = new Set(["customKp", "mistakes", "exams", "sessions", "materials", "todos"]);
@@ -1062,7 +1062,7 @@ const PHASES = [
 const DB = (() => {
   const mem = {}; let idb = null; let persistent = true;
   let writeChain = Promise.resolve(); let writeError = null;
-  const COLS = ["progress","customKp","mistakes","exams","sessions","materials","schools","todos","meta","mentor","questions","quiz","qWrong","cards","cardReviewLogs"];
+  const COLS = ["progress","customKp","mistakes","exams","sessions","materials","schools","todos","meta","mentor","questions","quiz","qWrong","cards","cardReviewLogs","studyPlans"];
   COLS.forEach(c => mem[c] = {});
   function showFailure(err) {
     if (typeof document === "undefined") return;
@@ -2936,9 +2936,42 @@ function planRep(d) {
   const p = d.plan; const dn = p.filter(x => x.done); const un = p.filter(x => !x.done);
   return '<div class="small"><p style="margin:0 0 6px">规划 <b class="num">' + p.length + "</b> 条，完成 <b class=\"num\">" + dn.length + "</b> 条（" + Math.round(dn.length / p.length * 100) + "%）。</p>" + (un.length ? "<p style=\"margin:0\">没完成：" + planGroup(un).map(esc).join("；") + "</p>" : "") + "</div>";
 }
+const PLAN_REPEATS = [["none", "不重复"], ["daily", "每天"], ["weekly", "每周"]];
+const PLAN_WD = ["周日", "周一", "周二", "周三", "周四", "周五", "周六"];
+function allStudyPlans() { return DB.all("studyPlans").slice().sort((a, b) => String(a.date || "").localeCompare(String(b.date || "")) || (a.createdAt || 0) - (b.createdAt || 0)); }
+function planRepeatName(p) { return (PLAN_REPEATS.find(x => x[0] === (p.repeat || "none")) || ["", "不重复"])[1]; }
+function planOccursOn(p, date) {
+  if (!p || !p.date || date < p.date) return false;
+  if (p.repeat === "daily") return true;
+  if (p.repeat === "weekly") return new Date(date + "T00:00:00").getDay() === (+p.weekday || 0);
+  return p.date === date;
+}
+function vDailyPlans() {
+  const all = allStudyPlans(), todayPlans = all.filter(p => planOccursOn(p, today()));
+  const totalMin = todayPlans.reduce((a, p) => a + (+p.minutes || 0), 0);
+  return '<div class="page-head"><div><div class="eyebrow">DAILY PLAN · 每日计划</div><h1>每日学习计划</h1><p class="small muted">计划独立保存，支持固定日期、每天和每周重复；任务生成和智能复习在后续阶段接入。</p></div><button class="btn pri" data-act="studyPlanAdd">+ 新建计划</button></div>' +
+    '<div class="kpis"><div class="kpi"><div class="v num">' + todayPlans.length + '</div><div class="lab">今日计划</div></div><div class="kpi"><div class="v num">' + (totalMin ? fmtMin(totalMin) : "0 分") + '</div><div class="lab">今日计划时长</div></div><div class="kpi"><div class="v num">' + all.length + '</div><div class="lab">全部计划</div></div><div class="kpi"><div class="v num">' + all.filter(p => p.repeat !== "none").length + '</div><div class="lab">重复计划</div></div></div>' +
+    (all.length ? all.slice().reverse().map(p => '<div class="card"><div class="card-head"><h2>' + SUBJ[p.subj]?.name + " · " + esc(p.chapter || p.kp || "未指定章节") + '</h2><span class="small muted">' + esc(p.date || "") + " · " + planRepeatName(p) + (p.repeat === "weekly" ? " " + (PLAN_WD[+p.weekday || 0]) : "") + '</span></div>' +
+      '<div class="small muted">' + (p.kp ? "知识点：" + esc(p.kp) + " · " : "") + (p.minutes ? "预计 " + fmtMin(p.minutes) : "未设置时长") + (planOccursOn(p, today()) ? ' · <span class="pill s3">今日生效</span>' : "") + '</div>' +
+      (p.goal ? '<div class="note-banner" style="color:var(--fg);white-space:pre-wrap">' + esc(p.goal) + "</div>" : "") +
+      '<div class="row"><button class="btn sm" data-act="studyPlanEdit" data-id="' + esc(p.id) + '">编辑</button><button class="btn sm danger" data-act="studyPlanDel" data-id="' + esc(p.id) + '">删除</button></div></div>').join("") : '<div class="card empty">还没有每日学习计划。先新建一条，例如“高数 · 函数极限 45 分钟”。</div>');
+}
+function sheetStudyPlan(p) {
+  p = p || { id: "", date: today(), subj: S().favSubj || "math", chapter: "", kp: "", minutes: 30, goal: "", repeat: "none", weekday: new Date(today() + "T00:00:00").getDay() };
+  const subj = SUBJ[p.subj] ? p.subj : "math";
+  openSheet(sheetHead(p.id ? "编辑每日计划" : "新建每日计划") + '<div class="form">' +
+    '<div class="grid g2" style="gap:10px"><label class="f"><span>学习日期</span><input type="date" id="spDate" value="' + esc(p.date || today()) + '"></label><label class="f"><span>重复</span><select id="spRepeat">' + PLAN_REPEATS.map(([k, n]) => '<option value="' + k + '"' + ((p.repeat || "none") === k ? " selected" : "") + ">" + n + "</option>").join("") + '</select></label>' +
+    '<label class="f"><span>重复星期（每周模式）</span><select id="spWeekday">' + PLAN_WD.map((n, i) => '<option value="' + i + '"' + ((+p.weekday || 0) === i ? " selected" : "") + ">" + n + "</option>").join("") + '</select></label>' +
+    '<label class="f"><span>科目</span><select id="spSubj">' + SK.map(s => '<option value="' + s + '"' + (subj === s ? " selected" : "") + ">" + SUBJ[s].name + "</option>").join("") + '</select></label>' +
+    '<label class="f"><span>章节</span><input id="spChapter" list="spChapterList" value="' + esc(p.chapter || "") + '"></label><label class="f"><span>知识点</span><input id="spKp" value="' + esc(p.kp || "") + '"></label>' +
+    '<label class="f"><span>预计学习时长（分钟）</span><input type="number" id="spMinutes" min="1" max="1440" value="' + esc(p.minutes || 30) + '"></label></div>' +
+    '<datalist id="spChapterList">' + qChaptersFor(subj).map(c => '<option value="' + esc(c) + '">').join("") + '</datalist>' +
+    '<label class="f"><span>每日学习目标 / 备注</span><textarea id="spGoal" rows="4" placeholder="例如：完成极限基础题 10 道；不懂的标记出来">' + esc(p.goal || "") + '</textarea></label>' +
+    '<button class="btn pri" data-act="studyPlanSave" data-id="' + esc(p.id || "") + '">保存计划</button></div>');
+}
 function vPlan() {
   const tab = ui.planTab || "week";
-  return '<div class="seg plan-tabs">' + [["week", "本周安排"], ["phase", "阶段与查漏"]].map(([k, n]) => '<button class="' + (tab === k ? "on" : "") + '" data-act="planTab" data-t="' + k + '">' + n + "</button>").join("") + "</div>" + (tab === "week" ? '<div class="page-head"><div><h1>本周安排</h1></div></div>' + vWeek() : vPhase());
+  return '<div class="seg plan-tabs">' + [["week", "本周安排"], ["phase", "阶段与查漏"], ["daily", "每日计划"]].map(([k, n]) => '<button class="' + (tab === k ? "on" : "") + '" data-act="planTab" data-t="' + k + '">' + n + "</button>").join("") + "</div>" + (tab === "week" ? '<div class="page-head"><div><h1>本周安排</h1></div></div>' + vWeek() : tab === "phase" ? vPhase() : vDailyPlans());
 }
 function vPhase() {
   const ps = phaseDates(); const t = today(); const cp = curPhase();
@@ -3794,6 +3827,16 @@ document.addEventListener("click", async e => {
     case "mDel": DB.del("mistakes", id); closeSheet(); toast("已删除"); render(); break;
     case "tmSubj": { const t = tState(); t.subj = el.dataset.s; t.todoId = ""; DB.put("meta", { ...t, id: "timer" }); render(); break; }
     case "tmMode": { const t = tState(); t.mode = el.dataset.m; DB.put("meta", { ...t, id: "timer" }); render(); break; }
+    case "studyPlanAdd": sheetStudyPlan(); break;
+    case "studyPlanEdit": { const p = DB.get("studyPlans", id); if (p) sheetStudyPlan(p); break; }
+    case "studyPlanSave": {
+      const pid = id, date = $("#spDate").value, subj = $("#spSubj").value, minutes = Math.max(1, Math.min(1440, +$("#spMinutes").value || 30));
+      if (!date || !SUBJ[subj]) { toast("请填写学习日期和科目"); return; }
+      const old = pid ? DB.get("studyPlans", pid) : null;
+      DB.put("studyPlans", { ...(old || {}), id: pid || ("sp" + uid()), date, subj, chapter: $("#spChapter").value.trim(), kp: $("#spKp").value.trim(), minutes, goal: $("#spGoal").value.trim(), repeat: $("#spRepeat").value || "none", weekday: +$("#spWeekday").value || 0, createdAt: old && old.createdAt || Date.now(), updatedAt: Date.now() });
+      closeSheet(); render(); toast("学习计划已保存"); break;
+    }
+    case "studyPlanDel": { const p = DB.get("studyPlans", id); if (!p) break; DB.del("studyPlans", id); render(); toastUndo("已删除每日计划", () => { DB.put("studyPlans", p); render(); }); break; }
     case "planTab": ui.planTab = el.dataset.t; render(); break;
     case "wkGo": ui.wk = addDays(ui.wk || weekStart(), +el.dataset.d); render(); break;
     case "wpImport": ui.wpd = null; sheetImport(); break;
