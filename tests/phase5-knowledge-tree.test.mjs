@@ -35,12 +35,12 @@ await page.evaluate(async () => { saveS({ mode: "zsb", examDate: "", major: "电
 const initial = await page.evaluate(() => ({ subjects: SK.map(s => SUBJ[s].name), csChapters: DB.get("knowledgeTrees", "cs").chapters.length, circuitKps: DB.get("knowledgeTrees", "cs").chapters.find(c => c.name === "电路基础").kps.length, csStats: knowledgeChapterStats("cs", DB.get("knowledgeTrees", "cs").chapters.find(c => c.name === "电路基础")) }));
 assert.deepEqual(initial.subjects, ["高等数学", "英语", "政治理论", "电子技术基础"]);
 assert.equal(initial.csChapters, 9);
-assert.equal(initial.circuitKps, 4);
+assert.equal(initial.circuitKps, 5);
 assert.equal(initial.csStats.learned, 1);
 assert.match(await page.locator("#main").textContent(), /四科知识体系/);
 assert.match(await page.locator("#main").textContent(), /四科知识体系.*?电路基础/);
 assert.match(await page.locator(".ks-subject[data-ks-subject=cs]").textContent(), /时序逻辑电路/);
-assert.match(await page.locator(".ks-subject[data-ks-subject=cs]").textContent(), /4 个知识点 · 已学 1 · 25%/);
+assert.match(await page.locator(".ks-subject[data-ks-subject=cs]").textContent(), /5 个知识点 · 已学 1 · 20%/);
 assert.equal(await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth + 2), false);
 
 await page.locator('[data-act="ksToggle"][data-s="math"]').click();

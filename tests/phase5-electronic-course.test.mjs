@@ -34,8 +34,8 @@ await page.evaluate(async () => { saveS({ mode: "zsb", examDate: "", major: "电
 assert.match(await page.locator("#main").textContent(), /电子技术基础 · 从零开始/);
 assert.equal(await page.locator(".ec-chapter").count(), 9);
 assert.match(await page.locator("#main").textContent(), /课程完成率/);
-assert.match(await page.locator("#main").textContent(), /2 \/ 34/);
-assert.match(await page.locator(".ec-chapter[data-ec-chapter='cs-ch-1']").textContent(), /2 \/ 4 已学 · 50%/);
+assert.match(await page.locator("#main").textContent(), /2 \/ 35/);
+assert.match(await page.locator(".ec-chapter[data-ec-chapter='cs-ch-1']").textContent(), /2 \/ 5 已学 · 40%/);
 assert.match(await page.locator(".ec-chapter[data-ec-chapter='cs-ch-1']").textContent(), /零基础入门/);
 assert.match(await page.locator(".ec-chapter[data-ec-chapter='cs-ch-1']").textContent(), /简单/);
 assert.equal(await page.evaluate(() => knowledgeKpStatus("cs", { id: "cs-ch-1-kp-1", name: "电压与电流" })), 3);
