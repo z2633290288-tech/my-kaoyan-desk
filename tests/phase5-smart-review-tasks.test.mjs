@@ -73,6 +73,11 @@ assert.equal(normalCheck.card, 0);
 
 await page.locator(`[data-act="todoDone"][data-id="${ids.q}"]`).click();
 await page.waitForTimeout(120);
+assert.match(await page.locator(".sheet").textContent(), /完全不会/);
+assert.match(await page.locator(".sheet").textContent(), /已经掌握/);
+assert.equal(await page.evaluate((id) => DB.get("todos", id).done, ids.q), false);
+await page.locator(`[data-act="smartReviewRate"][data-id="${ids.q}"][data-v="1"]`).click();
+await page.waitForTimeout(120);
 const qDone = await page.evaluate((taskId) => {
   const t = DB.get("todos", taskId), q = questionById("smart-q"), w = DB.get("qWrong", "smart-q");
   return { done: t.done, completedAt: t.completedAt || 0, synced: !!t.reviewSynced, stage: q.reviewStage, days: daysBetween(today(), q.nextReview), mastered: w.mastered };
@@ -80,11 +85,14 @@ const qDone = await page.evaluate((taskId) => {
 assert.equal(qDone.done, true);
 assert.ok(qDone.completedAt > 0);
 assert.equal(qDone.synced, true);
-assert.equal(qDone.stage, 2);
-assert.equal(qDone.days, 7);
+assert.equal(qDone.stage, 1);
+assert.equal(qDone.days, 3);
 assert.equal(qDone.mastered, false);
 
 await page.locator(`[data-act="todoDone"][data-id="${ids.c}"]`).click();
+await page.waitForTimeout(120);
+assert.match(await page.locator(".sheet").textContent(), /基本掌握/);
+await page.locator(`[data-act="smartReviewRate"][data-id="${ids.c}"][data-v="2"]`).click();
 await page.waitForTimeout(120);
 const cDone = await page.evaluate((taskId) => {
   const t = DB.get("todos", taskId), c = cardById("smart-c");
@@ -96,6 +104,25 @@ assert.equal(cDone.synced, true);
 assert.equal(cDone.stage, 2);
 assert.equal(cDone.days, 7);
 assert.equal(cDone.logs, 1);
+
+const deleteUndo = await page.evaluate(async () => {
+  DB.put("cards", { id: "smart-del", subj: "math", kind: "concept", chapter: "函数、极限与连续", kp: "连续性", front: "待删除卡片", back: "答案", nextReview: today(), reviewStage: 0, reviewLog: [], createdAt: 1, updatedAt: 1 });
+  await DB.flush();
+  generateSmartReviewTasks(today()); await DB.flush();
+  const task = DB.all("todos").find(x => x.autoKind === "smart-review" && x.reviewId === "smart-del");
+  const button = document.createElement("button"); button.dataset.act = "todoDel"; button.dataset.id = task.id; document.body.appendChild(button); button.click(); button.remove();
+  await new Promise(r => setTimeout(r, 40));
+  const activeAfterDelete = DB.all("todos").some(x => x.id === task.id);
+  const undo = document.querySelector("#undoBtn"); const hasUndo = !!undo; if (undo) undo.click();
+  await new Promise(r => setTimeout(r, 40));
+  const activeAfterUndo = DB.all("todos").some(x => x.id === task.id);
+  const generatedAfterUndo = generateSmartReviewTasks(today());
+  return { activeAfterDelete, hasUndo, activeAfterUndo, generatedAfterUndo };
+});
+assert.equal(deleteUndo.activeAfterDelete, false);
+assert.equal(deleteUndo.hasUndo, true);
+assert.equal(deleteUndo.activeAfterUndo, true);
+assert.equal(deleteUndo.generatedAfterUndo, 0);
 
 const noMore = await page.evaluate(() => generateSmartReviewTasks(today()));
 assert.equal(noMore, 0);

@@ -25,6 +25,7 @@ node tests/phase5-acceptance.test.mjs
 node tests/phase5-study-plans.test.mjs
 node tests/phase5-smart-review-tasks.test.mjs
 node tests/phase5-plan-task-edge.test.mjs
+node tests/phase5-learning-calendar.test.mjs
 ```
 
 - `phase1-security.test.mjs`：图片白名单、备份校验、恶意导入、页面渲染、页面切换、刷新后数据、导入失败回滚。
@@ -42,8 +43,9 @@ node tests/phase5-plan-task-edge.test.mjs
 - `phase5-study-plans.test.mjs`：每日学习计划新增/编辑/删除、每天/每周重复、自动生成任务、去重、计划更新同步任务、任务备注/完成时间、手机布局、备份恢复和刷新后持久化。
 - `phase5-smart-review-tasks.test.mjs`：到期错题/卡片生成复习任务、来源标记、优先级、去重、延期不重复、普通任务完成不影响复习、完成后同步复习状态和手机布局。
 - `phase5-plan-task-edge.test.mjs`：删除生成任务后刷新不复活、已完成任务不被计划修改覆盖、延期任务刷新后不重复生成。
+- `phase5-learning-calendar.test.mjs`：学习日历月视图、每日计划/任务/复习展示、日期详情、月份切换和手机布局。
 - Rust 后端参数校验和 SQLite 读写测试在 `src-tauri/main.rs` 的 `#[cfg(test)]` 模块中；`verify.yml` 会安装 Linux Tauri 依赖并运行 `cargo test --locked --manifest-path src-tauri/Cargo.toml`。
 
 这两个 Playwright 测试会启动本机临时 HTTP 服务，不会修改项目数据文件；桌面桥接测试会先生成被 `.gitignore` 忽略的 `src-tauri/web/`。
 
-GitHub Actions 的 `verify.yml` 会安装 `playwright` 包并使用系统 Chrome（`PLAYWRIGHT_CHANNEL=chrome`）运行全部十五套测试，避免在 CI 中额外下载 Chromium。
+GitHub Actions 的 `verify.yml` 会安装 `playwright` 包并使用系统 Chrome（`PLAYWRIGHT_CHANNEL=chrome`）运行全部十六套测试，避免在 CI 中额外下载 Chromium。

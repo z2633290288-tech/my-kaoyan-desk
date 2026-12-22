@@ -2450,6 +2450,8 @@ function reviewsOnDate(d) {
   const out = [];
   for (const p of DB.all("progress")) if (p.nextReview === d && p.status !== 0) { const k = kpById(p.id); if (k) out.push({ type: "kp", id: p.id, title: k.name }); }
   for (const m of DB.all("mistakes")) if (m.nextReview === d && !m.mastered) out.push({ type: "mistake", id: m.id, title: m.title || "错题" });
+  for (const q of DB.all("questions")) if (q.nextReview === d) out.push({ type: "question", id: q.id, title: q.stem || q.kp || "错题复习" });
+  for (const c of DB.all("cards")) if (c.nextReview === d) out.push({ type: "card", id: c.id, title: c.front || "卡片复习" });
   return out;
 }
 function daySummary(d) { const todos = DB.all("todos").filter(x => x.date === d); return { total: todos.length, done: todos.filter(x => x.done).length, minutes: minutesByDay()[d] || 0, reviews: reviewsOnDate(d) }; }
@@ -2467,10 +2469,12 @@ function calendar(nav) {
 function sheetDay(d) {
   const tasks = DB.all("todos").filter(x => x.date === d).sort((a, b) => (a.done - b.done) || ((+b.priority || 0) - (+a.priority || 0)) || (a.createdAt - b.createdAt));
   const sessions = DB.all("sessions").filter(x => x.date === d); const reviews = reviewsOnDate(d); const done = tasks.filter(x => x.done).length; const minutes = sessions.reduce((a, x) => a + (+x.minutes || 0), 0);
+  const plans = allStudyPlans().filter(p => planOccursOn(p, d));
   openSheet(sheetHead(esc(d) + " · 学习日历") + '<div class="row"><button class="btn sm pri" data-act="wtAdd" data-d="' + d + '">加任务</button><button class="btn sm" data-act="go" data-v="stats">看统计</button></div>' +
-    '<div class="card"><div class="card-head"><h2>任务 ' + done + " / " + tasks.length + '</h2></div>' + (tasks.length ? '<div class="list">' + tasks.map(x => '<div class="li"><button class="chk' + (x.done ? " on" : "") + '" data-act="todoDone" data-id="' + esc(x.id) + '">' + (x.done ? "✓" : "") + '</button><div class="grow" data-act="wtEdit" data-id="' + esc(x.id) + '" style="cursor:pointer"><div class="t">' + esc(x.title) + '</div><div class="small muted">' + SUBJ[x.subj].name + (x.estimateMin ? " · 预计 " + fmtMin(x.estimateMin) : "") + '</div></div></div>').join("") + "</div>" : '<div class="empty">这一天没有任务。</div>') + "</div>" +
+    '<div class="card"><div class="card-head"><h2>每日学习计划 ' + plans.length + '</h2></div>' + (plans.length ? '<div class="list">' + plans.map(p => '<div class="li"><div class="grow"><div class="t">' + SUBJ[p.subj]?.name + " · " + esc(p.chapter || p.kp || "未指定章节") + '</div><div class="small muted">' + (p.minutes ? "预计 " + fmtMin(p.minutes) : "未设置时长") + (p.kp ? " · " + esc(p.kp) : "") + " · " + planRepeatName(p) + '</div></div><button class="btn sm" data-act="studyPlanEdit" data-id="' + esc(p.id) + '">编辑</button></div>').join("") + "</div>" : '<div class="empty">这一天没有每日学习计划。</div>') + "</div>" +
+    '<div class="card"><div class="card-head"><h2>任务 ' + done + " / " + tasks.length + '</h2></div>' + (tasks.length ? '<div class="list">' + tasks.map(x => { const tag = x.autoKind === "smart-review" ? (x.reviewType === "card" ? "卡片复习" : "错题复习") : x.autoKind === "plan" ? "学习计划" : ""; return '<div class="li"><button class="chk' + (x.done ? " on" : "") + '" data-act="todoDone" data-id="' + esc(x.id) + '">' + (x.done ? "✓" : "") + '</button><div class="grow" data-act="wtEdit" data-id="' + esc(x.id) + '" style="cursor:pointer"><div class="t">' + (tag ? '<span class="chip">' + tag + "</span>" : "") + esc(x.title) + '</div><div class="small muted">' + SUBJ[x.subj].name + (x.estimateMin ? " · 预计 " + fmtMin(x.estimateMin) : "") + (x.note ? " · " + esc(x.note) : "") + '</div></div></div>'; }).join("") + "</div>" : '<div class="empty">这一天没有任务。</div>') + "</div>" +
     '<div class="card"><div class="card-head"><h2>学习时长 ' + fmtMin(minutes) + '</h2></div>' + (sessions.length ? '<div class="list">' + sessions.map(x => '<div class="li">' + sdot(x.subj) + '<div class="grow">' + SUBJ[x.subj].name + (x.note ? " · " + esc(x.note) : "") + '</div><span class="num">' + fmtMin(x.minutes) + "</span></div>").join("") + "</div>" : '<div class="empty">这一天没有专注记录。</div>') + "</div>" +
-    '<div class="card"><div class="card-head"><h2>复习安排 ' + reviews.length + '</h2></div>' + (reviews.length ? '<div class="list">' + reviews.map(r => '<div class="li"><div class="grow">' + esc(r.title) + '</div><button class="btn sm" data-act="' + (r.type === "kp" ? "kpSheet" : "mSheet") + '" data-id="' + esc(r.id) + '">查看</button></div>').join("") + "</div>" : '<div class="empty">这一天没有安排复习。</div>') + "</div>");
+    '<div class="card"><div class="card-head"><h2>复习安排 ' + reviews.length + '</h2></div>' + (reviews.length ? '<div class="list">' + reviews.map(r => { const label = ({ kp: "知识点", mistake: "错题", question: "错题复习", card: "卡片复习" })[r.type] || "复习"; const act = r.type === "kp" ? "kpSheet" : r.type === "mistake" ? "mSheet" : "goReview"; return '<div class="li"><div class="grow"><span class="chip">' + label + "</span>" + esc(r.title) + '</div><button class="btn sm" data-act="' + act + '" data-id="' + esc(r.id) + '">' + (act === "goReview" ? "去复习" : "查看") + "</button></div>"; }).join("") + "</div>" : '<div class="empty">这一天没有安排复习。</div>') + "</div>");
 }
 function hourDist() {
   const hs = new Array(24).fill(0); for (const s of DB.all("sessions")) { if (!s.from) continue; const h = +s.from.slice(0, 2); hs[h] += s.minutes; }
@@ -2982,11 +2986,10 @@ function generateSmartReviewTasks(date) {
   }
   return created;
 }
-function syncSmartReviewTask(x) {
-  if (!x || x.autoKind !== "smart-review" || !x.reviewId) return;
-  if (x.reviewType === "question") { const q = questionById(x.reviewId); if (q && q.lastReview !== today()) qReviewRate(x.reviewId, 2); }
-  else if (x.reviewType === "card") { const c = cardById(x.reviewId); if (c && c.lastReview !== today()) cardReviewRate(x.reviewId, 2); }
-  x.reviewSynced = true; x.reviewResult = 2;
+function sheetSmartReviewTask(task) {
+  const q = task.reviewType === "card" ? cardById(task.reviewId) : questionById(task.reviewId);
+  const title = q ? (task.reviewType === "card" ? q.front : q.stem) : "复习内容已不存在";
+  openSheet(sheetHead("完成复习 · " + (task.reviewType === "card" ? "卡片复习" : "错题复习")) + '<div class="small muted" style="white-space:pre-wrap">' + esc(title || "") + '</div><p class="small muted">请选择本次复习的掌握程度，系统根据选择安排下次复习日期。</p><div class="row" style="flex-wrap:wrap">' + QREV_NAMES.map((name, i) => '<button class="btn ' + (i === 3 ? "pri" : "") + '" data-act="smartReviewRate" data-id="' + esc(task.id) + '" data-v="' + i + '">' + name + "</button>").join("") + '</div><button class="btn" data-act="close" style="width:100%">取消</button>');
 }
 function vDailyPlans() {
   const all = allStudyPlans(), todayPlans = all.filter(p => planOccursOn(p, today()));
@@ -2999,6 +3002,11 @@ function vDailyPlans() {
       '<div class="small muted">' + (p.kp ? "知识点：" + esc(p.kp) + " · " : "") + (p.minutes ? "预计 " + fmtMin(p.minutes) : "未设置时长") + (planOccursOn(p, today()) ? ' · <span class="pill s3">今日生效</span>' : "") + '</div>' +
       (p.goal ? '<div class="note-banner" style="color:var(--fg);white-space:pre-wrap">' + esc(p.goal) + "</div>" : "") +
       '<div class="row"><button class="btn sm" data-act="studyPlanEdit" data-id="' + esc(p.id) + '">编辑</button><button class="btn sm danger" data-act="studyPlanDel" data-id="' + esc(p.id) + '">删除</button></div></div>').join("") : '<div class="card empty">还没有每日学习计划。先新建一条，例如“高数 · 函数极限 45 分钟”。</div>');
+}
+function vPlanCalendar() {
+  return '<div class="page-head"><div><div class="eyebrow">CALENDAR · 学习日历</div><h1>学习日历</h1><p class="small muted">月视图展示每日计划、任务、复习安排和实际学习时长；点击日期查看当天记录。</p></div></div>' +
+    '<div class="card"><div class="card-head"><h2>月视图</h2><span class="small muted">点击日期查看当天计划、任务和复习</span></div>' + calendar(true) + '</div>' +
+    '<div class="card"><div class="card-head"><h2>图例</h2></div><div class="small muted">任务标记显示完成数 / 总数；复习标记显示到期知识点、错题、题目和记忆卡片数量；背景深浅表示当天学习时长。</div></div>';
 }
 function sheetStudyPlan(p) {
   p = p || { id: "", date: today(), subj: S().favSubj || "math", chapter: "", kp: "", minutes: 30, goal: "", repeat: "none", weekday: new Date(today() + "T00:00:00").getDay() };
@@ -3015,7 +3023,7 @@ function sheetStudyPlan(p) {
 }
 function vPlan() {
   const tab = ui.planTab || "week";
-  return '<div class="seg plan-tabs">' + [["week", "本周安排"], ["phase", "阶段与查漏"], ["daily", "每日计划"]].map(([k, n]) => '<button class="' + (tab === k ? "on" : "") + '" data-act="planTab" data-t="' + k + '">' + n + "</button>").join("") + "</div>" + (tab === "week" ? '<div class="page-head"><div><h1>本周安排</h1></div></div>' + vWeek() : tab === "phase" ? vPhase() : vDailyPlans());
+  return '<div class="seg plan-tabs">' + [["week", "本周安排"], ["phase", "阶段与查漏"], ["daily", "每日计划"], ["calendar", "学习日历"]].map(([k, n]) => '<button class="' + (tab === k ? "on" : "") + '" data-act="planTab" data-t="' + k + '">' + n + "</button>").join("") + "</div>" + (tab === "week" ? '<div class="page-head"><div><h1>本周安排</h1></div></div>' + vWeek() : tab === "phase" ? vPhase() : tab === "daily" ? vDailyPlans() : vPlanCalendar());
 }
 function vPhase() {
   const ps = phaseDates(); const t = today(); const cp = curPhase();
@@ -3874,6 +3882,14 @@ document.addEventListener("click", async e => {
     case "studyPlanAdd": sheetStudyPlan(); break;
     case "planTasksGenerate": { const n = generatePlanTasks(today()); render(); toast(n ? "已生成 " + n + " 条今日任务" : "今日计划任务已存在"); break; }
     case "smartReviewGenerate": { const n = generateSmartReviewTasks(today()); render(); toast(n ? "已生成 " + n + " 条复习任务" : "今日复习任务已存在"); break; }
+    case "smartReviewRate": {
+      const x = DB.get("todos", id); if (!x) break; const rating = Math.max(0, Math.min(3, +el.dataset.v || 0)); let ok = false;
+      if (x.reviewType === "question") { const q = questionById(x.reviewId); if (q) ok = qReviewRate(x.reviewId, rating); }
+      else if (x.reviewType === "card") { const c = cardById(x.reviewId); if (c) ok = cardReviewRate(x.reviewId, rating); }
+      x.done = true; x.completedAt = Date.now(); x.reviewSynced = ok; x.reviewResult = rating; DB.put("todos", x);
+      closeSheet(); render(); toast(ok ? "已记录：" + QREV_NAMES[rating] : "任务已完成，今天的复习已记录过");
+      break;
+    }
     case "studyPlanEdit": { const p = DB.get("studyPlans", id); if (p) sheetStudyPlan(p); break; }
     case "studyPlanSave": {
       const pid = id, date = $("#spDate").value, subj = $("#spSubj").value, minutes = Math.max(1, Math.min(1440, +$("#spMinutes").value || 30));
@@ -3923,13 +3939,14 @@ document.addEventListener("click", async e => {
     case "tmReset": { const t = tState(); DB.put("meta", { id: "timer", mode: t.mode, subj: t.subj, running: false, acc: 0 }); document.body.classList.remove("zen"); render(); break; }
     case "zen": document.body.classList.toggle("zen"); render(); break;
     case "todoAdd": { const v = $("#todoText").value.trim(); if (!v) { toast("先写下要做的事"); return; } DB.put("todos", { title: v, subj: ($("#todoSubj") || {}).value || ui.qaSubj || "math", date: today(), done: false, pomos: 0 }); render(); const n = $("#todoText"); if (n) n.focus(); break; }
-    case "todoDone": { const x = DB.get("todos", id); x.done = !x.done; if (x.done) x.completedAt = Date.now(); else delete x.completedAt; if (x.done && x.kps && x.kps.length) { let n = 0; x.kps.forEach(k => { if (!(prog(k).status)) { setStatus(k, 1); n++; } }); if (n) setTimeout(() => toast(n + " 个知识点已标为学过"), 900); } if (x.done) { x.date = today(); buzz(); const r = el.getBoundingClientRect(); burst(r.left + r.width / 2, r.top + r.height / 2); } if (x.done) syncSmartReviewTask(x); DB.put("todos", x); if (x.done && todayTodos().every(t => t.done)) setTimeout(() => { toast("今天的待办全部完成 🎉"); burst(innerWidth / 2, innerHeight / 3, 30); }, 300); render(); break; }
+    case "todoDone": { const x = DB.get("todos", id); if (!x) break; if (!x.done && x.autoKind === "smart-review" && x.reviewId) { sheetSmartReviewTask(x); break; } x.done = !x.done; if (x.done) x.completedAt = Date.now(); else delete x.completedAt; if (x.done && x.kps && x.kps.length) { let n = 0; x.kps.forEach(k => { if (!(prog(k).status)) { setStatus(k, 1); n++; } }); if (n) setTimeout(() => toast(n + " 个知识点已标为学过"), 900); } if (x.done) { x.date = today(); buzz(); const r = el.getBoundingClientRect(); burst(r.left + r.width / 2, r.top + r.height / 2); } DB.put("todos", x); if (x.done && todayTodos().every(t => t.done)) setTimeout(() => { toast("今天的待办全部完成 🎉"); burst(innerWidth / 2, innerHeight / 3, 30); }, 300); render(); break; }
     case "todoDel": { const x = DB.get("todos", id); if (!x) break; DB.del("todos", id); render(); toastUndo("已删除任务", () => { x.deleted = false; DB.put("todos", x); }); break; }
     case "todoDefer": { const x = ui.wt && ui.wt.id ? DB.get("todos", ui.wt.id) : null; if (!x || x.done) { toast("这条任务不能顺延"); break; } const base = x.date && x.date > today() ? x.date : today(); x.date = addDays(base, 1); DB.put("todos", x); closeSheet(); toast("已顺延到 " + x.date); render(); break; }
     case "todoPlay": { const x = DB.get("todos", id); const t = tState(); if (tElapsed(t) > 0) { toast("先结束当前的计时"); go("focus"); break; } DB.put("meta", { ...t, id: "timer", subj: x.subj, todoId: x.id, running: true, since: Date.now(), startedAt: Date.now(), acc: 0 }); go("focus"); break; }
     case "pgGo": { const p = document.querySelectorAll(".pg")[+el.dataset.i]; if (p) p.scrollIntoView({ behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" }); break; }
     case "calPrev": case "calNext": { const m = ui.calMonth || today().slice(0, 7); const d = new Date(+m.slice(0, 4), +m.slice(5) - 1 + (a === "calNext" ? 1 : -1), 1); ui.calMonth = d.getFullYear() + "-" + pad(d.getMonth() + 1); render(); break; }
     case "calDay": sheetDay(el.dataset.d); break;
+    case "goReview": closeSheet(); ui.view = "qbank"; ui.qbankTab = "review"; render(); window.scrollTo(0, 0); break;
     case "manAdd": { const m = +$("#manMin").value; if (!(m > 0)) { toast("请填写时长"); return; } DB.put("sessions", { subj: $("#manSubj").value, date: $("#manDate").value || today(), minutes: Math.min(m, 900), note: $("#manNote").value.trim() }); toast("已补录 " + fmtMin(m)); render(); break; }
     case "delSession": DB.del("sessions", id); render(); break;
     case "rvOk": case "rvForgot": { const ok = a === "rvOk"; const row = el.closest(".rv-item"); buzz(); if (row && !row.classList.contains("gone-r") && !row.classList.contains("gone-l")) row.classList.add(ok ? "gone-r" : "gone-l"); reviewStep(el.dataset.t, id, ok); if (!ok && el.dataset.t !== "mistake") toast("明天再复习一次"); setTimeout(render, row && motionOK() ? 240 : 0); break; }
