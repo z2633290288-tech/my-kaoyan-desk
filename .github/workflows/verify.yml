@@ -1,0 +1,24 @@
+name: Verify web assets
+on:
+  push:
+    branches: [main, "optimize/**"]
+  pull_request:
+jobs:
+  web:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Install locked dependencies
+        run: npm ci --ignore-scripts --no-audit --no-fund
+      - name: Build embedded libraries and license notices
+        run: npm run build
+      - name: Assemble and syntax-check desktop web resources
+        run: |
+          node src-tauri/prepare.mjs
+          node -e "new Function(require('fs').readFileSync('src-tauri/web/app.js','utf8'))"

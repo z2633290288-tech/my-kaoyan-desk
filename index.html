@@ -62,6 +62,7 @@ main{min-width:0;padding:22px max(28px,env(safe-area-inset-right,0px)) 56px max(
 .back{display:inline-flex;align-items:center;gap:4px;border:0;background:none;color:var(--b);font-weight:700;padding:0;margin-bottom:6px;font-size:.86rem}
 
 .card,.chapter,.station,.gap-card,.more-grid button,.quick button,.theme-card,.tile{background:var(--card);border:1px solid var(--line);box-shadow:var(--sh)}
+.card.unread{border-color:var(--b)}
 .card{border-radius:18px;padding:20px 22px;min-width:0;position:relative}
 .card-head{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:14px;flex-wrap:wrap}
 
@@ -712,7 +713,8 @@ const MAX_IMPORT_CHARS = 256 * 1024 * 1024;
 const MAX_RECORD_CHARS = 1024 * 1024;
 const MAX_IMPORT_RECORDS = 50000;
 const MAX_IMPORT_PHOTOS = 5000;
-const DATA_SCHEMA_VERSION = 3;
+const APP_VERSION = "1.0.0";
+const DATA_SCHEMA_VERSION = 4;
 const SAFE_RECORD_ID = /^[^\u0000-\u001F\u007F\\<>"'&]{1,128}$/u;
 const FORBIDDEN_KEYS = new Set(["__proto__", "prototype", "constructor", "then"]);
 const RECORD_SUBJECT_COLS = new Set(["customKp", "mistakes", "exams", "sessions", "materials", "todos"]);
@@ -1161,7 +1163,7 @@ const DB = (() => {
 })();
 
 /* ====================== 设置 ====================== */
-const DEFAULT_SETTINGS = { id: "settings", examDate: "2027-12-25", startDate: today(), targets: { math: 120, eng: 70, pol: 70, cs: 120 }, theme: "shore", school: "", major: "计算机科学与技术（11408）", dailyGoalMin: 480, favSubj: "math", dark: false };
+const DEFAULT_SETTINGS = { id: "settings", examDate: "2027-12-25", startDate: today(), targets: { math: 120, eng: 70, pol: 70, cs: 120 }, theme: "shore", school: "", major: "计算机科学与技术（11408）", dailyGoalMin: 480, favSubj: "math", dark: false, homeView: "home", fontScale: 1 };
 function S() { const s = DB.get("meta", "settings"); if (s) { s.targets ||= { ...DEFAULT_SETTINGS.targets }; return s; } return { ...DEFAULT_SETTINGS, targets: { ...DEFAULT_SETTINGS.targets } }; }
 function saveS(patch) { const s = { ...S(), ...patch }; DB.put("meta", s); }
 function migrateData() {
@@ -1169,7 +1171,7 @@ function migrateData() {
   if (version >= DATA_SCHEMA_VERSION) return false;
   const hadData = DB.cols.some(c => DB.all(c).length > 0);
   const settings = DB.get("meta", "settings");
-  if (settings) { let changed = false; if (!settings.favSubj) { settings.favSubj = "math"; changed = true; } if (settings.dark === undefined) { settings.dark = false; changed = true; } if (changed) DB.put("meta", settings); }
+  if (settings) { let changed = false; if (!settings.favSubj) { settings.favSubj = "math"; changed = true; } if (settings.dark === undefined) { settings.dark = false; changed = true; } if (!settings.homeView) { settings.homeView = "home"; changed = true; } if (!settings.fontScale) { settings.fontScale = 1; changed = true; } if (changed) DB.put("meta", settings); }
   const history = current && Array.isArray(current.history) ? current.history.slice(-20) : [];
   history.push({ from: version, to: DATA_SCHEMA_VERSION, at: Date.now() });
   DB.put("meta", { id: "schema", version: DATA_SCHEMA_VERSION, history, updatedAt: Date.now() });
@@ -1187,6 +1189,57 @@ function targetCard() {
     '<div class="bar" style="margin:8px 0"><i style="width:' + Math.min(100, Math.max(0, ready)) + '%;background:var(--b)"></i></div>' +
     '<div class="small muted">阶段目标 ' + g.done + " / " + g.total + "（" + g.rate + "%）</div>" +
     '<div class="row"><button class="btn sm" data-act="go" data-v="school">查看目标与阶段目标</button><button class="btn sm" data-act="go" data-v="plan">查看规划</button></div></div>';
+}
+function autoCfg() { const d = DB.get("meta", "autoCfg") || {}; return Object.assign({ id: "autoCfg", enabled: false, reminderTime: "20:00", autoReview: true, weekly: true, monthly: true, overdueReminder: true, dailyPlan: true }, d); }
+function saveAutoCfg(cfg) { DB.put("meta", { ...autoCfg(), ...cfg, id: "autoCfg" }); }
+function notifItems() { const d = DB.get("meta", "notifications"); return d && Array.isArray(d.items) ? d.items : []; }
+function saveNotifItems(items) { DB.put("meta", { id: "notifications", items: items.slice(-100) }); }
+function addNotification(type, title, text, key) {
+  const items = notifItems(); if (key && items.some(n => n.key === key)) return false;
+  items.push({ id: "nt" + uid(), type, title, text, key: key || "", date: today(), read: false, createdAt: Date.now() }); saveNotifItems(items); return true;
+}
+function recordActivity(type, detail) {
+  const doc = DB.get("meta", "activityLog"); const items = doc && Array.isArray(doc.items) ? doc.items : [];
+  items.push({ at: Date.now(), type, detail: String(detail || "").slice(0, 200) }); DB.put("meta", { id: "activityLog", items: items.slice(-200) });
+}
+function autoTimeReached(time) { const [h, m] = String(time || "20:00").split(":").map(Number); const now = new Date(); return now.getHours() * 60 + now.getMinutes() >= (h || 0) * 60 + (m || 0); }
+function autoReviewTodos() {
+  const cfg = autoCfg(); if (!cfg.enabled || !cfg.autoReview) return 0; let created = 0;
+  for (const d of dueItems().slice(0, 20)) {
+    const key = "review:" + d.type + ":" + d.id;
+    if (DB.all("todos").some(x => x.sourceKey === key && !x.done)) continue;
+    DB.put("todos", { title: "复习：" + d.title, subj: d.subj, date: today(), done: false, pomos: 0, estimateMin: 15, priority: 1, auto: true, autoKind: "review", sourceKey: key });
+    created++;
+  }
+  return created;
+}
+function autoCheckReminders() {
+  const cfg = autoCfg(); if (!cfg.enabled) return 0; let n = 0; const t = today();
+  if (!autoTimeReached(cfg.reminderTime)) return 0;
+  const due = dueItems(); const overdue = DB.all("todos").filter(x => !x.done && x.date && x.date < t);
+  if (due.length && addNotification("review", "今日有待复习", due.length + " 项待复习任务，点击“今日”开始复习。", "review:" + t)) n++;
+  if (overdue.length && cfg.overdueReminder && addNotification("overdue", "有任务已逾期", overdue.length + " 条任务超过了计划日期，今天列表里仍会显示。", "overdue:" + t)) n++;
+  if (cfg.dailyPlan && DB.all("todos").some(x => x.date === t && !x.done) && addNotification("today", "今日还有任务", "打开今日待办，继续完成今天的学习安排。", "today:" + t)) n++;
+  const hasData = ["progress", "customKp", "mistakes", "exams", "sessions", "materials", "schools", "todos", "mentor"].some(c => DB.all(c).length > 0) || goalItems().length > 0 || noteItems().length > 0; const bs = DB.get("meta", "backupState");
+  if (hasData && (!bs || Date.now() - (bs.lastExportAt || 0) > 7 * 864e5) && addNotification("backup", "建议导出备份", "距离上次导出备份已超过 7 天，建议把学习记录和照片保存一份副本。", "backup:" + t)) n++;
+  const dow = new Date().getDay(); if (cfg.weekly && dow === 1 && addNotification("weekly", "上周学习总结已生成", "打开“报告”查看上周学习总结。", "weekly:" + addDays(weekStart(), -7))) n++;
+  const prevMonth = new Date(new Date().getFullYear(), new Date().getMonth() - 1, 1).toISOString().slice(0, 7);
+  if (cfg.monthly && new Date().getDate() === 1 && addNotification("monthly", "上月学习报告已生成", "打开“报告”查看上月学习报告。", "monthly:" + prevMonth)) n++;
+  return n;
+}
+function autoRun() { const cfg = autoCfg(); if (!cfg.enabled) return { created: 0, notices: 0 }; const created = autoReviewTodos(); const notices = autoCheckReminders(); return { created, notices }; }
+function autoPlanCard() {
+  const cfg = autoCfg(); const due = dueItems().length; const overdue = DB.all("todos").filter(x => !x.done && x.date && x.date < today()).length;
+  return '<div class="card"><div class="card-head"><h2>今日自动安排</h2><span class="small muted">' + (cfg.enabled ? "自动功能已开启" : "自动功能已关闭") + '</span></div>' +
+    '<div class="small">待复习 ' + due + " 项 · 逾期任务 " + overdue + " 条 · 今日未完成任务 " + todayTodos({ state: "open" }).length + " 条</div>" +
+    '<div class="row"><button class="btn sm" data-act="autoRunNow">生成待复习任务</button><button class="btn sm" data-act="go" data-v="setup">自动化设置</button><button class="btn sm" data-act="go" data-v="notices">通知中心</button></div></div>';
+}
+function autoCardHTML() {
+  const c = autoCfg();
+  return '<div class="card"><div class="card-head"><h2>自动化与提醒</h2><span class="small muted">默认关闭；开启后可随时在设置里关闭</span></div><div class="form">' +
+    '<label class="row small" style="gap:8px"><input type="checkbox" id="autoEnabled"' + (c.enabled ? " checked" : "") + '> 开启自动学习安排与提醒</label>' +
+    '<div class="grid g2" style="gap:10px"><label class="f"><span>每日提醒时间</span><input type="time" id="autoTime" value="' + esc(c.reminderTime) + '"></label><label class="row small" style="gap:8px;align-items:center"><input type="checkbox" id="autoReview"' + (c.autoReview ? " checked" : "") + '> 自动生成待复习任务</label><label class="row small" style="gap:8px;align-items:center"><input type="checkbox" id="autoOverdue"' + (c.overdueReminder ? " checked" : "") + '> 逾期任务提醒</label><label class="row small" style="gap:8px;align-items:center"><input type="checkbox" id="autoDailyPlan"' + (c.dailyPlan ? " checked" : "") + '> 每日任务提醒</label><label class="row small" style="gap:8px;align-items:center"><input type="checkbox" id="autoWeekly"' + (c.weekly ? " checked" : "") + '> 每周学习总结提醒</label><label class="row small" style="gap:8px;align-items:center"><input type="checkbox" id="autoMonthly"' + (c.monthly ? " checked" : "") + '> 每月学习报告提醒</label></div>' +
+    '<div class="row"><button class="btn pri" data-act="saveAutoCfg">保存自动化设置</button><button class="btn" data-act="autoRunNow">立即生成待复习任务</button></div><p class="small muted" style="margin:0">自动生成的任务标题带“复习：”，可以编辑、删除或完成；相同来源未完成时不会重复生成。</p></div></div>';
 }
 function timerState() { return DB.get("meta", "timer"); }
 
@@ -1316,10 +1369,10 @@ function vToday() {
 
 /* ====================== 状态与路由 ====================== */
 const VIEWS = [
-  ["home","总览"],["focus","专注"],["today","今日"],["progress","进度"],["kb","知识库"],["mistakes","错题本"],["report","周报"],["stats","统计"],["plan","规划"],["exams","套卷"],["materials","资料"],["graph","图谱"],["school","院校"],["summary","总结"],["setup","设置"],
+  ["home","总览"],["focus","专注"],["today","今日"],["progress","进度"],["kb","知识库"],["mistakes","错题本"],["report","周报"],["stats","统计"],["plan","规划"],["exams","套卷"],["materials","资料"],["graph","图谱"],["school","院校"],["summary","总结"],["setup","设置"],["notices","通知"],
 ];
 const VIEW_KEYS = VIEWS.map(v => v[0]);
-const ui = { view: "home", kbSubj: "math", kbFilter: "all", kbQuery: "", open: new Set(), mf: { subj: "all", state: "open", reason: "all", chapter: "all", kp: "all", mastery: "all" }, examSubj: "math", draft: null, sheet: null, confirm: null, taskFilter: { state: "all", subj: "all" }, matTab: "materials", noteQuery: "" };
+const ui = { view: "home", kbSubj: "math", kbFilter: "all", kbQuery: "", open: new Set(), mf: { subj: "all", state: "open", reason: "all", chapter: "all", kp: "all", mastery: "all" }, examSubj: "math", draft: null, sheet: null, confirm: null, taskFilter: { state: "all", subj: "all" }, matTab: "materials", noteQuery: "", notifFilter: "all", reportPeriod: "week", repDay: "", repMonth: "" };
 const ALIAS = { todo: "today", review: "today" };
 function go(v) { v = ALIAS[v] || v; if (!VIEW_KEYS.includes(v) && v !== "more") v = "home"; ui.view = v; try { if (location.hash !== "#" + v) history.replaceState(null, "", "#" + v); } catch (e) {} render(); window.scrollTo(0, 0); }
 window.addEventListener("hashchange", () => { let h = location.hash.slice(1); h = ALIAS[h] || h; if (h && h !== ui.view) { ui.view = VIEW_KEYS.includes(h) || h === "more" ? h : "home"; render(); window.scrollTo(0, 0); } });
@@ -1336,6 +1389,8 @@ const THEMES = {
   sjtu:  { name: "上海交通大学", short: "交大", t1: "#a71e32", t2: "#5f0f1b", t3: "#f3cd77", motto: "饮水思源 爱国荣校", en: "SHANGHAI JIAO TONG UNIVERSITY" },
   dlut:  { name: "大连理工大学", short: "大工", t1: "#005bac", t2: "#003363", t3: "#a9e1f0", motto: "团结 进取 求实 创新", en: "DALIAN UNIVERSITY OF TECHNOLOGY" },
   neu:   { name: "东北大学", short: "东大", t1: "#0b4c94", t2: "#062b56", t3: "#cfe2f8", motto: "自强不息 知行合一", en: "NORTHEASTERN UNIVERSITY" },
+  zju:   { name: "浙江大学", short: "浙大", t1: "#003c7e", t2: "#00234d", t3: "#f0c96b", motto: "求是创新", en: "ZHEJIANG UNIVERSITY" },
+  ustc:  { name: "中国科学技术大学", short: "中科大", t1: "#1f4e79", t2: "#122e49", t3: "#f1c76c", motto: "红专并进 理实交融", en: "USTC" },
   shore: { name: "上岸", short: "岸", t1: "#0f5e6b", t2: "#07343c", t3: "#f6bd68", motto: "乘风破浪 终会上岸", en: "ASHORE · 11408" },
 };
 const THEME_KEYS = Object.keys(THEMES);
@@ -1351,6 +1406,7 @@ function mixHex(h, p, base) { const c = x => [1, 3, 5].map(i => parseInt(x.slice
 function applyTheme() {
   const t = theme(), r = document.documentElement.style;
   const dark = !!S().dark; document.documentElement.classList.toggle("dark", dark);
+  const scale = Math.max(.9, Math.min(1.3, +S().fontScale || 1)); document.documentElement.style.fontSize = (16 * scale) + "px"; if (document.body) document.body.style.fontSize = (15 * scale) + "px";
   r.setProperty("--bs", mixHex(t.t1, dark ? .12 : .07, dark ? "#1c1d25" : "#ffffff")); r.setProperty("--bs2", mixHex(t.t1, dark ? .2 : .14, dark ? "#1c1d25" : "#ffffff")); r.setProperty("--bg", dark ? "#1c1d25" : mixHex(t.t1, .03, "#f7f6f4"));
   r.setProperty("--b", t.t1); r.setProperty("--b2", t.t2); r.setProperty("--t3", t.t3);
   const m = document.querySelector('meta[name="theme-color"]'); if (m) m.content = t.t1;
@@ -1391,7 +1447,7 @@ function renderNav() {
 
 /* ====================== 总览：一屏入口 ====================== */
 function weekStart(d) { d = d || today(); const dw = (new Date(d + "T00:00:00").getDay() + 6) % 7; return addDays(d, -dw); }
-const HOME_MODULES = [["focus", "今日重点任务"], ["review", "今日待复习"], ["goal", "目标进度"]];
+const HOME_MODULES = [["auto", "今日自动安排"], ["focus", "今日重点任务"], ["review", "今日待复习"], ["goal", "目标进度"]];
 function homeCfg() {
   const doc = DB.get("meta", "homeCfg"); const order = doc && Array.isArray(doc.order) ? doc.order.filter(k => HOME_MODULES.some(m => m[0] === k)) : [];
   for (const [k] of HOME_MODULES) if (!order.includes(k)) order.push(k);
@@ -1409,7 +1465,7 @@ function homeReviewCard() {
     (due.length ? '<div class="list">' + due.map(d => '<div class="li">' + sdot(d.subj) + '<div class="grow"><div class="t">' + esc(d.title) + '</div><div class="small muted">' + esc(d.sub || "") + '</div></div><button class="btn sm" data-act="' + (d.type === "kp" ? "kpSheet" : "mSheet") + '" data-id="' + esc(d.id) + '">查看</button></div>').join("") + "</div>" : '<div class="empty">今天没有到期复习。</div>') + "</div>";
 }
 function homeCustomHTML() {
-  const cfg = homeCfg(); const cards = { focus: homeFocusCard(), review: homeReviewCard(), goal: targetCard() };
+  const cfg = homeCfg(); const cards = { auto: autoPlanCard(), focus: homeFocusCard(), review: homeReviewCard(), goal: targetCard() };
   return '<div class="home-modules">' + cfg.order.filter(k => !cfg.hidden.has(k)).map(k => cards[k]).join("") + "</div>";
 }
 function homeCfgCard() {
@@ -1524,11 +1580,29 @@ function reportBody(d, forFile) {
     noteHTML;
 }
 function vReport() {
-  const ws = ui.repWeek || weekStart(); const d = weekData(ws); const isCur = ws === weekStart();
-  return '<div class="page-head"><div><div class="eyebrow">Weekly report</div><h1>学习周报</h1><p>每周一份，导出后发给督学学长。数字都从你的计时、知识点和错题记录里自动统计。</p></div>' +
-    '<div class="row"><button class="btn sm" data-act="wkPrev">上一周</button>' + (isCur ? "" : '<button class="btn sm" data-act="wkNext">下一周</button>') + "</div></div>" +
-    '<div class="card no-print"><div class="card-head" style="margin-bottom:8px"><h2>导出</h2><span class="small muted">PDF 适合直接发给学长；文字版可以直接粘贴到微信</span></div><div class="export-bar"><button class="btn pri" data-act="repPdf">导出 PDF</button><button class="btn" data-act="repHtml">导出网页文件</button><button class="btn" data-act="repText">复制文字版</button><button class="btn" data-act="mentor">学长视图</button></div><div id="repOut"></div></div>' +
-    mentorHistory() + '<div id="repDoc" class="wrap" style="gap:16px">' + reportBody(d, false) + "</div>";
+  const period = ui.reportPeriod || "week";
+  const tabs = '<div class="seg" style="margin-bottom:12px">' + [["day", "日报"], ["week", "周报"], ["month", "月报"], ["stage", "阶段总结"]].map(([k, n]) => '<button class="' + (period === k ? "on" : "") + '" data-act="reportPeriod" data-v="' + k + '">' + n + "</button>").join("") + "</div>";
+  let controls = "", content = "", exportBar = "";
+  if (period === "week") {
+    const ws = ui.repWeek || weekStart(); const d = weekData(ws); const isCur = ws === weekStart();
+    controls = '<button class="btn sm" data-act="wkPrev">上一周</button>' + (isCur ? "" : '<button class="btn sm" data-act="wkNext">下一周</button>');
+    exportBar = '<button class="btn pri" data-act="repPdf">导出 PDF</button><button class="btn" data-act="repHtml">导出网页文件</button><button class="btn" data-act="repText">复制文字版</button><button class="btn" data-act="mentor">学长视图</button>';
+    content = mentorHistory() + '<div id="repDoc" class="wrap" style="gap:16px">' + reportBody(d, false) + "</div>";
+  } else if (period === "day") {
+    const d = ui.repDay || today(); controls = '<button class="btn sm" data-act="periodPrev">前一天</button><b class="num">' + esc(d) + '</b><button class="btn sm" data-act="periodNext">后一天</button>';
+    exportBar = '<button class="btn pri" data-act="periodPdf">导出 PDF</button><button class="btn" data-act="periodHtml">导出网页文件</button>';
+    content = '<div id="repDoc" class="wrap" style="gap:16px">' + dayReportBody(dayReportData(d)) + "</div>";
+  } else if (period === "month") {
+    const m = ui.repMonth || today().slice(0, 7); controls = '<button class="btn sm" data-act="periodPrev">上个月</button><b class="num">' + esc(m) + '</b><button class="btn sm" data-act="periodNext">下个月</button>';
+    exportBar = '<button class="btn pri" data-act="periodPdf">导出 PDF</button><button class="btn" data-act="periodHtml">导出网页文件</button>';
+    content = '<div id="repDoc" class="wrap" style="gap:16px">' + monthReportBody(monthReportData(m)) + "</div>";
+  } else {
+    exportBar = '<button class="btn pri" data-act="periodPdf">导出 PDF</button><button class="btn" data-act="periodHtml">导出网页文件</button>';
+    content = '<div id="repDoc" class="wrap" style="gap:16px">' + stageReportBody(stageReportData()) + "</div>";
+  }
+  return '<div class="page-head"><div><div class="eyebrow">REPORTS</div><h1>学习报告</h1><p>日、周、月、阶段报告都从本机真实记录生成，不补造数据。</p></div><div class="row">' + controls + "</div></div>" +
+    tabs +
+    '<div class="card no-print"><div class="card-head" style="margin-bottom:8px"><h2>导出</h2><span class="small muted">PDF 适合打印，HTML 适合归档；报告不包含同步密码和 AI 密钥</span></div><div class="export-bar">' + exportBar + '</div><div id="repOut"></div></div>' + content;
 }
 function reportText(d) {
   const th = theme(); const L = [];
@@ -1558,6 +1632,69 @@ function reportFileHTML(d) {
   const css = [...document.querySelectorAll("style")].map(x => x.textContent).join("\n");
   const r = document.documentElement.style;
   return '<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>学习周报 ' + d.ws + "</title><style>" + css + ":root{--b:" + r.getPropertyValue("--b") + ";--b2:" + r.getPropertyValue("--b2") + ";--t3:" + r.getPropertyValue("--t3") + "}body{margin:0;padding:24px;background:#fff}.wrap{max-width:900px;margin:0 auto}.mark{display:none}</style></head><body><div class=\"wrap\" style=\"gap:16px\">" + reportBody(d, true) + '<p class="small muted" style="text-align:center">由考研工作台生成 · ' + today() + "</p></div></body></html>";
+}
+function reportCard(title, body) { return '<div class="card"><div class="card-head"><h2>' + title + "</h2></div>" + body + "</div>"; }
+function dayReportData(d) {
+  const sessions = DB.all("sessions").filter(x => x.date === d); const todos = DB.all("todos").filter(x => x.date === d); const byS = {}; let mins = 0;
+  for (const s of sessions) { const m = +s.minutes || 0; mins += m; byS[s.subj] = (byS[s.subj] || 0) + m; }
+  const newM = DB.all("mistakes").filter(m => ymd(m.createdAt || 0) === d); const reviewed = [];
+  for (const p of DB.all("progress")) for (const log of p.log || []) if (log.d === d) { const k = kpById(p.id); reviewed.push({ title: k ? k.name : p.id, ok: log.ok }); }
+  for (const m of DB.all("mistakes")) for (const log of m.log || []) if (log.d === d) reviewed.push({ title: m.title || "错题", ok: log.ok });
+  return { d, sessions, todos, byS, mins, newM, reviewed };
+}
+function dayReportBody(x) {
+  const done = x.todos.filter(t => t.done).length;
+  return '<div class="card"><div class="card-head"><h2>' + esc(x.d) + ' 学习日报</h2><span class="small muted">由本机记录生成</span></div><div class="rep-kpis"><div><b class="num">' + h1f(x.mins) + '</b><span>学习小时</span></div><div><b class="num">' + x.todos.length + '</b><span>任务</span></div><div><b class="num">' + done + '</b><span>已完成</span></div><div><b class="num">' + x.newM.length + '</b><span>新增错题</span></div></div></div>' +
+    reportCard("各科时间", x.mins ? '<div class="list">' + SK.map(s => '<div class="li">' + sdot(s) + '<div class="grow">' + SUBJ[s].name + '</div><span class="num">' + fmtMin(x.byS[s] || 0) + "</span></div>").join("") + "</div>" : '<div class="empty">当天没有专注记录。</div>') +
+    reportCard("任务", x.todos.length ? '<div class="list">' + x.todos.map(t => '<div class="li">' + (t.done ? "✓" : "○") + '<div class="grow">' + esc(t.title) + "</div></div>").join("") + "</div>" : '<div class="empty">当天没有任务记录。</div>') +
+    reportCard("错题与复习", (x.newM.length || x.reviewed.length) ? '<div class="list">' + x.newM.map(m => '<div class="li">错题 · ' + esc(m.title || "未命名") + "</div>").join("") + x.reviewed.map(r => '<div class="li">' + esc(r.title) + " · " + (r.ok ? "记得" : "忘了") + "</div>").join("") + "</div>" : '<div class="empty">当天没有错题或复习记录。</div>');
+}
+function monthReportData(m) {
+  const sessions = DB.all("sessions").filter(x => (x.date || "").startsWith(m)); const todos = DB.all("todos").filter(x => (x.date || "").startsWith(m)); const byS = {}; const days = new Set(); let mins = 0;
+  for (const s of sessions) { const v = +s.minutes || 0; mins += v; byS[s.subj] = (byS[s.subj] || 0) + v; if (v > 0) days.add(s.date); }
+  const newM = DB.all("mistakes").filter(x => ymd(x.createdAt || 0).startsWith(m)); const fixed = DB.all("mistakes").filter(x => x.mastered && ymd(x.updatedAt || 0).startsWith(m)); const exams = DB.all("exams").filter(x => (x.date || "").startsWith(m));
+  return { m, mins, days: days.size, byS, tasks: taskCompletion(m + "-01", m + "-31"), newM, fixed, exams };
+}
+function monthReportBody(x) {
+  return '<div class="card"><div class="card-head"><h2>' + esc(x.m) + ' 学习月报</h2><span class="small muted">由本机记录生成</span></div><div class="rep-kpis"><div><b class="num">' + h1f(x.mins) + '</b><span>学习小时</span></div><div><b class="num">' + x.days + '</b><span>学习天数</span></div><div><b class="num">' + x.tasks.rate + '%</b><span>任务完成率</span></div><div><b class="num">' + x.newM.length + '</b><span>新增错题</span></div><div><b class="num">' + x.fixed.length + '</b><span>弄懂错题</span></div></div></div>' +
+    reportCard("各科时间", '<div class="list">' + SK.map(s => '<div class="li">' + sdot(s) + '<div class="grow">' + SUBJ[s].name + '<div class="bar" style="margin-top:5px"><i class="bg-' + s + '" style="width:' + (x.mins ? (x.byS[s] || 0) / x.mins * 100 : 0) + '%"></i></div></div><span class="num">' + h1f(x.byS[s] || 0) + "h</span></div>").join("") + "</div>") +
+    reportCard("任务与套卷", '<div class="small">任务完成 ' + x.tasks.done + " / " + x.tasks.total + " 条；套卷 " + x.exams.length + " 套。</div>") +
+    reportCard("目标完成情况", '<div class="small">阶段目标完成 ' + goalSummary().done + " / " + goalSummary().total + "（" + goalSummary().rate + "%）。</div>");
+}
+function stageReportData() {
+  const cp = curPhase(); const ps = phaseDates(); const p = ps.find(x => x.key === cp.key) || ps[0];
+  const sessions = DB.all("sessions").filter(x => x.date >= p.from && x.date <= p.to); const todos = DB.all("todos").filter(x => x.date >= p.from && x.date <= p.to); const byS = {}; let mins = 0;
+  for (const s of sessions) { const v = +s.minutes || 0; mins += v; byS[s.subj] = (byS[s.subj] || 0) + v; }
+  return { p, mins, byS, tasks: taskCompletion(p.from, p.to), mistakes: DB.all("mistakes").filter(m => ymd(m.createdAt || 0) >= p.from && ymd(m.createdAt || 0) <= p.to), goals: goalSummary(), mastered: allKps().filter(k => prog(k.id).status === 3).length, totalKp: allKps().length };
+}
+function stageReportBody(x) {
+  return '<div class="card"><div class="card-head"><h2>' + esc(x.p.name) + '阶段学习总结</h2><span class="small muted">' + esc(x.p.from) + " — " + esc(x.p.to) + '</span></div><div class="rep-kpis"><div><b class="num">' + h1f(x.mins) + '</b><span>学习小时</span></div><div><b class="num">' + x.tasks.rate + '%</b><span>任务完成率</span></div><div><b class="num">' + x.mistakes.length + '</b><span>新增错题</span></div><div><b class="num">' + x.mastered + ' / ' + x.totalKp + '</b><span>掌握知识点</span></div><div><b class="num">' + x.goals.rate + '%</b><span>阶段目标</span></div></div></div>' +
+    reportCard("各科时间", '<div class="list">' + SK.map(s => '<div class="li">' + sdot(s) + '<div class="grow">' + SUBJ[s].name + '</div><span class="num">' + h1f(x.byS[s] || 0) + "h</span></div>").join("") + "</div>");
+}
+function periodReportContent() {
+  const period = ui.reportPeriod || "week";
+  if (period === "day") { const d = ui.repDay || today(); return { title: "学习日报-" + d, body: dayReportBody(dayReportData(d)) }; }
+  if (period === "month") { const m = ui.repMonth || today().slice(0, 7); return { title: "学习月报-" + m, body: monthReportBody(monthReportData(m)) }; }
+  if (period === "stage") { const x = stageReportData(); return { title: "阶段总结-" + x.p.name, body: stageReportBody(x) }; }
+  return null;
+}
+function reportShell(title, bodyHtml) {
+  const css = [...document.querySelectorAll("style")].map(x => x.textContent).join("\n"); const r = document.documentElement.style;
+  return '<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>' + esc(title) + "</title><style>" + css + ":root{--b:" + r.getPropertyValue("--b") + ";--b2:" + r.getPropertyValue("--b2") + ";--t3:" + r.getPropertyValue("--t3") + "}body{margin:0;padding:24px;background:#fff}.wrap{max-width:900px;margin:0 auto}.mark{display:none}</style></head><body><div class=\"wrap\" style=\"gap:16px\">" + bodyHtml + '<p class="small muted" style="text-align:center">由考研工作台生成 · ' + today() + "</p></div></body></html>";
+}
+async function exportPeriodReport(kind) {
+  const info = periodReportContent(); if (!info) return exportReport(kind);
+  const out = $("#repOut"); if (out) out.innerHTML = "";
+  if (kind === "html") { const r = await saveBlob(info.title + ".html", new Blob([reportShell(info.title, info.body)], { type: "text/html" })); toast(r === "ok" ? "已导出 HTML，可打印为 PDF" : r === "declined" ? "已取消" : "这里不能下载"); return; }
+  toast("正在生成 PDF…");
+  try {
+    await loadScript("lib/html2canvas.min.js"); await loadScript("lib/jspdf.umd.min.js");
+    const box = document.createElement("div"); box.style.cssText = "position:fixed;left:-10000px;top:0;width:820px;background:#fff;padding:28px;display:flex;flex-direction:column;gap:16px"; box.className = "pdfbox"; box.innerHTML = info.body; document.body.appendChild(box);
+    box.querySelectorAll(".grid.g2").forEach(g => g.style.gridTemplateColumns = "minmax(0,1fr)"); await new Promise(r => setTimeout(r, 120));
+    const els = [...box.children].flatMap(c => c.classList.contains("grid") ? [...c.children] : [c]); const pdf = new window.jspdf.jsPDF({ unit: "pt", format: "a4" }); const W = pdf.internal.pageSize.getWidth(), H = pdf.internal.pageSize.getHeight(), M = 28, CW = W - 2 * M; let y = M;
+    for (const el of els) { const c = await window.html2canvas(el, { scale: 2, backgroundColor: "#ffffff" }); let h = c.height / c.width * CW, w = CW; if (h > H - 2 * M) { const f = (H - 2 * M) / h; h *= f; w *= f; } if (y + h > H - M) { pdf.addPage(); y = M; } pdf.addImage(c.toDataURL("image/jpeg", .92), "JPEG", M + (CW - w) / 2, y, w, h); y += h + 10; }
+    box.remove(); const r = await saveBlob(info.title + ".pdf", pdf.output("blob")); toast(r === "ok" ? "PDF 已导出" : r === "declined" ? "已取消" : "这里不能下载");
+  } catch (e) { const r = await saveBlob(info.title + ".html", new Blob([reportShell(info.title, info.body)], { type: "text/html" })); toast(r === "ok" ? "PDF 组件没加载上，已导出 HTML" : "导出失败"); }
 }
 /* ---- 学长回复：学长页生成一段回复（以后走云端直接同步），这里收下 ---- */
 function parseReply(text) { const m = (text || "").match(/#KY1:([A-Za-z0-9+\/=]+)/); if (!m) return null; try { return JSON.parse(decodeURIComponent(escape(atob(m[1])))); } catch (e) { return null; } }
@@ -1672,8 +1809,16 @@ async function exportReport(kind) {
 /* ====================== 更多（手机） ====================== */
 function vMore() {
   const due = dueItems().length;
-  const items = [["today","今天","待办和复习"],["report","周报","本周学了什么，导出给学长"],["kb","知识库","标记每个知识点的状态"],["mistakes","错题本","未弄懂 " + DB.all("mistakes").filter(m => !m.mastered).length + " 道"],["stats","统计","专注日历、时段、科目分布"],["plan","规划","导入学长的周规划，分到每天"],["exams","套卷","真题和模拟题分数曲线"],["summary","年度总结","这一年一共学了多少，存成图片"],["materials","资料","每科用什么书"],["graph","图谱","掌握情况一览"],["school","院校","分数线与时间点"],["setup","设置与学校","换学校、导出导入"]];
+  const items = [["today","今天","待办和复习"],["report","报告","日/周/月学习报告与导出"],["kb","知识库","标记每个知识点的状态"],["mistakes","错题本","未弄懂 " + DB.all("mistakes").filter(m => !m.mastered).length + " 道"],["stats","统计","专注日历、时段、科目分布"],["plan","规划","导入学长的周规划，分到每天"],["exams","套卷","真题和模拟题分数曲线"],["summary","年度总结","这一年一共学了多少，存成图片"],["materials","资料与笔记","资料、笔记与关联"],["graph","图谱","掌握情况一览"],["school","院校","分数线与时间点"],["notices","通知中心","提醒、报告和同步状态"],["setup","设置与学校","换学校、导出导入"]];
   return '<div class="page-head"><div><div class="eyebrow">More</div><h1>更多</h1></div></div><div class="more-grid">' + items.map(([k, n, d]) => '<button data-act="go" data-v="' + k + '"><b>' + n + '</b><span class="small muted">' + d + "</span></button>").join("") + "</div>";
+}
+function notifTypeName(type) { return ({ today: "今日", review: "复习", overdue: "逾期", sync: "同步", weekly: "周报", monthly: "月报", report: "报告", backup: "备份" })[type] || "提醒"; }
+function vNotices() {
+  const filter = ui.notifFilter || "all"; const all = notifItems().slice().sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
+  const list = filter === "all" ? all : all.filter(n => n.type === filter || (filter === "report" && ["weekly", "monthly"].includes(n.type)));
+  return '<div class="page-head"><div><div class="eyebrow">NOTIFICATIONS · 通知</div><h1>通知中心</h1><p class="muted small">提醒、报告和同步状态集中在这里；不需要的提醒可以在自动化设置里关闭。</p></div><div class="row"><button class="btn sm" data-act="notifReadAll">全部标为已读</button><button class="btn sm" data-act="notifClear">清理通知</button></div></div>' +
+    '<div class="seg" style="margin-bottom:10px">' + [["all", "全部"], ["today", "今日"], ["review", "复习"], ["overdue", "逾期"], ["sync", "同步"], ["report", "报告"], ["backup", "备份"]].map(([k, n]) => '<button class="' + (filter === k ? "on" : "") + '" data-act="notifFilter" data-v="' + k + '">' + n + "</button>").join("") + '</div>' +
+    (list.length ? list.map(n => '<div class="card' + (n.read ? "" : " unread") + '"><div class="card-head"><h2>' + esc(n.title) + '</h2><span class="small muted">' + esc(notifTypeName(n.type)) + " · " + esc(n.date || "") + '</span></div><div class="small">' + esc(n.text) + '</div><div class="row"><button class="btn sm" data-act="notifRead" data-id="' + esc(n.id) + '">' + (n.read ? "已读" : "标为已读") + '</button><button class="btn sm" data-act="notifDel" data-id="' + esc(n.id) + '">删除</button></div></div>').join("") : '<div class="card empty">暂时没有通知。开启自动化提醒后，待复习、逾期和报告提醒会出现在这里。</div>');
 }
 
 /* ====================== 组件 ====================== */
@@ -2511,13 +2656,16 @@ function creditsHTML() { if (!CREDITS.length) return ""; return '<details style=
 const CREDITS = [];
 function vSetup() {
   const s = S();
-  return '<div class="page-head"><div><div class="eyebrow">SETTINGS · 设置</div><h1>设置与备份</h1><p class="muted small">请按实际情况设置考试日期和目标分。 · <a href="LICENSE" target="_blank" rel="noopener">MIT 许可</a> · <a href="THIRD_PARTY_NOTICES.txt" target="_blank" rel="noopener">第三方声明</a></p></div></div>' +
+  return '<div class="page-head"><div><div class="eyebrow">SETTINGS · 设置</div><h1>设置与备份</h1><p class="muted small">请按实际情况设置考试日期和目标分。 · <a href="LICENSE" target="_blank" rel="noopener">MIT 许可</a> · <a href="THIRD_PARTY_NOTICES.txt" target="_blank" rel="noopener">第三方声明</a></p><div class="small muted">应用版本 ' + APP_VERSION + ' · 数据版本 ' + DATA_SCHEMA_VERSION + '</div></div></div>' +
   '<div class="card"><div class="card-head"><h2>主题</h2><span class="small muted">选一所院校或“上岸”风格，全站配色跟着变</span></div>' + themeGrid() + "</div>" +
   homeCfgCard() +
+  autoCardHTML() +
   '<div class="grid g2"><div class="card"><div class="card-head"><h2>考试与目标</h2></div><div class="form"><div class="grid g2" style="gap:10px"><label class="f"><span>初试日期</span><input type="date" id="setExam" value="' + esc(s.examDate) + '"></label><label class="f"><span>开始备考日期</span><input type="date" id="setStart" value="' + esc(s.startDate) + '"></label></div>' +
     '<div class="grid g2" style="gap:10px">' + SK.map(k => '<label class="f"><span>' + SUBJ[k].name + " 目标分（满分 " + SUBJ[k].full + '）</span><input type="number" id="tg_' + k + '" min="0" max="' + SUBJ[k].full + '" value="' + (s.targets[k] ?? "") + '"></label>').join("") + "</div>" +
     '<label class="f"><span>每日目标学习时长（分钟）</span><input type="number" id="setDaily" min="30" max="900" value="' + (s.dailyGoalMin || 480) + '"></label>' +
     '<div class="grid g2" style="gap:10px"><label class="f"><span>常用科目</span><select id="setFavSubj">' + SK.map(k => '<option value="' + k + '"' + ((s.favSubj || "math") === k ? " selected" : "") + ">" + SUBJ[k].name + "</option>").join("") + '</select></label><label class="row small" style="gap:8px;align-items:center"><input type="checkbox" id="setDark"' + (s.dark ? " checked" : "") + '> 深色模式</label></div>' +
+    '<label class="f"><span>默认首页</span><select id="setHomeView">' + VIEWS.filter(v => v[0] !== "notices").map(v => '<option value="' + v[0] + '"' + ((s.homeView || "home") === v[0] ? " selected" : "") + ">" + v[1] + "</option>").join("") + '</select></label>' +
+    '<label class="f"><span>字体大小</span><select id="setFontScale">' + [[0.9, "小"], [1, "标准"], [1.15, "大"], [1.3, "特大"]].map(([v, n]) => '<option value="' + v + '"' + (Math.abs((+s.fontScale || 1) - v) < .01 ? " selected" : "") + ">" + n + "</option>").join("") + '</select></label>' +
     '<button class="btn pri" data-act="saveSettings">保存</button></div></div>' +
   '<div class="card"><div class="card-head"><h2>备份与迁移</h2></div><div class="form"><p class="small muted" style="margin:0">数据保存在浏览器中，启用同步后也会上传到所配置的云环境。换设备或清理浏览器前，请先导出。备份不包含同步配置，但包含学习记录和照片，未加密，请勿公开。</p><div class="row"><button class="btn pri" data-act="export">导出备份</button><button class="btn" data-act="import">导入备份</button></div><p class="small muted" style="margin:0">导入前会检查格式和图片；只合并修改时间较新的记录，不会删除本机未出现在备份里的记录；旧备份中的明文同步密码会被跳过。</p>' +
     '<hr style="border:0;border-top:1px dashed var(--line);width:100%"><div class="row"><button class="btn" data-act="storageReport">检查存储占用</button><button class="btn danger" data-act="askClear">清除全部数据</button></div>' +
@@ -2593,8 +2741,8 @@ async function doExport() {
   const now = new Date(); const name = "考研工作台备份-" + today() + "-" + pad(now.getHours()) + pad(now.getMinutes()) + ".json";
   let saved = false;
   try { const dl = window.claude && window.claude.use ? await Promise.race([window.claude.use("downloads"), new Promise(r => setTimeout(() => r(null), 3000))]) : null;
-    if (dl) { await dl.save({ filename: name, data: new Blob([json], { type: "application/json" }) }); saved = true; toast("已导出备份"); } } catch (e) { if (e && e.code === "declined") { toast("已取消导出"); return; } }
-  if (!saved && window.top === window) { try { const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([json], { type: "application/json" })); a.download = name; document.body.appendChild(a); a.click(); a.remove(); saved = true; toast("已导出备份"); } catch (e) {} }
+    if (dl) { await dl.save({ filename: name, data: new Blob([json], { type: "application/json" }) }); saved = true; DB.put("meta", { id: "backupState", lastExportAt: Date.now() }); recordActivity("backup", "导出备份"); toast("已导出备份"); } } catch (e) { if (e && e.code === "declined") { toast("已取消导出"); return; } }
+  if (!saved && window.top === window) { try { const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([json], { type: "application/json" })); a.download = name; document.body.appendChild(a); a.click(); a.remove(); saved = true; DB.put("meta", { id: "backupState", lastExportAt: Date.now() }); recordActivity("backup", "导出备份"); toast("已导出备份"); } catch (e) {} }
   if (!saved) { const box = $("#exportBox"); if (box) { box.innerHTML = '<p class="small muted">这里不能直接下载。请复制下面的全部内容，保存成一个 .json 文件。</p><textarea id="exportText" rows="6" readonly></textarea><button class="btn sm" data-act="copyExport">复制</button>'; $("#exportText").value = json; } }
 }
 function validateBackup(data) {
@@ -2636,6 +2784,7 @@ async function doImport(text) {
     return;
   }
   toast("已导入 " + records.length + " 条记录" + (parsed.photos.length ? "、" + parsed.photos.length + " 张照片" : ""));
+  recordActivity("import", "导入 " + records.length + " 条记录、" + parsed.photos.length + " 张照片");
   render();
 }
 $("#importFile").addEventListener("change", e => {
@@ -2657,6 +2806,12 @@ function syncConflictOf(cur, remote, lastPush) {
   const remoteWins = (remote.updatedAt || 0) > (cur.updatedAt || 0);
   return { kept: remoteWins ? "remote" : "local", losing: remoteWins ? cur : remote };
 }
+function currentDevice() {
+  let d = DB.get("meta", "device");
+  if (!d || !d.deviceId) d = { deviceId: "dev" + uid(), name: ((navigator.platform || "设备") + (/(Mobile|Android|iPhone|iPad)/.test(navigator.userAgent || "") ? " · 手机" : " · 电脑")), createdAt: Date.now() };
+  d.lastSeen = Date.now(); DB.put("meta", { ...d, id: "device" });
+  return { id: d.deviceId, name: d.name, lastSeen: d.lastSeen };
+}
 const AI = (() => {
   let apiKey = "";
   const cfg = () => DB.get("meta", "aiCfg") || { id: "aiCfg", enabled: false, consent: false };
@@ -2669,7 +2824,7 @@ const AI = (() => {
   return { cfg, setKey, hasKey: () => !!apiKey, enabled, suggest };
 })();
 const SYNC = (() => {
-  const LOCAL_ONLY = { meta: ["syncCfg", "syncState", "timer", "bulkSeen"] };
+  const LOCAL_ONLY = { meta: ["syncCfg", "syncState", "timer", "bulkSeen", "device", "notifications", "activityLog", "backupState"] };
   const COL = "kaoyan_sync";
   let busy = false, timer = null, keyCache = null, app = null, appKey = "", uid = "";
   let retryCount = 0;
@@ -2769,11 +2924,16 @@ const SYNC = (() => {
     if (busy) return false; busy = true; paint();
     try {
       const col = await connect(c);
+      const device = currentDevice(); const priorState = st(); const lastPush = priorState.lastPush || 0; const knownDevices = Array.isArray(priorState.devices) ? priorState.devices.slice(-10) : [];
       // 1) 拉取云端
       let remote = null; const raw = await getDoc(col, "data");
       if (raw) remote = JSON.parse(dec(await unpack(c, raw)));
+      if (remote && remote.device && typeof remote.device.id === "string") {
+        const entry = { id: remote.device.id, name: String(remote.device.name || "未知设备").slice(0, 80), lastSync: Date.now() };
+        const at = knownDevices.findIndex(d => d.id === entry.id); if (at >= 0) knownDevices[at] = entry; else knownDevices.push(entry);
+      }
       // 2) 合并进本机（同一条记录取修改时间更新的）
-      let pulled = 0, newConflicts = 0; const rIdx = {}; const priorState = st(); const lastPush = priorState.lastPush || 0; const conflicts = Array.isArray(priorState.conflicts) ? priorState.conflicts.slice(-10) : [];
+      let pulled = 0, newConflicts = 0; const rIdx = {}; const conflicts = Array.isArray(priorState.conflicts) ? priorState.conflicts.slice(-10) : [];
       if (remote && remote.docs) for (const cn of DB.cols) for (const o of remote.docs[cn] || []) {
         if (!isSafeImportRecord(cn, o) || !syncable(cn, o)) continue;
         rIdx[cn + "/" + o.id] = o.updatedAt || 0;
@@ -2798,15 +2958,15 @@ const SYNC = (() => {
       const docs = localDocs();
       const newer = DB.cols.some(cn => docs[cn].some(o => !((cn + "/" + o.id) in rIdx) || (o.updatedAt || 0) > rIdx[cn + "/" + o.id]));
       const needPush = !remote || newer || up > 0 || remoteP.size !== ((remote && remote.photos) || []).length || (!!cred.secret !== !!remote.enc);
-      if (needPush) await putDoc(col, "data", await pack(c, enc(JSON.stringify({ app: "kaoyan-desk", v: 1, at: Date.now(), enc: !!cred.secret, docs, photos: [...uploaded] }))));
-      setSt({ error: "", lastAt: Date.now(), lastPush: maxStamp(docs), conflicts, info: "收到 " + pulled + " 条、照片 " + down + " 张；传出照片 " + up + " 张" + (needPush ? "，已更新云端" : "") + (newConflicts ? "；发现 " + newConflicts + " 条冲突" : "") });
+      if (needPush) await putDoc(col, "data", await pack(c, enc(JSON.stringify({ app: "kaoyan-desk", v: 1, at: Date.now(), enc: !!cred.secret, docs, photos: [...uploaded], device: { id: device.id, name: device.name } }))));
+      setSt({ error: "", lastAt: Date.now(), lastPush: maxStamp(docs), conflicts, devices: [...knownDevices.filter(d => d.id !== device.id), { id: device.id, name: device.name, lastSync: Date.now() }].slice(-10), info: "收到 " + pulled + " 条、照片 " + down + " 张；传出照片 " + up + " 张" + (needPush ? "，已更新云端" : "") + (newConflicts ? "；发现 " + newConflicts + " 条冲突" : "") });
       if (pulled || down) { applyTheme(); await loadHeroPhoto(); if (!ui.sheet) render(); }
       if (newConflicts) toast("发现 " + newConflicts + " 条同步冲突，较早版本已保存在本机");
       retryCount = 0;
       if (opts.manual) toast("同步完成");
       return true;
     } catch (e) {
-      const m = friendly(e); setSt({ error: m }); if (opts.manual) toast(m);
+      const m = friendly(e); setSt({ error: m }); addNotification("sync", "同步失败", m, "syncfail:" + today() + ":" + m.slice(0, 30)); if (opts.manual) toast(m);
       const current = cfg();
       if (!opts.manual && current && current.auto && navigator.onLine !== false) { retryCount = Math.min(retryCount + 1, 5); soon(30000 * retryCount); }
       return false;
@@ -2838,6 +2998,7 @@ const SYNC = (() => {
 })();
 function syncCardHTML() {
   const c = SYNC.cfg() || {};
+  const state = DB.get("meta", "syncState") || {}; const devices = Array.isArray(state.devices) ? state.devices.slice().reverse() : [];
   return '<div class="card"><div class="card-head"><h2>多端同步（腾讯云）</h2><span class="small muted">默认仅保存在本机。同步需自备腾讯云 CloudBase 上海环境，使用自己的环境 ID 和应用账号。</span></div><div class="form">' +
     (!SYNC.canSync() ? '<div class="note-banner small">当前是预览页面，不能同步。用云开发给你的网址打开学习台，就能在这里登录同步。</div>' : "") +
     '<div class="grid g2" style="gap:10px"><label class="f"><span>用户名（在云开发后台建的）</span><input id="syUser" autocomplete="username" autocapitalize="off" value="' + esc(c.user || "") + '" placeholder="例如 student01"></label>' +
@@ -2848,7 +3009,9 @@ function syncCardHTML() {
     '<div class="row"><button class="btn pri" data-act="syncSave">保存并同步</button><button class="btn" data-act="syncNow">立即同步</button>' + (c.user ? '<button class="btn danger" data-act="syncOff">退出同步</button>' : "") + '</div>' +
     '<div class="small" id="syncStatus">' + SYNC.statusHTML() + '</div>' +
     (SYNC.conflicts().length ? '<div class="row"><button class="btn sm" data-act="syncConflicts">查看冲突记录（' + SYNC.conflicts().length + '）</button></div>' : "") +
-    '<p class="small muted" style="margin:0">同步密码和加密口令只保存在当前页面的内存中，不写入本机数据库、备份或浏览器存储；刷新或关闭后需要重新输入。照片上传前会压缩，每张只传一次。</p></div></div>';
+    '<div class="small muted">当前网络：' + (navigator.onLine === false ? "离线，学习记录仍保存在本机" : "在线") + "</div>" +
+    (devices.length ? '<details><summary class="small muted" style="cursor:pointer">最近同步设备（' + devices.length + '）</summary><div class="small">' + devices.map(d => "<div>" + esc(d.name || d.id) + " · " + esc(d.id) + " · 最近 " + esc(new Date(d.lastSync || 0).toLocaleString("zh-CN", { hour12: false })) + "</div>").join("") + "</div></details>" : "") +
+    '<p class="small muted" style="margin:0">同步密码和加密口令只保存在当前页面的内存中，不写入本机数据库、备份或浏览器存储；刷新或关闭后需要重新输入。同步只上传学习记录和照片；设备标识、通知、活动日志和同步凭据不会进入云端。照片上传前会压缩，每张只传一次。</p></div></div>';
 }
 function sheetSyncConflicts() {
   const list = SYNC.conflicts();
@@ -2971,7 +3134,7 @@ function countUp(root) {
 /* ====================== 渲染与事件 ====================== */
 function render() {
   renderNav();
-  const V = { home: vHome, focus: vFocus, today: vToday, todo: vToday, progress: vProgress, report: vReport, summary: vSummary, stats: vStats, kb: vKB, mistakes: vMistakes, review: vToday, plan: vPlan, exams: vExams, materials: vMaterials, graph: vGraph, school: vSchool, setup: vSetup, more: vMore }[ui.view] || vHome;
+  const V = { home: vHome, focus: vFocus, today: vToday, todo: vToday, progress: vProgress, report: vReport, summary: vSummary, stats: vStats, kb: vKB, mistakes: vMistakes, review: vToday, plan: vPlan, exams: vExams, materials: vMaterials, graph: vGraph, school: vSchool, setup: vSetup, notices: vNotices, more: vMore }[ui.view] || vHome;
   const main = $("#main"); const fm = ui.view === "focus"; const entering = ui.view !== render._last; render._last = ui.view;
   main.className = (fm ? "focusmode" : ui.view === "home" ? "home" : "") + (entering ? " enter" : "");
   main.innerHTML = ui.view === "home" ? V() : (fm ? markW() : "") + '<div class="wrap">' + V() + "</div>";
@@ -3056,6 +3219,11 @@ document.addEventListener("click", async e => {
     case "wkSave": { const ws = ui.repWeek || weekStart(); DB.put("meta", { id: "wk-" + ws, summary: $("#wkSum").value.trim(), next: $("#wkNext").value.trim() }); toast("已保存，导出时会带上"); render(); break; }
     case "repPdf": exportReport("pdf"); break;
     case "repHtml": exportReport("html"); break;
+    case "reportPeriod": ui.reportPeriod = el.dataset.v; render(); break;
+    case "periodPrev": { const p = ui.reportPeriod; if (p === "day") ui.repDay = addDays(ui.repDay || today(), -1); else if (p === "month") { const m = ui.repMonth || today().slice(0, 7); const d = new Date(+m.slice(0, 4), +m.slice(5) - 2, 1); ui.repMonth = d.getFullYear() + "-" + pad(d.getMonth() + 1); } render(); break; }
+    case "periodNext": { const p = ui.reportPeriod; if (p === "day") ui.repDay = addDays(ui.repDay || today(), 1); else if (p === "month") { const m = ui.repMonth || today().slice(0, 7); const d = new Date(+m.slice(0, 4), +m.slice(5), 1); ui.repMonth = d.getFullYear() + "-" + pad(d.getMonth() + 1); } render(); break; }
+    case "periodHtml": exportPeriodReport("html"); break;
+    case "periodPdf": exportPeriodReport("pdf"); break;
     case "mentor": sheetMentor(); break;
     case "reply": sheetReply(); break;
     case "replyGo": { const r = parseReply($("#replyText").value); if (!r) { toast("没找到学长回复，要整段复制，包括最后 #KY1 那一行"); return; } closeSheet(); receiveReply(r); break; }
@@ -3172,7 +3340,7 @@ document.addEventListener("click", async e => {
     case "addLine": sheetSimple("添加一年复试线", [{ id: "nlYear", label: "年份", type: "number", ph: "2026" }, { id: "nlName", label: "院校 / 专业", ph: S().school }, { id: "nlLine", label: "复试线（总分）", type: "number" }, { id: "nlApply", label: "报考人数（可选）", type: "number" }, { id: "nlAdmit", label: "录取人数（可选）", type: "number" }], "saveLine"); break;
     case "saveLine": { const y = $("#nlYear").value, l = $("#nlLine").value; if (!y || !l) { toast("请填写年份和复试线"); return; } DB.put("schools", { year: y, name: $("#nlName").value.trim() || S().school, line: +l, apply: $("#nlApply").value, admit: $("#nlAdmit").value }); closeSheet(); render(); break; }
     case "delLine": DB.del("schools", id); render(); break;
-    case "saveSettings": { const tg = {}; SK.forEach(k => tg[k] = clamp(+$("#tg_" + k).value || 0, 0, SUBJ[k].full)); const ex = $("#setExam").value, st = $("#setStart").value; if (!ex) { toast("请填写初试日期"); return; } const fav = ($("#setFavSubj") || {}).value || "math"; const dark = !!($("#setDark") && $("#setDark").checked); saveS({ examDate: ex, startDate: st || today(), targets: tg, dailyGoalMin: clamp(+$("#setDaily").value || 480, 30, 900), favSubj: fav, dark }); applyTheme(); toast("已保存"); render(); break; }
+    case "saveSettings": { const tg = {}; SK.forEach(k => tg[k] = clamp(+$("#tg_" + k).value || 0, 0, SUBJ[k].full)); const ex = $("#setExam").value, st = $("#setStart").value; if (!ex) { toast("请填写初试日期"); return; } const fav = ($("#setFavSubj") || {}).value || "math"; const dark = !!($("#setDark") && $("#setDark").checked); const homeView = (($("#setHomeView") || {}).value && VIEW_KEYS.includes($("#setHomeView").value)) ? $("#setHomeView").value : "home"; const fontScale = Math.max(.9, Math.min(1.3, +($("#setFontScale") || {}).value || 1)); saveS({ examDate: ex, startDate: st || today(), targets: tg, dailyGoalMin: clamp(+$("#setDaily").value || 480, 30, 900), favSubj: fav, dark, homeView, fontScale }); applyTheme(); toast("已保存"); render(); break; }
     case "themeSheet": openSheet(sheetHead("选择主题") + themeGrid()); break;
     case "setTheme": saveS({ theme: el.dataset.k }); applyTheme(); toast("已切换为「" + THEMES[el.dataset.k].name + "」主题"); if (ui.sheet) openSheet(sheetHead("选择主题") + themeGrid()); render(); break;
     case "pickBg": ui.draft = ui.draft || {}; photoTarget = "bg"; photoInput.removeAttribute("capture"); photoInput.click(); break;
@@ -3200,6 +3368,13 @@ document.addEventListener("click", async e => {
     case "copyExport": { const t = $("#exportText"); try { await navigator.clipboard.writeText(t.value); toast("已复制"); } catch (err) { t.select(); toast("已选中，请手动复制"); } break; }
     case "import": $("#importFile").click(); break;
     case "askClear": ui.confirm = "clear"; render(); break;
+    case "saveAutoCfg": { const cfg = { enabled: !!($("#autoEnabled") && $("#autoEnabled").checked), reminderTime: ($("#autoTime") || {}).value || "20:00", autoReview: !!($("#autoReview") && $("#autoReview").checked), overdueReminder: !!($("#autoOverdue") && $("#autoOverdue").checked), dailyPlan: !!($("#autoDailyPlan") && $("#autoDailyPlan").checked), weekly: !!($("#autoWeekly") && $("#autoWeekly").checked), monthly: !!($("#autoMonthly") && $("#autoMonthly").checked) }; saveAutoCfg(cfg); if (cfg.enabled) { autoRun(); toast("自动化已开启"); } else toast("自动化已关闭"); render(); break; }
+    case "autoRunNow": { const r = autoRun(); toast("已检查自动安排：新增复习任务 " + r.created + " 条，通知 " + r.notices + " 条"); render(); break; }
+    case "notifFilter": ui.notifFilter = el.dataset.v; render(); break;
+    case "notifRead": { const items = notifItems(); const n = items.find(x => x.id === id); if (n) { n.read = true; saveNotifItems(items); } render(); break; }
+    case "notifReadAll": { const items = notifItems(); items.forEach(n => n.read = true); saveNotifItems(items); render(); break; }
+    case "notifDel": { const items = notifItems(); const n = items.find(x => x.id === id); if (!n) break; saveNotifItems(items.filter(x => x.id !== id)); render(); toastUndo("通知已删除", () => { const cur = notifItems(); cur.push(n); saveNotifItems(cur); render(); }); break; }
+    case "notifClear": { const old = notifItems(); saveNotifItems([]); render(); toastUndo("通知已清理", () => { saveNotifItems(old); render(); }); break; }
     case "storageReport": { const photos = await DB.photoAll(); const chars = photos.reduce((a, p) => a + ((p && p.data) || "").length, 0); const records = DB.cols.reduce((a, c) => a + DB.raw(c).length, 0); openSheet(sheetHead("存储占用") + '<div class="small">照片 ' + photos.length + ' 张，约 ' + (chars / 1024 / 1024).toFixed(2) + ' MB；记录约 ' + records + ' 条。</div><p class="small muted">按本机 data URL 字符数估算，实际占用可能略有差异。清理前请先导出备份；旧版本编辑错题留下的照片可能仍占用空间。</p><button class="btn" data-act="close" style="width:100%">关闭</button>'); break; }
     case "cancelConfirm": ui.confirm = null; render(); break;
     case "doClear": { const keep = ["syncCfg", "syncState", "settings"]; for (const c of DB.cols) for (const o of DB.raw(c)) if (!o.deleted && !(c === "meta" && keep.includes(o.id))) DB.del(c, o.id); const st0 = DB.get("meta", "settings"); if (st0 && st0.demo) { delete st0.demo; DB.put("meta", st0); } await DB.photoClear(); ui.confirm = null; toast(SYNC.cfg() && SYNC.cfg().user ? "已清除，其他设备同步后也会清空" : "已清除全部数据"); render(); if (SYNC.cfg() && SYNC.cfg().user) SYNC.run(); break; }
@@ -3232,10 +3407,12 @@ document.addEventListener("visibilitychange", () => { if (!document.hidden && !u
   let dataMigrated = false;
   try { dataMigrated = migrateData(); } catch (e) {}
   try { if (navigator.storage && navigator.storage.persist) navigator.storage.persist(); } catch (e) {}
-  let h = location.hash.slice(1); h = ALIAS[h] || h; ui.view = VIEW_KEYS.includes(h) || h === "more" ? h : "home";
+  let h = location.hash.slice(1); h = ALIAS[h] || h; const homeFallback = VIEW_KEYS.includes(S().homeView) ? S().homeView : "home"; ui.view = VIEW_KEYS.includes(h) || h === "more" ? h : homeFallback;
   render(); showQuote(); SYNC.start();
   if (legacySyncScrubbed) toast("已清除旧版本明文保存的同步密码，请重新输入");
   if (dataMigrated) toast("数据已升级到版本 " + DATA_SCHEMA_VERSION + "，原有记录保留");
+  try { const auto = autoRun(); if (auto.created) { render(); toast("已自动生成 " + auto.created + " 条待复习任务"); } } catch (e) {}
+  setInterval(() => { if (!document.hidden && autoCfg().enabled) autoCheckReminders(); }, 5 * 60 * 1000);
   // 部署到自己的网址后（非嵌入页面），启用离线缓存与“添加到主屏幕”
   try { if (window.top === window && location.protocol.startsWith("http") && "serviceWorker" in navigator) { const l = document.createElement("link"); l.rel = "manifest"; l.href = "manifest.json"; document.head.appendChild(l); navigator.serviceWorker.register("sw.js").catch(() => {}); } } catch (e) {}
 })();

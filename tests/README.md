@@ -16,6 +16,8 @@ node tests/phase2-features.test.mjs
 node tests/phase2-desktop.test.mjs
 node tests/phase3-intelligence.test.mjs
 node tests/phase3-desktop.test.mjs
+node tests/phase4-platform.test.mjs
+node tests/phase4-desktop.test.mjs
 ```
 
 - `phase1-security.test.mjs`：图片白名单、备份校验、恶意导入、页面渲染、页面切换、刷新后数据、导入失败回滚。
@@ -24,6 +26,8 @@ node tests/phase3-desktop.test.mjs
 - `phase2-desktop.test.mjs`：桌面构建中的任务、错题、统计、计划字段和同步冲突辅助逻辑。
 - `phase3-intelligence.test.mjs`：知识点复习历史与日期调整、阶段目标、学习分析依据、笔记搜索与关联、学习日历、首页模块设置、深色模式、数据迁移、AI 关闭回退。
 - `phase3-desktop.test.mjs`：桌面构建中的知识点、分析、日历、首页、深色模式、目标、笔记和 AI 回退。
+- `phase4-platform.test.mjs`：自动学习安排与去重、通知中心、备份提醒、日/月/阶段报告、报告导出、设备标识、PWA 元数据、隐私边界。
+- `phase4-desktop.test.mjs`：桌面构建中的自动化、报告、通知、设备和 AI 回退。
 - Rust 后端参数校验测试在 `src-tauri/main.rs` 的 `#[cfg(test)]` 模块中，需要在 Windows / macOS 的 Tauri 构建环境运行 `cargo test --manifest-path src-tauri/Cargo.toml --locked`。
 
 这两个 Playwright 测试会启动本机临时 HTTP 服务，不会修改项目数据文件；桌面桥接测试会先生成被 `.gitignore` 忽略的 `src-tauri/web/`。
