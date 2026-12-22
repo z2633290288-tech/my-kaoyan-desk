@@ -36,6 +36,7 @@ node tests/phase5-knowledge-import-validation.test.mjs
 node tests/phase5-knowledge-final.test.mjs
 node tests/phase5-electronic-course.test.mjs
 node tests/phase5-electronic-lessons.test.mjs
+node tests/phase5-electronic-content-validation.test.mjs
 ```
 
 - `phase1-security.test.mjs`：图片白名单、备份校验、恶意导入、页面渲染、页面切换、刷新后数据、导入失败回滚。
@@ -64,8 +65,9 @@ node tests/phase5-electronic-lessons.test.mjs
 - `phase5-knowledge-final.test.mjs`：旧知识树迁移、旧进度关联、版本快照、无效版本 ID、完整备份恢复、元数据/笔记/关联完整性和错误备份保护。
 - `phase5-electronic-course.test.mjs`：电子技术基础独立课程页、章节展开折叠、搜索、章节进度、零基础标记、难度/重要程度展示和刷新持久化。
 - `phase5-electronic-lessons.test.mjs`：电路基础解释、公式、例题步骤、练习题答案解析、掌握程度、收藏、笔记、章节切换、示意图、备份和刷新持久化。
+- `phase5-electronic-content-validation.test.mjs`：课程解释/公式/符号/例题/练习结构、diagramKey、课程与知识点 ID/章节匹配、无效导入保护、缺失默认内容补充和异常数据友好提示。
 - Rust 后端参数校验和 SQLite 读写测试在 `src-tauri/main.rs` 的 `#[cfg(test)]` 模块中；`verify.yml` 会安装 Linux Tauri 依赖并运行 `cargo test --locked --manifest-path src-tauri/Cargo.toml`。
 
 这两个 Playwright 测试会启动本机临时 HTTP 服务，不会修改项目数据文件；桌面桥接测试会先生成被 `.gitignore` 忽略的 `src-tauri/web/`。
 
-GitHub Actions 的 `verify.yml` 会安装 `playwright` 包并使用系统 Chrome（`PLAYWRIGHT_CHANNEL=chrome`）运行全部二十六套测试，避免在 CI 中额外下载 Chromium。
+GitHub Actions 的 `verify.yml` 会安装 `playwright` 包并使用系统 Chrome（`PLAYWRIGHT_CHANNEL=chrome`）运行全部二十七套测试，避免在 CI 中额外下载 Chromium。

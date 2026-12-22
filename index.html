@@ -799,7 +799,7 @@ function isRecordFieldTypeSafe(col, obj) {
     for (const s of SK) if (!obj.trees[s] || !Array.isArray(obj.trees[s].chapters)) return false;
     return true;
   }
-  if (col === "electronicLessons") return typeof obj.explanation === "string" && typeof obj.formula === "string" && !!obj.example && typeof obj.example === "object" && !!obj.practice && typeof obj.practice === "object";
+  if (col === "electronicLessons") return isElectronicLessonShape(obj);
   if (col === "progress") {
     if (obj.status !== undefined && !(Number.isInteger(obj.status) && obj.status >= 0 && obj.status <= 3)) return false;
     if (obj.stage !== undefined && !(Number.isInteger(obj.stage) && obj.stage >= 0 && obj.stage <= 12)) return false;
@@ -1042,7 +1042,19 @@ const DEFAULT_ELECTRONIC_LESSONS = [
   },
 ];
 function defaultElectronicLesson(kpId) { return DEFAULT_ELECTRONIC_LESSONS.find(x => x.id === kpId) || null; }
-function electronicLesson(kpId) { return DB.get("electronicLessons", kpId) || defaultElectronicLesson(kpId); }
+const ALLOWED_LESSON_DIAGRAMS = ["", "circuit", "seriesParallel"];
+function isElectronicLessonShape(x) {
+  if (!x || typeof x !== "object" || Array.isArray(x)) return false;
+  if (typeof x.id !== "string" || !x.id) return false;
+  if (typeof x.explanation !== "string" || typeof x.formula !== "string") return false;
+  if (!Array.isArray(x.symbols) || x.symbols.some(s => typeof s !== "string")) return false;
+  if (!x.example || typeof x.example !== "object" || Array.isArray(x.example) || typeof x.example.question !== "string" || typeof x.example.answer !== "string" || !Array.isArray(x.example.steps) || x.example.steps.some(s => typeof s !== "string")) return false;
+  if (!x.practice || typeof x.practice !== "object" || Array.isArray(x.practice) || typeof x.practice.question !== "string" || typeof x.practice.answer !== "string" || typeof x.practice.analysis !== "string") return false;
+  if (x.diagramKey !== undefined && !ALLOWED_LESSON_DIAGRAMS.includes(x.diagramKey)) return false;
+  return true;
+}
+function isElectronicLessonValid(x, kpId) { return isElectronicLessonShape(x) && (!kpId || x.id === kpId); }
+function electronicLesson(kpId) { const stored = DB.get("electronicLessons", kpId); if (stored) return isElectronicLessonValid(stored, kpId) ? stored : { id: kpId, invalid: true }; return defaultElectronicLesson(kpId); }
 function ensureElectronicLessons() { for (const x of DEFAULT_ELECTRONIC_LESSONS) if (!DB.get("electronicLessons", x.id)) DB.put("electronicLessons", { ...x, subj: "cs", createdAt: Date.now(), updatedAt: Date.now() }); }
 function normalizeKnowledgeTree(subj, tree) {
   const base = defaultKnowledgeTree(subj), defCh = new Map(base.chapters.map(c => [c.id, c])), defKp = new Map(base.chapters.flatMap(c => c.kps.map(k => [k.id, k])));
@@ -3619,7 +3631,7 @@ function sheetElectronicLesson(kpId) {
   const lesson = electronicLesson(kpId), show = ui.ecShowPractice.has(kpId), status = knowledgeKpStatus("cs", kp);
   const chapterSelect = '<label class="f"><span>快速切换章节</span><select id="ecLessonChapter">' + tree.chapters.map(c => '<option value="' + esc(c.id) + '"' + (c.id === chapter.id ? " selected" : "") + ">" + esc(c.name) + "</option>").join("") + "</select></label>";
   const mastery = '<div class="row" style="flex-wrap:wrap">' + KNOWLEDGE_MASTERY.map((n, i) => '<button class="btn sm ' + (status === i ? "pri" : "") + '" data-act="ecSetMastery" data-k="' + esc(kpId) + '" data-v="' + i + '">' + n + "</button>").join("") + '<button class="btn sm" data-act="ecToggleFavorite" data-k="' + esc(kpId) + '">' + (kp.favorite ? "★ 已收藏" : "收藏") + "</button></div>";
-  const content = lesson ? '<div class="card"><div class="card-head"><h2>解释</h2></div><div class="lesson-body">' + esc(lesson.explanation) + '</div></div>' +
+  const content = (lesson && lesson.invalid) ? '<div class="card empty">课程内容数据异常，无法显示。请检查备份或恢复数据。</div>' : lesson ? '<div class="card"><div class="card-head"><h2>解释</h2></div><div class="lesson-body">' + esc(lesson.explanation) + '</div></div>' +
     '<div class="card"><div class="card-head"><h2>公式与符号</h2></div><div class="lesson-formula">' + esc(lesson.formula) + '</div><div class="small" style="margin-top:8px">' + lesson.symbols.map(x => "<div>" + esc(x) + "</div>").join("") + '</div></div>' +
     (lesson.diagramKey ? '<div class="card"><div class="card-head"><h2>电路示意图</h2></div><div class="lesson-svg">' + lessonDiagram(lesson.diagramKey) + "</div></div>" : "") +
     '<div class="card"><div class="card-head"><h2>基础例题</h2></div><div class="lesson-body"><div>' + esc(lesson.example.question) + '</div><ol class="lesson-steps">' + lesson.example.steps.map(x => "<li>" + esc(x) + "</li>").join("") + '</ol><div><b>答案：</b>' + esc(lesson.example.answer) + "</div></div></div>" +
@@ -3785,6 +3797,10 @@ function validateBackup(data) {
       if (total > MAX_IMPORT_RECORDS) throw new Error("备份记录数量超过上限");
     }
   }
+  const lessonKps = new Map();
+  for (const c of knowledgeTree("cs").chapters) for (const k of c.kps) lessonKps.set(k.id, c.id);
+  for (const r of records) if (r.col === "knowledgeTrees" && r.obj.id === "cs") for (const c of r.obj.chapters || []) for (const k of c.kps || []) lessonKps.set(k.id, c.id);
+  for (const r of records) if (r.col === "electronicLessons") { if (r.obj.subj && r.obj.subj !== "cs") throw new Error("课程记录与知识点不匹配"); if (!lessonKps.has(r.obj.id)) throw new Error("课程记录与知识点 ID 不匹配"); if (r.obj.chapterId && r.obj.chapterId !== lessonKps.get(r.obj.id)) throw new Error("课程章节与知识点不匹配"); }
   const photos = []; const list = data.photos === undefined ? [] : data.photos;
   if (!Array.isArray(list) || list.length > MAX_IMPORT_PHOTOS) throw new Error("备份中的图片列表格式不正确");
   for (const p of list) {
