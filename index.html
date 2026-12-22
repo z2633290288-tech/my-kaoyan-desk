@@ -714,7 +714,7 @@ const MAX_RECORD_CHARS = 1024 * 1024;
 const MAX_IMPORT_RECORDS = 50000;
 const MAX_IMPORT_PHOTOS = 5000;
 const APP_VERSION = "1.0.0";
-const DATA_SCHEMA_VERSION = 4;
+const DATA_SCHEMA_VERSION = 5;
 const SAFE_RECORD_ID = /^[^\u0000-\u001F\u007F\\<>"'&]{1,128}$/u;
 const FORBIDDEN_KEYS = new Set(["__proto__", "prototype", "constructor", "then"]);
 const RECORD_SUBJECT_COLS = new Set(["customKp", "mistakes", "exams", "sessions", "materials", "todos"]);
@@ -870,6 +870,38 @@ const SUBJ = {
   cs:   { name: "408",    full: 150 },
 };
 const SK = Object.keys(SUBJ);
+let APP_MODE = "kaoyan";
+const MODE_CFG = {
+  kaoyan: {
+    key: "kaoyan", label: "考研 11408", short: "11408", brand: "11408 · 上岸计划",
+    title: "考研工作台", examName: "考研初试", reportTag: "11408",
+    major: "计算机科学与技术（11408）", examDate: "2027-12-25",
+    targets: { math: 120, eng: 70, pol: 70, cs: 120 },
+    subjects: { math: ["数学一", 150], eng: ["英语一", 100], pol: ["政治", 100], cs: ["408", 150] },
+    materials: null,
+  },
+  zsb: {
+    key: "zsb", label: "广东普通专升本", short: "广东专升本", brand: "广东专升本 · 上岸计划",
+    title: "专升本工作台", examName: "专升本考试", reportTag: "广东专升本",
+    major: "电子信息工程（广东普通专升本）", examDate: "2028-03-01",
+    targets: { math: 70, eng: 70, pol: 70, cs: 140 },
+    subjects: { math: ["高等数学", 100], eng: ["英语", 100], pol: ["政治理论", 100], cs: ["电子技术基础", 200] },
+    materials: [
+      ["math", "基础", "广东专升本高等数学教材 + 章节基础题"],
+      ["math", "强化", "广东专升本高等数学历年真题"],
+      ["eng", "基础", "专升本英语核心词汇 + 语法基础"],
+      ["eng", "真题", "广东专升本英语历年真题与阅读练习"],
+      ["pol", "强化", "政治理论教材 + 章节选择题"],
+      ["pol", "冲刺", "时政资料 + 主观题背诵"],
+      ["cs", "基础", "电路基础、模拟电子技术、数字电子技术教材"],
+      ["cs", "强化", "电子技术基础章节练习与错题"],
+      ["cs", "真题", "电子技术基础历年真题与综合练习"],
+    ],
+  },
+};
+const MODE_KEYS = ["kaoyan", "zsb"];
+function modeCfg() { return MODE_CFG[APP_MODE] || MODE_CFG.kaoyan; }
+function modeIsZsb() { return APP_MODE === "zsb"; }
 const STATUS = ["未学", "学过", "薄弱", "掌握"];
 const WEIGHT = [0, 0.6, 0.35, 0.95];
 const INTERVALS = [1, 2, 4, 7, 15, 30];
@@ -956,6 +988,33 @@ const KB_TEXT = `
 传输层: UDP; *TCP 连接管理; *TCP 流量与拥塞控制
 应用层: DNS; HTTP; 电子邮件与 FTP
 `;
+const KB_TEXT_ZSB = `
+#math
+@函数、极限与连续
+函数: 函数概念; 定义域; 单调性; 奇偶性; 周期性; 反函数
+极限与连续: 极限计算; 无穷小; 两个重要极限; 连续性; 间断点
+@导数与微分
+导数: 导数定义; 求导法则; 复合函数求导; 隐函数求导; 高阶导数
+微分与中值定理: 微分; 微分中值定理; 洛必达法则
+@导数应用
+导数应用: 单调性与极值; 最值; 凹凸性与拐点; 渐近线; 切线方程
+@不定积分
+不定积分: 原函数; 换元积分法; 分部积分法; 有理函数积分
+@定积分
+定积分: 定积分概念; 定积分计算; 变限积分; 定积分应用
+#cs
+@电路基础
+电压、电流、电阻: 电压; 电流; 电阻; 欧姆定律; *串联与并联电路; *基尔霍夫定律
+电路分析方法: 节点电压法; 网孔电流法; 叠加定理; 戴维南定理
+@模拟电子技术
+二极管: PN 结; *二极管伏安特性; 二极管应用电路
+三极管: 三极管电流关系; *共射放大电路; 静态工作点; 放大电路动态分析
+集成运算放大器: 理想运放; *比例运算电路; 加法与减法电路; 积分与微分电路
+@数字电子技术
+逻辑门: 与门、或门、非门; *与非门、或非门; 异或门
+组合逻辑: 逻辑代数化简; *组合逻辑电路分析; 编码器与译码器
+触发器与计数器: RS 触发器; D 触发器; JK 触发器; *计数器
+`;
 function parseKB(text) {
   const kb = {}; let s = null, part = null;
   for (const raw of text.split("\n")) {
@@ -968,9 +1027,11 @@ function parseKB(text) {
   }
   return kb;
 }
-const KB = parseKB(KB_TEXT);
+const KB_KAOYAN = parseKB(KB_TEXT);
+const KB_ZSB = parseKB(KB_TEXT_ZSB);
+const KB = { ...KB_KAOYAN };
 
-const MATERIALS = [
+const MATERIALS_KAOYAN = [
   ["math","基础","张宇《高数 18 讲》或武忠祥《基础篇》+ 对应课程"],["math","基础","李永乐《线性代数辅导讲义》"],["math","基础","王式安《概率论与数理统计辅导讲义》"],
   ["math","强化","《1000 题》或《660 题》+《880 题》"],["math","真题","《历年数学一真题》（至少做 2 遍）"],["math","冲刺","李林 6 + 4 套卷、合工大超越卷、张宇 8 + 4 套卷"],
   ["eng","基础","红宝书或墨墨背单词（每天 100+ 词）"],["eng","基础","田静《句句真研》长难句"],["eng","强化","唐迟阅读方法课"],
@@ -978,6 +1039,8 @@ const MATERIALS = [
   ["pol","强化","徐涛强化课 + 核心考案"],["pol","强化","肖秀荣《精讲精练》《1000 题》"],["pol","冲刺","肖 8、肖 4 + 腿姐背诵手册"],
   ["cs","基础","王道四本单科书 + 王道课程"],["cs","强化","王道课后题二刷，错题回顾"],["cs","真题","历年 408 真题（2009 年至今）"],["cs","冲刺","王道 / 天勤 8 套模拟卷"],
 ];
+
+let MATERIALS = [...MATERIALS_KAOYAN];
 
 const PHASES = [
   { key: "base", name: "基础", goal: "全部知识点过一遍，教材例题和课后基础题能独立完成" },
@@ -1163,7 +1226,7 @@ const DB = (() => {
 })();
 
 /* ====================== 设置 ====================== */
-const DEFAULT_SETTINGS = { id: "settings", examDate: "2027-12-25", startDate: today(), targets: { math: 120, eng: 70, pol: 70, cs: 120 }, theme: "shore", school: "", major: "计算机科学与技术（11408）", dailyGoalMin: 480, favSubj: "math", dark: false, homeView: "home", fontScale: 1 };
+const DEFAULT_SETTINGS = { id: "settings", mode: "kaoyan", examDate: "2027-12-25", startDate: today(), targets: { math: 120, eng: 70, pol: 70, cs: 120 }, theme: "shore", school: "", major: "计算机科学与技术（11408）", dailyGoalMin: 480, favSubj: "math", dark: false, homeView: "home", fontScale: 1 };
 function S() { const s = DB.get("meta", "settings"); if (s) { s.targets ||= { ...DEFAULT_SETTINGS.targets }; return s; } return { ...DEFAULT_SETTINGS, targets: { ...DEFAULT_SETTINGS.targets } }; }
 function saveS(patch) { const s = { ...S(), ...patch }; DB.put("meta", s); }
 function migrateData() {
@@ -1171,7 +1234,7 @@ function migrateData() {
   if (version >= DATA_SCHEMA_VERSION) return false;
   const hadData = DB.cols.some(c => DB.all(c).length > 0);
   const settings = DB.get("meta", "settings");
-  if (settings) { let changed = false; if (!settings.favSubj) { settings.favSubj = "math"; changed = true; } if (settings.dark === undefined) { settings.dark = false; changed = true; } if (!settings.homeView) { settings.homeView = "home"; changed = true; } if (!settings.fontScale) { settings.fontScale = 1; changed = true; } if (changed) DB.put("meta", settings); }
+  if (settings) { let changed = false; if (!settings.mode) { settings.mode = "kaoyan"; changed = true; } if (!settings.favSubj) { settings.favSubj = "math"; changed = true; } if (settings.dark === undefined) { settings.dark = false; changed = true; } if (!settings.homeView) { settings.homeView = "home"; changed = true; } if (!settings.fontScale) { settings.fontScale = 1; changed = true; } if (changed) DB.put("meta", settings); }
   const history = current && Array.isArray(current.history) ? current.history.slice(-20) : [];
   history.push({ from: version, to: DATA_SCHEMA_VERSION, at: Date.now() });
   DB.put("meta", { id: "schema", version: DATA_SCHEMA_VERSION, history, updatedAt: Date.now() });
@@ -1435,7 +1498,7 @@ const ICONS = {
 const ico = (k, sw) => '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="' + (sw || 1.9) + '" stroke-linejoin="round" stroke-linecap="round">' + ICONS[k] + "</svg>";
 function renderNav() {
   const due = dueItems().length; const tm = timerState(); const t = theme();
-  $("#topnav").innerHTML = '<button class="brand" data-act="go" data-v="home">' + emblem() + '<span><b>考研工作台</b><small>' + esc(t.name === "上岸" ? "11408 · 上岸计划" : "目标 · " + t.name) + "</small></span></button>" +
+  $("#topnav").innerHTML = '<button class="brand" data-act="go" data-v="home">' + emblem() + '<span><b>' + esc(modeCfg().title) + '</b><small>' + esc(t.name === "上岸" ? modeCfg().brand : "目标 · " + t.name) + "</small></span></button>" +
     '<div class="tabs">' + VIEWS.map(([k, n]) => '<button class="' + (ui.view === k ? "on" : "") + '" data-act="go" data-v="' + k + '">' + n + (k === "today" && due ? ' <span class="badge">' + due + "</span>" : "") + (k === "focus" && tm && tm.running ? " ●" : "") + "</button>").join("") + "</div>" +
     '<button class="topmore' + (!["home","today","focus","progress"].includes(ui.view) ? " on" : "") + '" data-act="go" data-v="more" aria-label="更多">' + ico("more") + "<span>更多</span></button>";
   const tabs = [["home","总览"],["today","今天"],["plus","记录"],["focus","专注"],["progress","进度"]];
@@ -1490,7 +1553,7 @@ function vHome() {
     '<section class="hero"><div class="ph" style="background-image:' + photoCSS(tk(), 1) + '"></div>' + markW() + '<div class="stamp">' + (th.name === "上岸" ? "必上岸" : esc(th.short) + "<br>见") + '<small>' + esc(s.examDate.slice(0, 4)) + "</small></div>" +
       '<div class="hero-top">' + emblem() + '<div><div class="hero-name">' + esc(th.name === "上岸" ? (s.school || "上岸") : th.name) + '</div><div class="hero-en">' + esc(th.en) + "</div></div></div>" +
       '<div class="hero-motto">' + esc(th.motto) + "</div>" +
-      '<div class="hero-count"><div class="lab">距离 ' + esc(s.examDate.slice(0, 4)) + " 考研初试 · " + (+s.examDate.slice(5, 7)) + " 月 " + (+s.examDate.slice(8)) + ' 日</div><div class="big num">' + left + "<small>天</small></div></div>" +
+      '<div class="hero-count"><div class="lab">距离 ' + esc(s.examDate.slice(0, 4)) + " " + esc(modeCfg().examName) + " · " + (+s.examDate.slice(5, 7)) + " 月 " + (+s.examDate.slice(8)) + ' 日</div><div class="big num">' + left + "<small>天</small></div></div>" +
       '<div><div class="row" style="justify-content:space-between;font-size:.84rem;margin-bottom:6px"><b>' + ph.name + '阶段<span class="ph-goal"> · ' + esc(ph.goal) + '</span></b><span class="num" style="opacity:.8">还剩 ' + Math.max(0, daysBetween(today(), ph.to)) + ' 天</span></div><div class="phase-line"><i style="width:' + (phF * 100) + '%"></i></div></div>' +
       (phaseNotice() ? '<div class="htag" style="align-self:flex-start;background:rgba(255,255,255,.22)">⏰ ' + phaseNotice().txt + "</div>" : "") + '<div class="hero-foot"><button class="htag solid" data-act="themeSheet">换学校</button><button class="htag" data-act="go" data-v="plan">看规划</button><button class="htag" data-act="quote">今日一句</button>' + "</div>" +
     "</section>" +
@@ -1569,7 +1632,7 @@ function reportBody(d, forFile) {
   const sec = (t, body) => '<div class="card"><div class="card-head"><h2>' + t + "</h2></div>" + body + "</div>";
   const noteHTML = forFile ? ((d.note.summary || d.note.next) ? sec("本周小结与下周计划", (d.note.summary ? '<p style="white-space:pre-wrap;margin:0 0 8px"><b>小结：</b>' + esc(d.note.summary) + "</p>" : "") + (d.note.next ? '<p style="white-space:pre-wrap;margin:0"><b>下周计划：</b>' + esc(d.note.next) + "</p>" : "")) : "")
     : sec("本周小结与下周计划", '<div class="form rep-note"><label class="f"><span>本周小结（会一起导出）</span><textarea id="wkSum" placeholder="例如：数学二重积分基本过完，计算还是容易错；英语阅读每天 2 篇没断">' + esc(d.note.summary || "") + '</textarea></label><label class="f"><span>下周计划</span><textarea id="wkNext" placeholder="例如：数学开始三重积分；408 做完王道 OS 第 3 章">' + esc(d.note.next || "") + '</textarea></label><button class="btn pri" data-act="wkSave" style="justify-self:start">保存</button></div>');
-  return '<div class="rep-head">' + (forFile ? "" : markW()) + '<div><div style="font-size:.78rem;letter-spacing:.2em;opacity:.8">' + esc(th.name === "上岸" ? "11408" : th.name + " · 11408") + ' · 学习周报</div><h1>' + (+d.ws.slice(5, 7)) + " 月 " + (+d.ws.slice(8)) + " 日 — " + (+d.we.slice(5, 7)) + " 月 " + (+d.we.slice(8)) + ' 日</h1>' +
+  return '<div class="rep-head">' + (forFile ? "" : markW()) + '<div><div style="font-size:.78rem;letter-spacing:.2em;opacity:.8">' + esc(th.name === "上岸" ? modeCfg().reportTag : th.name + " · " + modeCfg().reportTag) + ' · 学习周报</div><h1>' + (+d.ws.slice(5, 7)) + " 月 " + (+d.ws.slice(8)) + " 日 — " + (+d.we.slice(5, 7)) + " 月 " + (+d.we.slice(8)) + ' 日</h1>' +
       '<div class="rep-kpis"><div><b class="num">' + h1f(d.tot) + '<span class="delta">' + deltaTxt(d.tot, d.prev) + '</span></b><span>本周学习小时</span></div><div><b class="num">' + d.studyDays + '/7</b><span>学习天数</span></div><div><b class="num">' + (d.studyDays ? h1f(d.tot / d.studyDays) : "0.0") + '</b><span>日均小时</span></div><div><b class="num">' + d.pomos + '</b><span>番茄数</span></div><div><b class="num">' + Math.max(0, daysBetween(d.we, s.examDate)) + '</b><span>周末距初试天数</span></div></div></div></div>' +
     '<div class="grid g2">' + sec("每天学了多久", bars + '<div class="legend" style="margin-top:10px">' + SK.map(k => '<span><i class="bg-' + k + '"></i>' + SUBJ[k].name + "</span>").join("") + "</div>") + sec("各科时间和进度", '<div class="tbl-wrap">' + subjT + "</div>") + "</div>" +
     '<div class="grid g2">' + sec("本周推进的知识点", '<div class="small"><div style="margin-bottom:6px"><span class="pill s3">新掌握 ' + d.kp.mastered.length + '</span> <span class="pill s1">新学 ' + d.kp.learned.length + '</span> <span class="pill s2">标为薄弱 ' + d.kp.weak.length + "</span></div>" + (d.kp.mastered.length ? '<div class="muted" style="margin-top:8px">新掌握</div>' + kpL(d.kp.mastered, "") : "") + '<div class="muted" style="margin-top:8px">新学</div>' + kpL(d.kp.learned, "本周没有新标记的知识点") + (d.kp.weak.length ? '<div class="muted" style="margin-top:8px">薄弱</div>' + kpL(d.kp.weak, "") : "") + "</div>") +
@@ -1606,7 +1669,7 @@ function vReport() {
 }
 function reportText(d) {
   const th = theme(); const L = [];
-  L.push("【" + (th.name === "上岸" ? "" : th.name + " · ") + "11408 学习周报】" + d.ws.slice(5).replace("-", ".") + " — " + d.we.slice(5).replace("-", "."));
+  L.push("【" + (th.name === "上岸" ? "" : th.name + " · ") + modeCfg().reportTag + " 学习周报】" + d.ws.slice(5).replace("-", ".") + " — " + d.we.slice(5).replace("-", "."));
   L.push("本周学习 " + h1f(d.tot) + " 小时（" + (deltaTxt(d.tot, d.prev) || "—") + "），学习 " + d.studyDays + "/7 天，番茄 " + d.pomos + " 个");
   if (d.plan.length) { const un = d.plan.filter(x => !x.done); L.push("规划完成 " + (d.plan.length - un.length) + "/" + d.plan.length + " 条" + (un.length ? "，没完成：" + planGroup(un).join("；") : "")); }
   L.push("各科：" + SK.map(k => SUBJ[k].name + " " + h1f(d.byS[k] || 0) + "h").join("，"));
@@ -1631,7 +1694,7 @@ function loadScript(src) { return new Promise((res, rej) => { if (document.query
 function reportFileHTML(d) {
   const css = [...document.querySelectorAll("style")].map(x => x.textContent).join("\n");
   const r = document.documentElement.style;
-  return '<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>学习周报 ' + d.ws + "</title><style>" + css + ":root{--b:" + r.getPropertyValue("--b") + ";--b2:" + r.getPropertyValue("--b2") + ";--t3:" + r.getPropertyValue("--t3") + "}body{margin:0;padding:24px;background:#fff}.wrap{max-width:900px;margin:0 auto}.mark{display:none}</style></head><body><div class=\"wrap\" style=\"gap:16px\">" + reportBody(d, true) + '<p class="small muted" style="text-align:center">由考研工作台生成 · ' + today() + "</p></div></body></html>";
+  return '<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>学习周报 ' + d.ws + "</title><style>" + css + ":root{--b:" + r.getPropertyValue("--b") + ";--b2:" + r.getPropertyValue("--b2") + ";--t3:" + r.getPropertyValue("--t3") + "}body{margin:0;padding:24px;background:#fff}.wrap{max-width:900px;margin:0 auto}.mark{display:none}</style></head><body><div class=\"wrap\" style=\"gap:16px\">" + reportBody(d, true) + '<p class="small muted" style="text-align:center">由' + esc(modeCfg().title) + "生成 · " + today() + "</p></div></body></html>";
 }
 function reportCard(title, body) { return '<div class="card"><div class="card-head"><h2>' + title + "</h2></div>" + body + "</div>"; }
 function dayReportData(d) {
@@ -1680,7 +1743,7 @@ function periodReportContent() {
 }
 function reportShell(title, bodyHtml) {
   const css = [...document.querySelectorAll("style")].map(x => x.textContent).join("\n"); const r = document.documentElement.style;
-  return '<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>' + esc(title) + "</title><style>" + css + ":root{--b:" + r.getPropertyValue("--b") + ";--b2:" + r.getPropertyValue("--b2") + ";--t3:" + r.getPropertyValue("--t3") + "}body{margin:0;padding:24px;background:#fff}.wrap{max-width:900px;margin:0 auto}.mark{display:none}</style></head><body><div class=\"wrap\" style=\"gap:16px\">" + bodyHtml + '<p class="small muted" style="text-align:center">由考研工作台生成 · ' + today() + "</p></div></body></html>";
+  return '<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>' + esc(title) + "</title><style>" + css + ":root{--b:" + r.getPropertyValue("--b") + ";--b2:" + r.getPropertyValue("--b2") + ";--t3:" + r.getPropertyValue("--t3") + "}body{margin:0;padding:24px;background:#fff}.wrap{max-width:900px;margin:0 auto}.mark{display:none}</style></head><body><div class=\"wrap\" style=\"gap:16px\">" + bodyHtml + '<p class="small muted" style="text-align:center">由' + esc(modeCfg().title) + "生成 · " + today() + "</p></div></body></html>";
 }
 async function exportPeriodReport(kind) {
   const info = periodReportContent(); if (!info) return exportReport(kind);
@@ -1747,7 +1810,7 @@ function mentorHTML(snap) {
       var mx = Math.max.apply(null, D.weeks.map(function (w) { return w.h; }).concat([1]));
       var pp = D.plan.total ? Math.round(D.plan.done / D.plan.total * 100) : 0;
       $("#app").innerHTML =
-        '<header><h1>学习情况</h1><p>11408 · 目前' + e(D.phase) + "阶段 · 初试 " + e(D.examDate) + "，还有 " + D.daysLeft + " 天 · 更新于 " + e(new Date(D.at).toLocaleString("zh-CN", { hour12: false })) + "</p></header>" +
+        '<header><h1>学习情况</h1><p>' + e(modeCfg().reportTag) + ' · 目前' + e(D.phase) + "阶段 · " + e(modeCfg().examName) + " " + e(D.examDate) + "，还有 " + D.daysLeft + " 天 · 更新于 " + e(new Date(D.at).toLocaleString("zh-CN", { hour12: false })) + "</p></header>" +
         '<section class="kp"><div><b>' + D.week.hours + '</b><span>本周小时（上周 ' + D.week.prev + '）</span></div><div><b>' + D.week.days + '/7</b><span>学习天数</span></div><div><b>' + D.score + '</b><span>预估总分 / 目标 ' + D.target + '</span></div><div><b>' + D.mistakes.open + '</b><span>没弄懂的错题</span></div></section>' +
         (D.daily ? '<section><h2>每天专注 <small>最近 14 天 · 数字是番茄个数</small></h2><div class="dy">' + D.daily.map(function (x) { var mx2 = Math.max.apply(null, D.daily.map(function (y) { return y.min; }).concat([60])); return '<div title="' + x.d + " " + Math.round(x.min / 6) / 10 + ' 小时"><em>' + (x.pomos || "") + '</em><span class="stk">' + x.by.map(function (b) { return b.m ? '<i style="height:' + (b.m / mx2 * 100) + "%;background:" + b.c + '"></i>' : ""; }).join("") + "</span><b>" + (x.min ? Math.round(x.min / 6) / 10 : "") + "</b><small>" + x.d + "<br>" + x.w + "</small></div>"; }).join("") + '</div><p class="lg">' + D.subjects.map(function (s) { return '<span><i style="background:' + s.color + '"></i>' + e(s.name) + "</span>"; }).join("") + "<span>柱下数字是小时</span></p></section>" +
           '<section><h2>最近完成了什么</h2>' + D.recent.map(function (r) { return "<h3>" + r.d + "</h3>" + (r.items.length ? "<ul>" + r.items.map(function (x) { return "<li>" + e(x) + "</li>"; }).join("") + "</ul>" : '<p class="mut">还没有完成的任务。</p>'); }).join("") + "</section>" : "") +
@@ -1766,7 +1829,7 @@ function mentorHTML(snap) {
         var adv = $("#adv").value.trim(), plan = $("#plan").value.trim(); if (!adv && !plan) { $("#out").innerHTML = '<p class="warn">先写点建议或者规划。</p>'; return; }
         var wkB = document.querySelector('.o.on[data-g="wk"]'), spB = document.querySelector('.o.on[data-g="span"]');
         var r = { rid: Date.now().toString(36) + Math.random().toString(36).slice(2, 6), at: new Date().toISOString(), advice: adv, plan: plan, wk: wkB ? wkB.dataset.v : "", span: spB ? +spB.dataset.v : 1 };
-        var now = new Date(); var txt = "【学长回复 · " + (now.getMonth() + 1) + "." + now.getDate() + "】\n" + (adv ? "建议：" + adv + "\n" : "") + (plan ? "规划（" + (wkB ? wkB.textContent : "") + " 起 " + r.span + " 周）：\n" + plan + "\n" : "") + "（整段复制，到考研工作台「周报 → 粘贴学长回复」里收下）\n#KY1:" + btoa(unescape(encodeURIComponent(JSON.stringify(r))));
+        var now = new Date(); var txt = "【学长回复 · " + (now.getMonth() + 1) + "." + now.getDate() + "】\n" + (adv ? "建议：" + adv + "\n" : "") + (plan ? "规划（" + (wkB ? wkB.textContent : "") + " 起 " + r.span + " 周）：\n" + plan + "\n" : "") + "（整段复制，到" + modeCfg().title + "「报告 → 粘贴学长回复」里收下）\n#KY1:" + btoa(unescape(encodeURIComponent(JSON.stringify(r))));
         // 接上云端后：这里直接把 r 写进云端，TA 那边自动收到，不用再复制
         $("#out").innerHTML = '<p class="ok">回复生成好了，复制下面整段发到微信给 TA：</p><textarea id="rt" rows="7" readonly></textarea><button id="cp">复制</button>'; $("#rt").value = txt;
         var cp = function () { try { navigator.clipboard.writeText(txt).then(function () { $("#cp").textContent = "已复制 ✓"; }, function () { $("#rt").select(); }); } catch (er) { $("#rt").select(); } }; $("#cp").onclick = cp; cp();
@@ -2179,7 +2242,7 @@ const PCSS = ".mp-sheet{font-family:-apple-system,BlinkMacSystemFont,'PingFang S
   ".mp-foot{text-align:center;font-size:11px;color:#999;margin-top:6px}";
 function mpCover(list) {
   const p = ui.mp; const th = theme(); const rng = { week: "本周 " + weekStart().slice(5).replace("-", ".") + "—" + addDays(weekStart(), 6).slice(5).replace("-", "."), last: "上周 " + addDays(weekStart(), -7).slice(5).replace("-", ".") + "—" + addDays(weekStart(), -1).slice(5).replace("-", "."), "30": "最近 30 天", all: "全部" }[p.range];
-  return '<div class="mp-cover"><div><h1>错 题 本</h1><p>' + esc(th.name === "上岸" ? "11408" : th.name + " · 11408") + " · " + rng + " · 共 " + list.length + " 题 · " + SK.filter(s => list.some(m => m.subj === s)).map(s => SUBJ[s].name + " " + list.filter(m => m.subj === s).length).join(" / ") + '</p></div><p>打印日期 ' + today() + "<br>二刷、三刷做完在题头打勾</p></div>";
+  return '<div class="mp-cover"><div><h1>错 题 本</h1><p>' + esc(th.name === "上岸" ? modeCfg().reportTag : th.name + " · " + modeCfg().reportTag) + " · " + rng + " · 共 " + list.length + " 题 · " + SK.filter(s => list.some(m => m.subj === s)).map(s => SUBJ[s].name + " " + list.filter(m => m.subj === s).length).join(" / ") + '</p></div><p>打印日期 ' + today() + "<br>二刷、三刷做完在题头打勾</p></div>";
 }
 function mpBlock(m, i, img) {
   const k = m.kpId ? kpById(m.kpId) : null; const r3 = redoOf(m) === 3; const imp = impOf(m);
@@ -2195,7 +2258,7 @@ async function exportMistakes(kind) {
   const out = $("#mpOut"); if (out) out.innerHTML = "";
   const { list, imgs } = await mpData(); if (!list.length) { toast("这个范围里没有错题"); return; }
   const name = "错题本-" + today();
-  const htmlDoc = () => '<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><title>' + name + "</title><style>" + PCSS + "@page{size:A4;margin:12mm}body{margin:0;display:flex;justify-content:center}.mp-sheet{padding:12px}@media print{.mp-sheet{padding:0}}</style></head><body><div class=\"mp-sheet\" style=\"" + mpVars() + '">' + mpCover(list) + list.map((m, i) => mpBlock(m, i, imgs[i])).join("") + '<div class="mp-foot">由考研工作台生成</div></div></body></html>';
+  const htmlDoc = () => '<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><title>' + name + "</title><style>" + PCSS + "@page{size:A4;margin:12mm}body{margin:0;display:flex;justify-content:center}.mp-sheet{padding:12px}@media print{.mp-sheet{padding:0}}</style></head><body><div class=\"mp-sheet\" style=\"" + mpVars() + '">' + mpCover(list) + list.map((m, i) => mpBlock(m, i, imgs[i])).join("") + '<div class="mp-foot">由' + esc(modeCfg().title) + "生成</div></div></body></html>";
   if (kind === "html") { const r = await saveBlob(name + ".html", new Blob([htmlDoc()], { type: "text/html" })); toast(r === "ok" ? "已导出。用浏览器打开后选“打印”" : r === "declined" ? "已取消" : "这里不能下载"); return; }
   toast("正在排版 " + list.length + " 道题…");
   try {
@@ -2260,7 +2323,8 @@ function reviewStep(type, id, ok) {
 /* ====================== 周规划：导入 → 分到每天 ====================== */
 const WD = "一二三四五六日";
 const SUBJ_KW = { cs: ["408", "数据结构", "数构", "计组", "组成原理", "计算机组成", "操作系统", "OS", "计网", "计算机网络", "王道", "天勤", "竟成"], pol: ["政治", "马原", "毛中特", "史纲", "思修", "思政", "时政", "肖秀荣", "肖四", "肖八", "徐涛", "腿姐", "陆寓丰", "米鹏"], eng: ["英语", "单词", "词汇", "背词", "阅读", "完形", "新题型", "翻译", "作文", "写作", "长难句", "唐迟", "刘晓艳", "黄皮书", "颉斌斌", "英一"], math: ["数学", "高数", "线代", "线性代数", "概率", "微积分", "张宇", "汤家凤", "武忠祥", "李永乐", "李林", "1800", "660", "880", "复习全书", "数一", "基础30讲", "强化36讲"] };
-const HEADS = { 数学: "math", 数学一: "math", 数一: "math", 高数: "math", 线代: "math", 概率: "math", 概率论: "math", 英语: "eng", 英语一: "eng", 英一: "eng", 政治: "pol", 408: "cs", 专业课: "cs", 计算机: "cs", 计算机专业课: "cs", 数据结构: "cs", 计组: "cs", 操作系统: "cs", 计网: "cs" };
+const SUBJ_KW_KAOYAN = JSON.parse(JSON.stringify(SUBJ_KW));
+const HEADS = { 数学: "math", 数学一: "math", 数一: "math", 高数: "math", 高等数学: "math", 线代: "math", 概率: "math", 概率论: "math", 英语: "eng", 英语一: "eng", 英一: "eng", 政治: "pol", 政治理论: "pol", 408: "cs", 电子技术基础: "cs", 电子技术: "cs", 电路: "cs", 专业课: "cs", 计算机: "cs", 计算机专业课: "cs", 数据结构: "cs", 计组: "cs", 操作系统: "cs", 计网: "cs" };
 function kwSubj(t) { let best = null, pos = 1e9; for (const s of SK) for (const k of SUBJ_KW[s]) { const i = t.indexOf(k); if (i >= 0 && i < pos) { pos = i; best = s; } } return best; }
 const DAYCH = "[一二三四五六日天1-7]"; const dIdx = c => { const i = "一二三四五六日天1234567".indexOf(c); return i < 0 ? -1 : i < 7 ? i : i === 7 ? 6 : i - 8; };
 function findDays(t) {
@@ -2273,14 +2337,33 @@ function findDays(t) {
 }
 /* ---- 按课程 / 内容块识别 ---- */
 const FILLER = /这段时间|这一周|这周|本周|下周|[两二三四\d]+\s*周(?:之?内)?|先|再|然后|接着|开始|继续|看完|学完|过完|刷完|做完|听完|搞定|过一遍|完成|学习|复习|看|学|听|一下|内容|部分|模块|板块|课程|网课|视频|基础/g;
-const PART_AL = { 高等数学: "高等数学", 高数: "高等数学", 线性代数: "线性代数", 线代: "线性代数", 概率论与数理统计: "概率论与数理统计", 概率论: "概率论与数理统计", 概率: "概率论与数理统计", 数据结构: "数据结构", 计算机组成原理: "计算机组成原理", 组成原理: "计算机组成原理", 计组: "计算机组成原理", 操作系统: "操作系统", OS: "操作系统", 计算机网络: "计算机网络", 计网: "计算机网络" };
+const PART_AL = { 高等数学: "高等数学", 高数: "高等数学", 线性代数: "线性代数", 线代: "线性代数", 概率论与数理统计: "概率论与数理统计", 概率论: "概率论与数理统计", 概率: "概率论与数理统计", 数据结构: "数据结构", 计算机组成原理: "计算机组成原理", 组成原理: "计算机组成原理", 计组: "计算机组成原理", 操作系统: "操作系统", OS: "操作系统", 计算机网络: "计算机网络", 计网: "计算机网络", 电路基础: "电路基础", 模拟电子技术: "模拟电子技术", 数字电子技术: "数字电子技术" };
 const nrm = t => t.replace(/[（(][^）)]*[）)]/g, "").replace(/[、，,。；;:：\s和与及跟的\-—·\/]/g, "");
 const CNUM = { 一: 1, 两: 2, 二: 2, 三: 3, 四: 4, 五: 5, 六: 6, 七: 7, 八: 8, 九: 9, 十: 10 };
 const cnum = x => /^\d+$/.test(x) ? +x : x.length === 2 && x[0] === "十" ? 10 + (CNUM[x[1]] || 0) : x.length === 2 && x[1] === "十" ? (CNUM[x[0]] || 0) * 10 : CNUM[x] || 0;
 const NUMR = "[\\d一两二三四五六七八九十]+";
 function partChs(s, al) { const full = PART_AL[al]; return full ? KB[s].filter(c => c.part.startsWith(full)) : []; }
 const CH_AL = { 进程管理: "进程与线程", 处理机调度: "进程与线程", 文件系统: "文件管理", 存储系统: "存储器层次结构", 存储器: "存储器层次结构", CPU: "中央处理器", 处理器: "中央处理器", IO: "输入输出", 链表: "线性表", 二叉树: "树与二叉树", 积分: "一元函数积分学", 微分方程: "常微分方程", 级数: "无穷级数", 空间解析几何: "向量代数与空间解析几何", 特征值: "特征值与特征向量", 单词: "词汇", 阅读: "阅读理解", 作文: "大作文", 史纲: "中国近现代史纲要", 近代史: "中国近现代史纲要", 思修: "思想道德与法治", 习思想: "习近平新时代中国特色社会主义思想", 时政: "形势与政策" };
-const SUBJ_WORDS = /数学一|数学|英语一|英语|政治|专业课|408|计算机/g;
+const SUBJ_WORDS_KAOYAN_SRC = "数学一|数学|英语一|英语|政治|专业课|408|计算机";
+let SUBJ_WORDS = new RegExp(SUBJ_WORDS_KAOYAN_SRC, "g");
+function applyMode(mode) {
+  APP_MODE = MODE_KEYS.includes(mode) ? mode : "kaoyan";
+  const cfg = modeCfg();
+  SK.forEach(k => {
+    const item = cfg.subjects[k] || MODE_CFG.kaoyan.subjects[k];
+    SUBJ[k].name = item[0]; SUBJ[k].full = item[1];
+  });
+  KB.cs = modeIsZsb() ? KB_ZSB.cs : KB_KAOYAN.cs;
+  KB.math = modeIsZsb() ? KB_ZSB.math : KB_KAOYAN.math;
+  MATERIALS = (cfg.materials || MATERIALS_KAOYAN).map(x => x.slice());
+  SUBJ_KW.cs = modeIsZsb()
+    ? ["电子技术", "电路", "电压", "电流", "电阻", "欧姆", "基尔霍夫", "二极管", "三极管", "放大电路", "运放", "逻辑门", "触发器", "计数器"]
+    : [...SUBJ_KW_KAOYAN.cs];
+  SUBJ_WORDS = new RegExp(modeIsZsb() ? "高等数学|数学|英语|政治理论|政治|电子技术基础|电子技术|电路|专业课" : SUBJ_WORDS_KAOYAN_SRC, "g");
+  document.title = cfg.title;
+  const meta = document.querySelector('meta[name="apple-mobile-web-app-title"]'); if (meta) meta.content = cfg.title;
+  if (THEMES.shore) THEMES.shore.en = modeIsZsb() ? "ASHORE · ZSB" : "ASHORE · 11408";
+}
 function matchKB(s, text) {
   let chs = KB[s]; const hit = new Set(); let t = text; let partOnly = null;
   const pm = t.match(new RegExp("(" + Object.keys(PART_AL).join("|") + ")?\\s*(?:前\\s*(" + NUMR + ")\\s*章|第\\s*(" + NUMR + ")\\s*(?:[-~～—到至]\\s*第?\\s*(" + NUMR + "))?\\s*章)"));
@@ -2661,7 +2744,7 @@ function vSetup() {
   '<div class="card"><div class="card-head"><h2>主题</h2><span class="small muted">选一所院校或“上岸”风格，全站配色跟着变</span></div>' + themeGrid() + "</div>" +
   homeCfgCard() +
   autoCardHTML() +
-  '<div class="grid g2"><div class="card"><div class="card-head"><h2>考试与目标</h2></div><div class="form"><div class="grid g2" style="gap:10px"><label class="f"><span>初试日期</span><input type="date" id="setExam" value="' + esc(s.examDate) + '"></label><label class="f"><span>开始备考日期</span><input type="date" id="setStart" value="' + esc(s.startDate) + '"></label></div>' +
+  '<div class="grid g2"><div class="card"><div class="card-head"><h2>考试与目标</h2></div><div class="form"><label class="f"><span>备考模式</span><select id="setMode">' + MODE_KEYS.map(k => '<option value="' + k + '"' + ((s.mode || "kaoyan") === k ? " selected" : "") + ">" + MODE_CFG[k].label + "</option>").join("") + '</select></label><p class="small muted" style="margin:0">切换模式会切换科目名称、知识库、默认考试日期和资料列表；已有学习记录不会删除。</p><div class="grid g2" style="gap:10px"><label class="f"><span>' + (modeIsZsb() ? "考试日期" : "初试日期") + '</span><input type="date" id="setExam" value="' + esc(s.examDate) + '"></label><label class="f"><span>开始备考日期</span><input type="date" id="setStart" value="' + esc(s.startDate) + '"></label></div>' +
     '<div class="grid g2" style="gap:10px">' + SK.map(k => '<label class="f"><span>' + SUBJ[k].name + " 目标分（满分 " + SUBJ[k].full + '）</span><input type="number" id="tg_' + k + '" min="0" max="' + SUBJ[k].full + '" value="' + (s.targets[k] ?? "") + '"></label>').join("") + "</div>" +
     '<label class="f"><span>每日目标学习时长（分钟）</span><input type="number" id="setDaily" min="30" max="900" value="' + (s.dailyGoalMin || 480) + '"></label>' +
     '<div class="grid g2" style="gap:10px"><label class="f"><span>常用科目</span><select id="setFavSubj">' + SK.map(k => '<option value="' + k + '"' + ((s.favSubj || "math") === k ? " selected" : "") + ">" + SUBJ[k].name + "</option>").join("") + '</select></label><label class="row small" style="gap:8px;align-items:center"><input type="checkbox" id="setDark"' + (s.dark ? " checked" : "") + '> 深色模式</label></div>' +
@@ -2743,7 +2826,7 @@ async function doExport() {
   const badPhoto = photos.find(p => !p || !isSafeRecordId(p.id) || !isSafePhotoData(p.data));
   if (badPhoto) { toast("有照片数据损坏或格式不合法，备份未生成。请先检查照片记录"); return; }
   const json = JSON.stringify({ app: "kaoyan-desk", version: 1, exportedAt: new Date().toISOString(), docs, photos });
-  const now = new Date(); const name = "考研工作台备份-" + today() + "-" + pad(now.getHours()) + pad(now.getMinutes()) + ".json";
+  const now = new Date(); const name = modeCfg().title + "备份-" + today() + "-" + pad(now.getHours()) + pad(now.getMinutes()) + ".json";
   let saved = false;
   try { const dl = window.claude && window.claude.use ? await Promise.race([window.claude.use("downloads"), new Promise(r => setTimeout(() => r(null), 3000))]) : null;
     if (dl) { await dl.save({ filename: name, data: new Blob([json], { type: "application/json" }) }); saved = true; DB.put("meta", { id: "backupState", lastExportAt: Date.now() }); recordActivity("backup", "导出备份"); toast("已导出备份"); } } catch (e) { if (e && e.code === "declined") { toast("已取消导出"); return; } }
@@ -2752,7 +2835,7 @@ async function doExport() {
 }
 function validateBackup(data) {
   if (!data || typeof data !== "object" || Array.isArray(data)) throw new Error("备份结构不对");
-  if (data.app !== "kaoyan-desk" || !data.docs || typeof data.docs !== "object" || Array.isArray(data.docs)) throw new Error("这不是考研工作台的备份文件");
+  if (data.app !== "kaoyan-desk" || !data.docs || typeof data.docs !== "object" || Array.isArray(data.docs)) throw new Error("这不是" + modeCfg().title + "的备份文件");
   const records = []; let total = 0;
   for (const col of DB.cols) {
     const list = data.docs[col];
@@ -3095,13 +3178,13 @@ const QUOTES = [
 function quoteOfDay(d) { const t = new Date((d || today()) + "T00:00:00"); const n = Math.floor((t - new Date(t.getFullYear(), 0, 0)) / 864e5) + t.getFullYear() * 7; return QUOTES[n % QUOTES.length]; }
 function showQuote(force) {
   const seen = DB.get("meta", "quote"); if (!force && seen && seen.date === today()) return;
-  const [q, by] = quoteOfDay(); const en = /^[\x00-\x7F]+$/.test(q); const th = theme(); const left = Math.max(0, daysBetween(today(), S().examDate));
+  const [q, rawBy] = quoteOfDay(); const by = rawBy === "考研工作台" ? modeCfg().title : rawBy; const en = /^[\x00-\x7F]+$/.test(q); const th = theme(); const left = Math.max(0, daysBetween(today(), S().examDate));
   const wd = "日一二三四五六"[new Date().getDay()]; const t = today();
   const el = document.createElement("div"); el.className = "quote"; el.setAttribute("role", "dialog"); el.setAttribute("aria-label", "今日一句");
   el.innerHTML = (th.logo ? '<img class="qmarkimg" src="' + PHOTO_DIR + tk() + '-logo-w.png" alt="" onerror="this.remove()">' : "") +
     '<div class="qtop"><span>' + (+t.slice(5, 7)) + " 月 " + (+t.slice(8)) + " 日 · 周" + wd + '</span><span>距考研 <b class="num">' + left + "</b> 天</span></div>" +
     '<div class="qmid"><div class="qmark">“</div><div class="qtext' + (en ? " en" : "") + '">' + esc(q) + '</div><div class="qby">— ' + esc(by) + "</div></div>" +
-    '<div class="qbot"><span class="small" style="opacity:.75">' + esc(th.name === "上岸" ? "11408" : th.name) + '</span><span class="qgo">点一下，开始今天 →</span></div>';
+    '<div class="qbot"><span class="small" style="opacity:.75">' + esc(th.name === "上岸" ? modeCfg().reportTag : th.name) + '</span><span class="qgo">点一下，开始今天 →</span></div>';
   const close = () => { el.classList.add("out"); setTimeout(() => el.remove(), 450); DB.put("meta", { id: "quote", date: today() }); };
   el.addEventListener("click", close); document.addEventListener("keydown", function k(e) { if (e.key === "Escape" || e.key === "Enter") { close(); document.removeEventListener("keydown", k); } });
   document.body.appendChild(el);
@@ -3360,7 +3443,30 @@ document.addEventListener("click", async e => {
     case "addLine": sheetSimple("添加一年复试线", [{ id: "nlYear", label: "年份", type: "number", ph: "2026" }, { id: "nlName", label: "院校 / 专业", ph: S().school }, { id: "nlLine", label: "复试线（总分）", type: "number" }, { id: "nlApply", label: "报考人数（可选）", type: "number" }, { id: "nlAdmit", label: "录取人数（可选）", type: "number" }], "saveLine"); break;
     case "saveLine": { const y = $("#nlYear").value, l = $("#nlLine").value; if (!y || !l) { toast("请填写年份和复试线"); return; } DB.put("schools", { year: y, name: $("#nlName").value.trim() || S().school, line: +l, apply: $("#nlApply").value, admit: $("#nlAdmit").value }); closeSheet(); render(); break; }
     case "delLine": DB.del("schools", id); render(); break;
-    case "saveSettings": { const tg = {}; SK.forEach(k => tg[k] = clamp(+$("#tg_" + k).value || 0, 0, SUBJ[k].full)); const ex = $("#setExam").value, st = $("#setStart").value; if (!ex) { toast("请填写初试日期"); return; } const fav = ($("#setFavSubj") || {}).value || "math"; const dark = !!($("#setDark") && $("#setDark").checked); const homeView = (($("#setHomeView") || {}).value && VIEW_KEYS.includes($("#setHomeView").value)) ? $("#setHomeView").value : "home"; const fontScale = Math.max(.9, Math.min(1.3, +($("#setFontScale") || {}).value || 1)); saveS({ examDate: ex, startDate: st || today(), targets: tg, dailyGoalMin: clamp(+$("#setDaily").value || 480, 30, 900), favSubj: fav, dark, homeView, fontScale }); applyTheme(); toast("已保存"); render(); break; }
+    case "saveSettings": {
+      const old = S(), oldMode = old.mode || "kaoyan";
+      const mode = (($("#setMode") || {}).value && MODE_KEYS.includes($("#setMode").value)) ? $("#setMode").value : "kaoyan";
+      let ex = $("#setExam").value, st = $("#setStart").value, major = old.major || "";
+      if (!ex) { toast("请填写考试日期"); return; }
+      const oldCfg = MODE_CFG[oldMode] || MODE_CFG.kaoyan, newCfg = MODE_CFG[mode];
+      if (mode !== oldMode) {
+        if (!ex || ex === oldCfg.examDate) ex = newCfg.examDate;
+        if (!major || major === oldCfg.major || major === DEFAULT_SETTINGS.major) major = newCfg.major;
+      }
+      const oldTargets = oldCfg.targets; const targetsAreDefault = SK.every(k => (+old.targets[k] || 0) === (+oldTargets[k] || 0));
+      const tg = {}; SK.forEach(k => {
+        const full = (newCfg.subjects[k] || MODE_CFG.kaoyan.subjects[k])[1];
+        let v = +$("#tg_" + k).value || 0;
+        if (mode !== oldMode && targetsAreDefault) v = newCfg.targets[k] ?? v;
+        tg[k] = clamp(v, 0, full);
+      });
+      const fav = ($("#setFavSubj") || {}).value || "math";
+      const dark = !!($("#setDark") && $("#setDark").checked);
+      const homeView = (($("#setHomeView") || {}).value && VIEW_KEYS.includes($("#setHomeView").value)) ? $("#setHomeView").value : "home";
+      const fontScale = Math.max(.9, Math.min(1.3, +($("#setFontScale") || {}).value || 1));
+      saveS({ mode, examDate: ex, startDate: st || today(), targets: tg, major, dailyGoalMin: clamp(+$("#setDaily").value || 480, 30, 900), favSubj: fav, dark, homeView, fontScale });
+      applyMode(mode); applyTheme(); toast("已保存"); render(); break;
+    }
     case "themeSheet": openSheet(sheetHead("选择主题") + themeGrid()); break;
     case "setTheme": saveS({ theme: el.dataset.k }); applyTheme(); toast("已切换为「" + THEMES[el.dataset.k].name + "」主题"); if (ui.sheet) openSheet(sheetHead("选择主题") + themeGrid()); render(); break;
     case "pickBg": ui.draft = ui.draft || {}; photoTarget = "bg"; photoInput.removeAttribute("capture"); photoInput.click(); break;
@@ -3427,6 +3533,7 @@ document.addEventListener("visibilitychange", () => { if (!document.hidden && !u
   try { legacySyncScrubbed = scrubLegacySyncSecrets(); } catch (e) {}
   let dataMigrated = false;
   try { dataMigrated = migrateData(); } catch (e) {}
+  applyMode(S().mode);
   try { if (navigator.storage && navigator.storage.persist) navigator.storage.persist(); } catch (e) {}
   let h = location.hash.slice(1); h = ALIAS[h] || h; const homeFallback = VIEW_KEYS.includes(S().homeView) ? S().homeView : "home"; ui.view = VIEW_KEYS.includes(h) || h === "more" ? h : homeFallback;
   render(); showQuote(); SYNC.start();

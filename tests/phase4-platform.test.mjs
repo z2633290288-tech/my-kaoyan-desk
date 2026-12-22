@@ -205,6 +205,57 @@ async function openPage() {
 // ---------- PWA metadata and privacy boundary ----------
 {
   const { context, page, errors } = await openPage();
+  const switched = await page.evaluate(async () => {
+    const before = { mode: S().mode, cs: SUBJ.cs.name };
+    ui.view = "setup"; render();
+    document.querySelector("#setMode").value = "zsb";
+    document.querySelector('[data-act="saveSettings"]').click();
+    await new Promise(r => setTimeout(r, 150));
+    await DB.flush();
+    return {
+      before,
+      mode: S().mode, appMode: APP_MODE, title: document.title,
+      subj: { math: SUBJ.math.name, eng: SUBJ.eng.name, pol: SUBJ.pol.name, cs: SUBJ.cs.name, full: SUBJ.cs.full },
+      hasDiode: KB.cs.some(c => c.kps.some(k => k.name === "二极管伏安特性")),
+      mathHasDerivative: KB.math.some(c => c.name === "导数应用"),
+      mathHasLinearAlgebra: KB.math.some(c => c.name === "线性代数"),
+      hasMaterial: MATERIALS.some(m => m[0] === "cs" && m[2].includes("电子技术")),
+      examDate: S().examDate, major: S().major,
+      brand: document.querySelector("#topnav")?.textContent || ""
+    };
+  });
+  assert.equal(switched.before.mode, "kaoyan");
+  assert.equal(switched.before.cs, "408");
+  assert.equal(switched.mode, "zsb");
+  assert.equal(switched.appMode, "zsb");
+  assert.match(switched.title, /专升本工作台/);
+  assert.equal(switched.subj.math, "高等数学");
+  assert.equal(switched.subj.eng, "英语");
+  assert.equal(switched.subj.pol, "政治理论");
+  assert.equal(switched.subj.cs, "电子技术基础");
+  assert.equal(switched.subj.full, 200);
+  assert.equal(switched.hasDiode, true);
+  assert.equal(switched.mathHasDerivative, true);
+  assert.equal(switched.mathHasLinearAlgebra, false);
+  assert.equal(switched.hasMaterial, true);
+  assert.equal(switched.examDate, "2028-03-01");
+  assert.match(switched.major, /电子信息工程/);
+  assert.match(switched.brand, /专升本工作台/);
+
+  await page.reload();
+  await page.waitForFunction(() => document.querySelector("#main")?.innerHTML.length > 50, null, { timeout: 15000 });
+  await page.waitForTimeout(350);
+  const persisted = await page.evaluate(() => ({ appMode: APP_MODE, cs: SUBJ.cs.name, title: document.title }));
+  assert.equal(persisted.appMode, "zsb");
+  assert.equal(persisted.cs, "电子技术基础");
+  assert.match(persisted.title, /专升本工作台/);
+  assert.deepEqual(errors, []);
+  await context.close();
+}
+
+// ---------- PWA metadata and privacy boundary ----------
+{
+  const { context, page, errors } = await openPage();
   const stress = await page.evaluate(() => {
     const views = ["home", "today", "report", "stats", "mistakes", "materials", "notices"];
     const before = document.querySelectorAll("*").length;
