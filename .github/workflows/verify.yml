@@ -70,7 +70,14 @@ jobs:
         run: node tests/phase5-acceptance.test.mjs
       - name: Phase 5 study plan tests
         env: { PLAYWRIGHT_CHANNEL: chrome }
-        run: node tests/phase5-study-plans.test.mjs
+        run: |
+          set +e
+          node tests/phase5-study-plans.test.mjs 2>&1 | tee /tmp/study-plans.log
+          code=${PIPESTATUS[0]}
+          if [ "$code" -ne 0 ]; then
+            echo "::error::$(tail -c 3000 /tmp/study-plans.log | tr '\n' ' ')"
+          fi
+          exit "$code"
   rust:
     runs-on: ubuntu-latest
     timeout-minutes: 30
