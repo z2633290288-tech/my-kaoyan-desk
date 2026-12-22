@@ -151,6 +151,7 @@ assert.ok(reviewSetup.due >= 1);
 assert.ok(reviewSetup.sources.includes("favorite"));
 assert.match(reviewSetup.tab, /智能复习/);
 assert.match(reviewSetup.tab, /复习卡片：重要极限/);
+assert.match(reviewSetup.tab, /今日完成率/);
 
 await page.locator('[data-act="qReviewRate"][data-id="qrev"][data-v="3"]').click();
 const reviewed = await page.evaluate(() => {
@@ -161,14 +162,52 @@ assert.equal(reviewed.stage, 3);
 assert.equal(reviewed.days, 15);
 assert.equal(reviewed.logs, 1);
 
+const duplicateReview = await page.evaluate(() => {
+  const before = questionById("qrev");
+  const ok = qReviewRate("qrev", 0);
+  const after = questionById("qrev");
+  return { ok, stage: after.reviewStage, logs: after.reviewLog.length, beforeStage: before.reviewStage };
+});
+assert.equal(duplicateReview.ok, false);
+assert.equal(duplicateReview.stage, duplicateReview.beforeStage);
+assert.equal(duplicateReview.logs, 1);
+
 const intervals = await page.evaluate(async () => {
   const out = [];
-  [0, 1, 2, 3, 3].forEach(r => { qReviewRate("qrev", r); const q = questionById("qrev"); out.push({ stage: q.reviewStage, days: daysBetween(today(), q.nextReview) }); });
+  [0, 1, 2, 3, 3].forEach(r => { qReviewRate("qrev", r, true); const q = questionById("qrev"); out.push({ stage: q.reviewStage, days: daysBetween(today(), q.nextReview) }); });
   await DB.flush();
   return out;
 });
 assert.deepEqual(intervals.map(x => x.days), [1, 3, 7, 15, 30]);
 assert.deepEqual(intervals.map(x => x.stage), [0, 1, 2, 3, 4]);
+
+const dualSource = await page.evaluate(() => {
+  const q = allQuestions()[0]; q.favorite = false; qReviewSetSource(q, "favorite", false);
+  return { sources: q.reviewSources || [], next: q.nextReview || "" };
+});
+assert.ok(dualSource.sources.includes("wrong"));
+assert.ok(dualSource.next);
+
+const deleteReview = await page.evaluate(async () => {
+  DB.put("questions", { id: "qdelrev", subj: "math", type: "fill", chapter: "函数、极限与连续", kp: "极限计算", difficulty: "basic", stem: "待删除复习题", options: [], answer: "1", analysis: "", source: "自编题", favorite: true, createdAt: Date.now(), updatedAt: Date.now() });
+  DB.put("qWrong", { id: "qdelrev", questionId: "qdelrev", subj: "math", chapter: "函数、极限与连续", wrongCount: 1, firstWrongAt: Date.now(), lastWrongAt: Date.now(), note: "", mastered: false, createdAt: Date.now(), updatedAt: Date.now() });
+  await DB.flush();
+  const q = questionById("qdelrev"); qReviewSetSource(q, "favorite", true); q.nextReview = today(); DB.put("questions", q); await DB.flush();
+  const before = qReviewDue().some(x => x.id === "qdelrev");
+  DB.del("questions", "qdelrev"); DB.del("qWrong", "qdelrev"); await DB.flush();
+  return { before, after: qReviewDue().some(x => x.id === "qdelrev"), wrong: !!DB.get("qWrong", "qdelrev") };
+});
+assert.equal(deleteReview.before, true);
+assert.equal(deleteReview.after, false);
+assert.equal(deleteReview.wrong, false);
+
+const historyFilter = await page.evaluate(() => {
+  ui.qrevSubj = "eng"; render();
+  const filtered = document.querySelector("#main").textContent;
+  ui.qrevSubj = "all"; render();
+  return filtered;
+});
+assert.doesNotMatch(historyFilter, /复习卡片：重要极限/);
 
 const backupCheck = await page.evaluate(() => {
   const docs = {}; DB.cols.forEach(c => docs[c] = DB.raw(c).filter(o => backupAllowed(c, o)));

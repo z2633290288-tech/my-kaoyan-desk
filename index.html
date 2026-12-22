@@ -1435,7 +1435,7 @@ const VIEWS = [
   ["home","总览"],["focus","专注"],["today","今日"],["progress","进度"],["kb","知识库"],["qbank","题库"],["mistakes","错题本"],["report","周报"],["stats","统计"],["plan","规划"],["exams","套卷"],["materials","资料"],["graph","图谱"],["school","院校"],["summary","总结"],["setup","设置"],["notices","通知"],
 ];
 const VIEW_KEYS = VIEWS.map(v => v[0]);
-const ui = { view: "home", kbSubj: "math", kbFilter: "all", kbQuery: "", open: new Set(), mf: { subj: "all", state: "open", reason: "all", chapter: "all", kp: "all", mastery: "all" }, examSubj: "math", draft: null, sheet: null, confirm: null, taskFilter: { state: "all", subj: "all" }, matTab: "materials", noteQuery: "", notifFilter: "all", reportPeriod: "week", repDay: "", repMonth: "", qbankTab: "bank", qf: { subj: "all", chapter: "all", difficulty: "all", type: "all", query: "" }, qwFilter: "open", qwSubj: "all", qwChapter: "all", qwQuery: "", qfavoriteQuery: "", quizResultId: "", quizConfirm: false };
+const ui = { view: "home", kbSubj: "math", kbFilter: "all", kbQuery: "", open: new Set(), mf: { subj: "all", state: "open", reason: "all", chapter: "all", kp: "all", mastery: "all" }, examSubj: "math", draft: null, sheet: null, confirm: null, taskFilter: { state: "all", subj: "all" }, matTab: "materials", noteQuery: "", notifFilter: "all", reportPeriod: "week", repDay: "", repMonth: "", qbankTab: "bank", qf: { subj: "all", chapter: "all", difficulty: "all", type: "all", query: "" }, qwFilter: "open", qwSubj: "all", qwChapter: "all", qwQuery: "", qfavoriteQuery: "", qrevSubj: "all", qrevFrom: "", qrevTo: "", quizResultId: "", quizConfirm: false };
 const ALIAS = { todo: "today", review: "today" };
 function go(v) { v = ALIAS[v] || v; if (!VIEW_KEYS.includes(v) && v !== "more") v = "home"; ui.view = v; try { if (location.hash !== "#" + v) history.replaceState(null, "", "#" + v); } catch (e) {} render(); window.scrollTo(0, 0); }
 window.addEventListener("hashchange", () => { let h = location.hash.slice(1); h = ALIAS[h] || h; if (h && h !== ui.view) { ui.view = VIEW_KEYS.includes(h) || h === "more" ? h : "home"; render(); window.scrollTo(0, 0); } });
@@ -2011,8 +2011,9 @@ function qReviewDue() {
   const t = today();
   return allQuestions().filter(q => q.nextReview && q.nextReview <= t).sort((a, b) => (a.nextReview || "").localeCompare(b.nextReview || ""));
 }
-function qReviewRate(id, rating) {
+function qReviewRate(id, rating, force) {
   const q = questionById(id); if (!q) return;
+  if (!force && q.lastReview === today()) { toast("这道题今天已经复习过了，明天再来"); return false; }
   const oldStage = q.reviewStage || 0;
   let stage, days;
   if (rating === 0) { stage = 0; days = 1; }
@@ -2026,6 +2027,7 @@ function qReviewRate(id, rating) {
   q.updatedAt = Date.now(); DB.put("questions", q);
   const w = DB.get("qWrong", q.id);
   if (w) { w.mastered = rating === 3; w.updatedAt = Date.now(); DB.put("qWrong", w); }
+  return true;
 }
 function startQuizWithQuestions(qs, mode, title) {
   for (const s of DB.raw("quiz")) if (!s.submitted && !s.abandoned && !s.deleted) DB.put("quiz", { ...s, abandoned: true, updatedAt: Date.now() });
@@ -2168,17 +2170,22 @@ function qReviewView() {
   const all = allQuestions(), due = qReviewDue(), scheduled = all.filter(q => q.nextReview);
   const t = today(); const upcoming = [];
   for (let i = 1; i <= 7; i++) { const d = addDays(t, i); upcoming.push([d, scheduled.filter(q => q.nextReview === d).length]); }
-  const logs = all.flatMap(q => (Array.isArray(q.reviewLog) ? q.reviewLog : []).map(l => ({ ...l, qid: q.id, stem: q.stem }))).sort((a, b) => String(b.d).localeCompare(String(a.d)) || ((b.stage || 0) - (a.stage || 0))).slice(0, 20);
+  const logs = all.flatMap(q => (Array.isArray(q.reviewLog) ? q.reviewLog : []).map(l => ({ ...l, qid: q.id, stem: q.stem, subj: q.subj }))).sort((a, b) => String(b.d).localeCompare(String(a.d)) || ((b.stage || 0) - (a.stage || 0)));
+  const history = logs.filter(l => (ui.qrevSubj === "all" || l.subj === ui.qrevSubj) && (!ui.qrevFrom || String(l.d) >= ui.qrevFrom) && (!ui.qrevTo || String(l.d) <= ui.qrevTo)).slice(0, 50);
+  const reviewedToday = all.filter(q => (Array.isArray(q.reviewLog) ? q.reviewLog : []).some(l => l.d === today())).length;
+  const completion = reviewedToday + due.length ? Math.round(reviewedToday / (reviewedToday + due.length) * 100) : 0;
+  const revSubjOpts = '<option value="all">全部科目</option>' + SK.map(s => '<option value="' + s + '"' + (ui.qrevSubj === s ? " selected" : "") + ">" + SUBJ[s].name + "</option>").join("");
   const sourceName = s => s === "wrong" ? "错题" : s === "favorite" ? "收藏" : s;
   return '<div class="card"><div class="card-head"><h2>智能复习</h2><span class="small muted">间隔：1 / 3 / 7 / 15 / 30 天</span></div>' +
     '<div class="kpis"><div class="kpi"><div class="v num">' + due.length + '</div><div class="lab">今日待复习</div></div><div class="kpi"><div class="v num">' + scheduled.length + '</div><div class="lab">复习计划中</div></div><div class="kpi"><div class="v num">' + all.filter(q => (q.reviewSources || []).includes("wrong")).length + '</div><div class="lab">错题来源</div></div><div class="kpi"><div class="v num">' + all.filter(q => (q.reviewSources || []).includes("favorite")).length + '</div><div class="lab">收藏来源</div></div></div>' +
+    '<div class="row small" style="gap:12px"><span>今日已复习 <b class="num">' + reviewedToday + '</b></span><span>当前到期 <b class="num">' + due.length + '</b></span><span>今日完成率 <b class="num">' + completion + '%</b></span></div>' +
     '<p class="small muted" style="margin:0">答错和收藏的题目会自动加入复习计划。复习后选择掌握程度，系统按 1、3、7、15、30 天调整下次复习日期。</p></div>' +
     (due.length ? due.map(q => '<div class="card"><div class="card-head"><h2>' + esc(q.stem.slice(0, 150)) + '</h2><span class="small muted">' + SUBJ[q.subj].name + " · " + (q.reviewStage || 0) + " 轮</span></div>" +
       '<div class="small muted">' + esc(q.chapter || "") + (q.kp ? " · " + esc(q.kp) : "") + " · " + (q.reviewSources || []).map(sourceName).map(esc).join(" / ") + " · 下次 " + esc(q.nextReview || "") + '</div>' +
       '<details class="fold"><summary class="small muted">查看答案与解析</summary><div class="small" style="margin-top:6px">正确答案：' + esc(answerDisplay(q)) + '</div><div class="small muted" style="white-space:pre-wrap">' + esc(q.analysis || "暂无解析") + "</div></details>" +
       '<div class="row" style="margin-top:8px;flex-wrap:wrap">' + QREV_NAMES.map((name, i) => '<button class="btn sm ' + (i === 3 ? "pri" : "") + '" data-act="qReviewRate" data-id="' + esc(q.id) + '" data-v="' + i + '">' + name + "</button>").join("") + "</div></div>").join("") : '<div class="card empty">今天没有到期复习。答错或收藏题目后，会按间隔自动出现在这里。</div>') +
     '<div class="card"><div class="card-head"><h2>未来 7 天</h2></div><div class="week" style="height:120px">' + upcoming.map(([d, n]) => '<div><div class="col" style="height:90px"><i style="display:block;height:' + (n ? Math.max(8, n / Math.max(1, ...upcoming.map(x => x[1])) * 100) : 0) + '%;background:var(--accent)"></i></div><div class="lab">' + d.slice(5) + '<br><span class="num">' + n + "</span></div></div>").join("") + '</div></div>' +
-    '<div class="card"><div class="card-head"><h2>复习历史</h2></div>' + (logs.length ? logs.map(l => '<div class="li"><span class="grow">' + esc(l.stem.slice(0, 80)) + " · " + esc(l.d || "") + '</span><span class="small muted">' + (QREV_NAMES[l.rating] || "") + " · " + (l.stage || 0) + " 轮</span></div>").join("") : '<div class="empty">还没有复习记录。</div>') + "</div>";
+    '<div class="card"><div class="card-head"><h2>复习历史</h2></div><div class="grid g2" style="gap:8px"><label class="f"><span>科目</span><select id="qrevSubj">' + revSubjOpts + '</select></label><label class="f"><span>开始日期</span><input type="date" id="qrevFrom" value="' + esc(ui.qrevFrom) + '"></label><label class="f"><span>结束日期</span><input type="date" id="qrevTo" value="' + esc(ui.qrevTo) + '"></label></div>' + (history.length ? history.map(l => '<div class="li"><span class="grow">' + esc(l.stem.slice(0, 80)) + " · " + esc(l.d || "") + '</span><span class="small muted">' + (QREV_NAMES[l.rating] || "") + " · " + (l.stage || 0) + " 轮</span></div>").join("") : '<div class="empty">没有符合条件的复习记录。</div>') + "</div>";
 }
 
 /* ====================== 组件 ====================== */
@@ -3861,7 +3868,7 @@ document.addEventListener("click", async e => {
     case "qWrongRemove": { const w = DB.get("qWrong", id); if (!w) break; const q = questionById(id); DB.del("qWrong", id); if (q) qReviewSetSource(q, "wrong", false); render(); toastUndo("已移出错题本", () => { DB.put("qWrong", w); if (q) qReviewSetSource(q, "wrong", true); render(); }); break; }
     case "qFavoritePracticeAll": { const ids = allQuestions().filter(q => q.favorite).map(q => q.id); if (!ids.length) { toast("还没有收藏题目"); break; } startQuizWithIds(ids, "收藏题练习"); render(); toast("已开始收藏题练习"); break; }
     case "qViewResult": { const s = DB.get("quiz", id); if (s && s.submitted) { ui.quizResultId = s.id; ui.qbankTab = "quiz"; render(); } break; }
-    case "qReviewRate": { const q = questionById(id); if (!q) break; const rating = Math.max(0, Math.min(3, +el.dataset.v || 0)); qReviewRate(id, rating); await DB.flush(); render(); toast("已记录：" + QREV_NAMES[rating] + "，下次复习 " + (questionById(id)?.nextReview || "")); break; }
+    case "qReviewRate": { const q = questionById(id); if (!q) break; const rating = Math.max(0, Math.min(3, +el.dataset.v || 0)); const ok = qReviewRate(id, rating); await DB.flush(); render(); if (ok) toast("已记录：" + QREV_NAMES[rating] + "，下次复习 " + (questionById(id)?.nextReview || "")); break; }
     case "cancelConfirm": ui.confirm = null; render(); break;
     case "doClear": { const keep = ["syncCfg", "syncState", "settings"]; for (const c of DB.cols) for (const o of DB.raw(c)) if (!o.deleted && !(c === "meta" && keep.includes(o.id))) DB.del(c, o.id); const st0 = DB.get("meta", "settings"); if (st0 && st0.demo) { delete st0.demo; DB.put("meta", st0); } await DB.photoClear(); ui.confirm = null; toast(SYNC.cfg() && SYNC.cfg().user ? "已清除，其他设备同步后也会清空" : "已清除全部数据"); render(); if (SYNC.cfg() && SYNC.cfg().user) SYNC.run(); break; }
   }
@@ -3888,6 +3895,9 @@ document.addEventListener("change", e => {
   if (e.target.id === "qwSubj") { ui.qwSubj = e.target.value; ui.qwChapter = "all"; render(); }
   if (e.target.id === "qwChapter") { ui.qwChapter = e.target.value; render(); }
   if (e.target.id === "qwStatus") { ui.qwFilter = e.target.value; render(); }
+  if (e.target.id === "qrevSubj") { ui.qrevSubj = e.target.value; render(); }
+  if (e.target.id === "qrevFrom") { ui.qrevFrom = e.target.value; render(); }
+  if (e.target.id === "qrevTo") { ui.qrevTo = e.target.value; render(); }
 });
 document.addEventListener("focusin", e => {
   if (!matchMedia("(max-width:860px)").matches || !/^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName)) return;
