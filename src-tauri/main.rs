@@ -9,9 +9,9 @@ use tauri::{Manager, State};
 struct Store(Mutex<Connection>);
 type Reply<T> = Result<T, String>;
 
-const DOC_COLLECTIONS: [&str; 19] = [
+const DOC_COLLECTIONS: [&str; 20] = [
     "progress", "customKp", "mistakes", "exams", "sessions", "materials", "schools", "todos",
-    "meta", "mentor", "questions", "quiz", "qWrong", "cards", "cardReviewLogs", "studyPlans", "studyGoals", "examConfigs", "knowledgeTrees",
+    "meta", "mentor", "questions", "quiz", "qWrong", "cards", "cardReviewLogs", "studyPlans", "studyGoals", "examConfigs", "knowledgeTrees", "knowledgeVersions",
 ];
 const MAX_ID_CHARS: usize = 128;
 const MAX_RECORD_ITEM_BYTES: usize = 2 * 1024 * 1024;
@@ -367,6 +367,7 @@ mod tests {
         assert!(valid_docs_id("studyGoals/goalCfg").is_some());
         assert!(valid_docs_id("examConfigs/zsb").is_some());
         assert!(valid_docs_id("knowledgeTrees/cs").is_some());
+        assert!(valid_docs_id("knowledgeVersions/ref-2028").is_some());
         assert!(!valid_bucket_id("other", "todos/x"));
 
         let valid = r#"{"col":"todos","data":{"id":"x","title":"<img src=x>"}}"#;

@@ -31,6 +31,7 @@ node tests/phase5-analytics.test.mjs
 node tests/phase5-exam-mode.test.mjs
 node tests/phase5-knowledge-tree.test.mjs
 node tests/phase5-knowledge-mastery.test.mjs
+node tests/phase5-knowledge-outline.test.mjs
 ```
 
 - `phase1-security.test.mjs`：图片白名单、备份校验、恶意导入、页面渲染、页面切换、刷新后数据、导入失败回滚。
@@ -54,8 +55,9 @@ node tests/phase5-knowledge-mastery.test.mjs
 - `phase5-exam-mode.test.mjs`：考研/广东专升本模式切换、默认考试信息、科目增删改、总分、目标比例、首页显示、考试日期待公布、内部规划参考标注、动态距离文案、院校时间表适配、备份、刷新持久化、旧数据迁移和原数据保留。
 - `phase5-knowledge-tree.test.mjs`：四科知识体系、三级结构、章节/知识点增删改、排序、搜索、展开折叠、进度、备份、刷新持久化和手机布局。
 - `phase5-knowledge-mastery.test.mjs`：章节四状态、知识点四档掌握程度、筛选、进度统计、学习笔记、卡片/错题/学习记录关联、跳转、删除知识点和刷新持久化。
+- `phase5-knowledge-outline.test.mjs`：知识点难度/重要程度/标签/前置知识点/预计时长/零基础标记、章节前置、大纲版本新建/切换/差异/导入、进度保留、备份和刷新持久化。
 - Rust 后端参数校验和 SQLite 读写测试在 `src-tauri/main.rs` 的 `#[cfg(test)]` 模块中；`verify.yml` 会安装 Linux Tauri 依赖并运行 `cargo test --locked --manifest-path src-tauri/Cargo.toml`。
 
 这两个 Playwright 测试会启动本机临时 HTTP 服务，不会修改项目数据文件；桌面桥接测试会先生成被 `.gitignore` 忽略的 `src-tauri/web/`。
 
-GitHub Actions 的 `verify.yml` 会安装 `playwright` 包并使用系统 Chrome（`PLAYWRIGHT_CHANNEL=chrome`）运行全部二十一套测试，避免在 CI 中额外下载 Chromium。
+GitHub Actions 的 `verify.yml` 会安装 `playwright` 包并使用系统 Chrome（`PLAYWRIGHT_CHANNEL=chrome`）运行全部二十二套测试，避免在 CI 中额外下载 Chromium。

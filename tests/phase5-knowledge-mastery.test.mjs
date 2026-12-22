@@ -104,6 +104,14 @@ await page.locator('[data-act="ksJump"][data-kind="card"][data-id="ks-card"]').c
 assert.equal(await page.evaluate(() => ui.view), "qbank");
 assert.equal(await page.evaluate(() => ui.qbankTab), "cards");
 await page.evaluate(() => { ui.view = "knowledge"; render(); });
+await page.locator('[data-act="ksLinks"][data-s="cs"][data-c="cs-ch-1"][data-k="cs-ch-1-kp-4"]').click();
+await page.locator('[data-act="ksJump"][data-kind="wrong"][data-id="ks-q"]').click();
+assert.equal(await page.evaluate(() => ui.view), "mistakes");
+await page.evaluate(() => { ui.view = "knowledge"; render(); });
+await page.locator('[data-act="ksLinks"][data-s="cs"][data-c="cs-ch-1"][data-k="cs-ch-1-kp-4"]').click();
+await page.locator('[data-act="ksJump"][data-kind="session"][data-id="ks-session"]').click();
+assert.equal(await page.evaluate(() => ui.view), "stats");
+await page.evaluate(() => { ui.view = "knowledge"; render(); });
 
 const backup = await page.evaluate(() => {
   const docs = {}; DB.cols.forEach(c => docs[c] = DB.raw(c).filter(o => backupAllowed(c, o)));

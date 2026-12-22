@@ -723,7 +723,7 @@ const MAX_RECORD_CHARS = 1024 * 1024;
 const MAX_IMPORT_RECORDS = 50000;
 const MAX_IMPORT_PHOTOS = 5000;
 const APP_VERSION = "1.0.0";
-const DATA_SCHEMA_VERSION = 14;
+const DATA_SCHEMA_VERSION = 15;
 const SAFE_RECORD_ID = /^[^\u0000-\u001F\u007F\\<>"'&]{1,128}$/u;
 const FORBIDDEN_KEYS = new Set(["__proto__", "prototype", "constructor", "then"]);
 const RECORD_SUBJECT_COLS = new Set(["customKp", "mistakes", "exams", "sessions", "materials", "todos"]);
@@ -976,12 +976,55 @@ const DEFAULT_KNOWLEDGE_OUTLINE = {
     ["时序逻辑电路", ["RS触发器", "D触发器", "JK触发器", "计数器"]],
   ],
 };
+const KNOWLEDGE_DIFFICULTY = [["easy", "简单"], ["medium", "中等"], ["hard", "困难"]];
+const KNOWLEDGE_IMPORTANCE = [["normal", "普通"], ["key", "重点"], ["hf", "高频"]];
+const CS_CHAPTER_PREREQ = ["", "电路基础", "直流电路", "半导体基础", "二极管与三极管", "基本放大电路", "半导体基础", "数字逻辑基础", "组合逻辑电路"];
 function defaultKnowledgeTree(subj) {
-  return { id: subj, chapters: (DEFAULT_KNOWLEDGE_OUTLINE[subj] || []).map(([name, kps], i) => ({ id: subj + "-ch-" + (i + 1), name, kps: kps.map((n, j) => ({ id: subj + "-ch-" + (i + 1) + "-kp-" + (j + 1), name: n })) })) };
+  const isCs = subj === "cs";
+  return { id: subj, chapters: (DEFAULT_KNOWLEDGE_OUTLINE[subj] || []).map(([name, kps], i) => ({ id: subj + "-ch-" + (i + 1), name, prereq: isCs ? (CS_CHAPTER_PREREQ[i] || "") : "", kps: kps.map((n, j) => ({ id: subj + "-ch-" + (i + 1) + "-kp-" + (j + 1), name: n, difficulty: isCs ? (i < 2 ? "easy" : i < 5 ? "medium" : "hard") : "easy", importance: "normal", estimatedMin: isCs ? (i < 4 ? 20 : 30) : 20, tags: [], prereq: [], zeroBased: isCs && i < 4 })) })) };
 }
 function knowledgeTree(subj) { return DB.get("knowledgeTrees", subj) || defaultKnowledgeTree(subj); }
-function saveKnowledgeTree(subj, tree) { DB.put("knowledgeTrees", { ...tree, id: subj, updatedAt: Date.now() }); }
+function saveKnowledgeTree(subj, tree) {
+  const out = { ...tree, id: subj, updatedAt: Date.now() };
+  DB.put("knowledgeTrees", out);
+  if (!KNOWLEDGE_LOADING_VERSION) syncActiveKnowledgeVersionSubject(subj, out);
+}
 function ensureKnowledgeTrees() { for (const s of SK) if (!DB.get("knowledgeTrees", s)) saveKnowledgeTree(s, defaultKnowledgeTree(s)); }
+let KNOWLEDGE_LOADING_VERSION = false;
+function knowledgeVersionList() { return DB.all("knowledgeVersions").slice().sort((a, b) => (a.createdAt || 0) - (b.createdAt || 0)); }
+function activeKnowledgeVersion() { const meta = DB.get("meta", "knowledgeVersion"), list = knowledgeVersionList(); return list.find(v => v.id === (meta && meta.activeId)) || list[0] || null; }
+function knowledgeVersionSnapshot() { const trees = {}; for (const s of SK) trees[s] = JSON.parse(JSON.stringify(knowledgeTree(s))); return trees; }
+function syncActiveKnowledgeVersionSubject(subj, tree) { const v = activeKnowledgeVersion(); if (!v) return; v.trees = v.trees || {}; v.trees[subj] = JSON.parse(JSON.stringify(tree)); v.updatedAt = Date.now(); DB.put("knowledgeVersions", v); }
+function ensureKnowledgeVersions() {
+  const list = knowledgeVersionList();
+  if (!list.length) { const v = { id: "ref-2028", name: "2028 参考大纲（非官方）", isReference: true, createdAt: Date.now(), updatedAt: Date.now(), trees: knowledgeVersionSnapshot() }; DB.put("knowledgeVersions", v); DB.put("meta", { id: "knowledgeVersion", activeId: v.id }); return; }
+  const meta = DB.get("meta", "knowledgeVersion"); if (!meta || !list.some(v => v.id === meta.activeId)) DB.put("meta", { id: "knowledgeVersion", activeId: list[0].id });
+}
+function switchKnowledgeVersion(id) { const v = DB.get("knowledgeVersions", id); if (!v) return false; KNOWLEDGE_LOADING_VERSION = true; for (const s of SK) saveKnowledgeTree(s, v.trees && v.trees[s] || defaultKnowledgeTree(s)); KNOWLEDGE_LOADING_VERSION = false; DB.put("meta", { id: "knowledgeVersion", activeId: id }); return true; }
+function addKnowledgeVersion(name) { const base = activeKnowledgeVersion(), v = { id: "kv" + uid(), name: name || "新大纲", isReference: true, createdAt: Date.now(), updatedAt: Date.now(), trees: base && base.trees ? JSON.parse(JSON.stringify(base.trees)) : knowledgeVersionSnapshot() }; DB.put("knowledgeVersions", v); DB.put("meta", { id: "knowledgeVersion", activeId: v.id }); return v; }
+function knowledgeVersionDiff(aId, bId) {
+  const a = DB.get("knowledgeVersions", aId), b = DB.get("knowledgeVersions", bId); if (!a || !b) return [];
+  return SK.map(s => {
+    const A = (a.trees && a.trees[s] || defaultKnowledgeTree(s)).chapters, B = (b.trees && b.trees[s] || defaultKnowledgeTree(s)).chapters;
+    const chA = new Set(A.map(c => c.name)), chB = new Set(B.map(c => c.name));
+    const kpA = new Set(A.flatMap(c => c.kps.map(k => c.name + " / " + k.name))), kpB = new Set(B.flatMap(c => c.kps.map(k => c.name + " / " + k.name)));
+    return { subj: s, addedChapters: [...chB].filter(x => !chA.has(x)), removedChapters: [...chA].filter(x => !chB.has(x)), addedKps: [...kpB].filter(x => !kpA.has(x)), removedKps: [...kpA].filter(x => !kpB.has(x)), chapterCount: B.length, kpCount: kpB.size };
+  });
+}
+function knowledgeDifficultyName(v) { return (KNOWLEDGE_DIFFICULTY.find(x => x[0] === v) || ["", "简单"])[1]; }
+function knowledgeImportanceName(v) { return (KNOWLEDGE_IMPORTANCE.find(x => x[0] === v) || ["", "普通"])[1]; }
+function knowledgeKpMetaText(k) { const x = []; if (k.difficulty) x.push(knowledgeDifficultyName(k.difficulty)); if (k.importance && k.importance !== "normal") x.push(knowledgeImportanceName(k.importance)); if (k.zeroBased) x.push("零基础"); if (k.estimatedMin) x.push(k.estimatedMin + " 分"); if (k.tags && k.tags.length) x.push(k.tags.join("/")); if (k.prereq && k.prereq.length) x.push("前置 " + k.prereq.length); return x.join(" · "); }
+function knowledgeVersionCard() {
+  const list = knowledgeVersionList(), active = activeKnowledgeVersion();
+  return '<div class="card"><div class="card-head"><h2>大纲版本</h2><span class="small muted">当前：' + esc(active ? active.name : "未设置") + '</span></div><div class="row" style="flex-wrap:wrap"><select id="ksVersionSelect" style="max-width:260px">' + list.map(v => '<option value="' + esc(v.id) + '"' + (active && active.id === v.id ? " selected" : "") + ">" + esc(v.name) + "</option>").join("") + '</select><button class="btn sm" data-act="ksVersionAdd">+ 新建版本</button><button class="btn sm" data-act="ksVersionImport">导入版本</button><button class="btn sm" data-act="ksVersionDiff">查看版本差异</button></div><p class="small muted" style="margin:8px 0 0">切换版本不会删除学习进度；当前版本为参考模板，不代表 2028 年官方考试范围。</p></div>';
+}
+function sheetKsVersionDiff(aId, bId) {
+  const list = knowledgeVersionList(), active = activeKnowledgeVersion(), a = aId || (active && active.id) || (list[0] && list[0].id), b = bId || (list.find(v => v.id !== a) || list[0] || {}).id;
+  const diff = knowledgeVersionDiff(a, b);
+  const opts = sel => list.map(v => '<option value="' + esc(v.id) + '"' + (sel === v.id ? " selected" : "") + ">" + esc(v.name) + "</option>").join("");
+  openSheet(sheetHead("大纲版本差异") + '<div class="form"><div class="grid g2" style="gap:10px"><label class="f"><span>版本 A</span><select id="ksDiffA">' + opts(a) + '</select></label><label class="f"><span>版本 B</span><select id="ksDiffB">' + opts(b) + '</select></label></div><button class="btn pri" data-act="ksVersionDiffRun">对比</button></div>' +
+    diff.map(d => '<div class="card"><div class="card-head"><h2>' + esc(SUBJ[d.subj].name) + '</h2><span class="small muted">B 版：' + d.chapterCount + " 章 / " + d.kpCount + ' 个知识点</span></div><div class="small">新增章节：' + (d.addedChapters.length ? esc(d.addedChapters.join("、")) : "无") + '</div><div class="small">删除章节：' + (d.removedChapters.length ? esc(d.removedChapters.join("、")) : "无") + '</div><div class="small">新增知识点：' + (d.addedKps.length ? esc(d.addedKps.join("、")) : "无") + '</div><div class="small">删除知识点：' + (d.removedKps.length ? esc(d.removedKps.join("、")) : "无") + "</div></div>").join("") + '<button class="btn" data-act="close">关闭</button>');
+}
 const KNOWLEDGE_CHAPTER_STATUS = ["未开始", "学习中", "已完成", "需复习"];
 const KNOWLEDGE_MASTERY = ["完全不会", "不太熟悉", "基本掌握", "熟练掌握"];
 function knowledgeKpProgress(subj, kp) { const p = prog(kp.id); if ((p.status || 0) > 0) return p; const legacy = prog(subj + ":" + kp.name); return (legacy.status || 0) > 0 ? legacy : p; }
@@ -1152,7 +1195,7 @@ const PHASES = [
 const DB = (() => {
   const mem = {}; let idb = null; let persistent = true;
   let writeChain = Promise.resolve(); let writeError = null;
-  const COLS = ["progress","customKp","mistakes","exams","sessions","materials","schools","todos","meta","mentor","questions","quiz","qWrong","cards","cardReviewLogs","studyPlans","studyGoals","examConfigs","knowledgeTrees"];
+  const COLS = ["progress","customKp","mistakes","exams","sessions","materials","schools","todos","meta","mentor","questions","quiz","qWrong","cards","cardReviewLogs","studyPlans","studyGoals","examConfigs","knowledgeTrees","knowledgeVersions"];
   COLS.forEach(c => mem[c] = {});
   function showFailure(err) {
     if (typeof document === "undefined") return;
@@ -3434,19 +3477,25 @@ function vKnowledge() {
     const open = ui.ksOpen.has(s) || !!q || statusFilter !== "all" || masteryFilter !== "all";
     return '<div class="card ks-subject" data-ks-subject="' + s + '"><div class="card-head"><h2>' + esc(SUBJ[s].name) + '</h2><span class="small muted">' + st.learned + " / " + st.total + " 已学 · " + st.rate + '% · 薄 ' + st.weak + ' · 待复 ' + st.due + '</span></div>' +
       '<div class="row" style="margin-bottom:8px"><button class="btn sm" data-act="ksToggle" data-s="' + s + '">' + (ui.ksOpen.has(s) ? "收起" : "展开") + '</button><button class="btn sm" data-act="ksChapterAdd" data-s="' + s + '">+ 新增章节</button></div>' +
-      (open ? (chapters.length ? chapters.map(c => { const cs = knowledgeChapterStats(s, c); return '<div class="ks-chapter" data-ks-chapter="' + esc(c.id) + '"><div class="row" style="justify-content:space-between;align-items:flex-start"><div class="grow"><b>' + esc(c.name) + '</b><div class="small muted">' + cs.total + " 个知识点 · 已学 " + cs.learned + " · " + cs.rate + '%</div></div><div class="row"><select class="ks-chapter-status" data-s="' + s + '" data-c="' + esc(c.id) + '" style="max-width:110px">' + KNOWLEDGE_CHAPTER_STATUS.map((n, i) => '<option value="' + i + '"' + ((+c.status || 0) === i ? " selected" : "") + ">" + n + "</option>").join("") + '</select><button class="btn sm" data-act="ksChapterMove" data-s="' + s + '" data-c="' + esc(c.id) + '" data-d="-1">↑</button><button class="btn sm" data-act="ksChapterMove" data-s="' + s + '" data-c="' + esc(c.id) + '" data-d="1">↓</button><button class="btn sm" data-act="ksKpAdd" data-s="' + s + '" data-c="' + esc(c.id) + '">+ 知识点</button><button class="btn sm" data-act="ksChapterEdit" data-s="' + s + '" data-c="' + esc(c.id) + '">编辑</button><button class="btn sm danger" data-act="ksChapterDel" data-s="' + s + '" data-c="' + esc(c.id) + '">删除</button></div></div>' +
-        (c.kps.length ? '<div class="list" style="margin-top:6px">' + c.kps.map(k => { const status = knowledgeKpStatus(s, k), links = [k.note ? "笔记" : "", ...(k.cardIds || []).map(() => "卡片"), ...(k.wrongIds || []).map(() => "错题"), ...(k.sessionIds || []).map(() => "记录")].filter(Boolean); return '<div class="li ks-kp" data-ks-kp="' + esc(k.id) + '"><select class="ks-mastery" data-s="' + s + '" data-c="' + esc(c.id) + '" data-k="' + esc(k.id) + '" style="max-width:120px" aria-label="掌握程度">' + KNOWLEDGE_MASTERY.map((n, i) => '<option value="' + i + '"' + (status === i ? " selected" : "") + ">" + n + "</option>").join("") + '</select><span class="grow">' + esc(k.name) + (links.length ? '<span class="small muted"> · ' + links.length + ' 个关联</span>' : "") + '</span><button class="btn sm" data-act="ksLinks" data-s="' + s + '" data-c="' + esc(c.id) + '" data-k="' + esc(k.id) + '">' + (links.length ? "关联 " + links.length : "添加关联") + '</button><button class="btn sm" data-act="ksKpMove" data-s="' + s + '" data-c="' + esc(c.id) + '" data-k="' + esc(k.id) + '" data-d="-1">↑</button><button class="btn sm" data-act="ksKpMove" data-s="' + s + '" data-c="' + esc(c.id) + '" data-k="' + esc(k.id) + '" data-d="1">↓</button><button class="btn sm" data-act="ksKpEdit" data-s="' + s + '" data-c="' + esc(c.id) + '" data-k="' + esc(k.id) + '">编辑</button><button class="btn sm danger" data-act="ksKpDel" data-s="' + s + '" data-c="' + esc(c.id) + '" data-k="' + esc(k.id) + '">删除</button></div>'; }).join("") + "</div>" : '<div class="small muted" style="margin-top:6px">这个章节还没有知识点。</div>') + "</div>"; }).join("") : '<div class="small muted">没有匹配的章节或知识点。</div>') : "") + "</div>";
+      (open ? (chapters.length ? chapters.map(c => { const cs = knowledgeChapterStats(s, c); return '<div class="ks-chapter" data-ks-chapter="' + esc(c.id) + '"><div class="row" style="justify-content:space-between;align-items:flex-start"><div class="grow"><b>' + esc(c.name) + '</b><div class="small muted">' + cs.total + " 个知识点 · 已学 " + cs.learned + " · " + cs.rate + '%' + (c.prereq ? " · 前置：" + esc(c.prereq) : "") + '</div></div><div class="row"><select class="ks-chapter-status" data-s="' + s + '" data-c="' + esc(c.id) + '" style="max-width:110px">' + KNOWLEDGE_CHAPTER_STATUS.map((n, i) => '<option value="' + i + '"' + ((+c.status || 0) === i ? " selected" : "") + ">" + n + "</option>").join("") + '</select><button class="btn sm" data-act="ksChapterMove" data-s="' + s + '" data-c="' + esc(c.id) + '" data-d="-1">↑</button><button class="btn sm" data-act="ksChapterMove" data-s="' + s + '" data-c="' + esc(c.id) + '" data-d="1">↓</button><button class="btn sm" data-act="ksKpAdd" data-s="' + s + '" data-c="' + esc(c.id) + '">+ 知识点</button><button class="btn sm" data-act="ksChapterEdit" data-s="' + s + '" data-c="' + esc(c.id) + '">编辑</button><button class="btn sm danger" data-act="ksChapterDel" data-s="' + s + '" data-c="' + esc(c.id) + '">删除</button></div></div>' +
+        (c.kps.length ? '<div class="list" style="margin-top:6px">' + c.kps.map(k => { const status = knowledgeKpStatus(s, k), links = [k.note ? "笔记" : "", ...(k.cardIds || []).map(() => "卡片"), ...(k.wrongIds || []).map(() => "错题"), ...(k.sessionIds || []).map(() => "记录")].filter(Boolean); return '<div class="li ks-kp" data-ks-kp="' + esc(k.id) + '"><select class="ks-mastery" data-s="' + s + '" data-c="' + esc(c.id) + '" data-k="' + esc(k.id) + '" style="max-width:120px" aria-label="掌握程度">' + KNOWLEDGE_MASTERY.map((n, i) => '<option value="' + i + '"' + (status === i ? " selected" : "") + ">" + n + "</option>").join("") + '</select><span class="grow">' + esc(k.name) + (knowledgeKpMetaText(k) ? '<span class="small muted"> · ' + esc(knowledgeKpMetaText(k)) + '</span>' : "") + (links.length ? '<span class="small muted"> · ' + links.length + ' 个关联</span>' : "") + '</span><button class="btn sm" data-act="ksLinks" data-s="' + s + '" data-c="' + esc(c.id) + '" data-k="' + esc(k.id) + '">' + (links.length ? "关联 " + links.length : "添加关联") + '</button><button class="btn sm" data-act="ksKpMove" data-s="' + s + '" data-c="' + esc(c.id) + '" data-k="' + esc(k.id) + '" data-d="-1">↑</button><button class="btn sm" data-act="ksKpMove" data-s="' + s + '" data-c="' + esc(c.id) + '" data-k="' + esc(k.id) + '" data-d="1">↓</button><button class="btn sm" data-act="ksKpEdit" data-s="' + s + '" data-c="' + esc(c.id) + '" data-k="' + esc(k.id) + '">编辑</button><button class="btn sm danger" data-act="ksKpDel" data-s="' + s + '" data-c="' + esc(c.id) + '" data-k="' + esc(k.id) + '">删除</button></div>'; }).join("") + "</div>" : '<div class="small muted" style="margin-top:6px">这个章节还没有知识点。</div>') + "</div>"; }).join("") : '<div class="small muted">没有匹配的章节或知识点。</div>') : "") + "</div>";
   });
-  return '<div class="page-head"><div><div class="eyebrow">KNOWLEDGE SYSTEM · 知识体系</div><h1>四科知识体系</h1><p class="small muted">按科目、章节、知识点三级管理；这是可编辑的参考模板，不代表 2028 年官方考试大纲。</p></div></div>' +
+  return '<div class="page-head"><div><div class="eyebrow">KNOWLEDGE SYSTEM · 知识体系</div><h1>四科知识体系</h1><p class="small muted">按科目、章节、知识点三级管理；这是可编辑的参考模板，不代表 2028 年官方考试大纲。</p></div></div>' + knowledgeVersionCard() +
     '<div class="kpis"><div class="kpi"><div class="v num">' + allStats.learned + '</div><div class="lab">已学习知识点</div></div><div class="kpi"><div class="v num">' + allStats.unlearned + '</div><div class="lab">未学习知识点</div></div><div class="kpi"><div class="v num">' + allStats.weak + '</div><div class="lab">薄弱知识点</div></div><div class="kpi"><div class="v num">' + allStats.due + '</div><div class="lab">待复习知识点</div></div></div>' +
     '<div class="card"><div class="card-head"><h2>筛选与搜索</h2><span class="small muted">按章节状态、掌握程度或名称筛选</span></div><div class="grid g2" style="gap:10px"><label class="f"><span>搜索章节或知识点</span><input type="search" id="ksq" placeholder="搜索章节或知识点" value="' + esc(ui.ksQuery || "") + '"></label><label class="f"><span>章节学习状态</span><select id="ksStatusFilter"><option value="all"' + (statusFilter === "all" ? " selected" : "") + '>全部状态</option>' + KNOWLEDGE_CHAPTER_STATUS.map((n, i) => '<option value="' + i + '"' + (String(statusFilter) === String(i) ? " selected" : "") + ">" + n + "</option>").join("") + '</select></label><label class="f"><span>知识点筛选</span><select id="ksMasteryFilter"><option value="all"' + (masteryFilter === "all" ? " selected" : "") + '>全部知识点</option><option value="unmastered"' + (masteryFilter === "unmastered" ? " selected" : "") + '>未掌握（未到熟练掌握）</option><option value="due"' + (masteryFilter === "due" ? " selected" : "") + '>待复习（已到期）</option></select></label></div></div>' +
     cards.join("");
 }
 function sheetKsChapter(subj, chapter) {
-  openSheet(sheetHead(chapter ? "编辑章节" : "新增章节") + '<div class="form"><label class="f"><span>章节名称</span><input type="text" id="ksChName" value="' + esc(chapter ? chapter.name : "") + '" placeholder="例如 电路基础"></label><button class="btn pri" data-act="ksChapterSave" data-s="' + esc(subj) + '" data-c="' + esc(chapter ? chapter.id : "") + '">保存</button></div>');
+  openSheet(sheetHead(chapter ? "编辑章节" : "新增章节") + '<div class="form"><label class="f"><span>章节名称</span><input type="text" id="ksChName" value="' + esc(chapter ? chapter.name : "") + '" placeholder="例如 电路基础"></label><label class="f"><span>前置章节 / 前置知识（可选）</span><input type="text" id="ksChPrereq" value="' + esc(chapter && chapter.prereq || "") + '" placeholder="例如 直流电路"></label><button class="btn pri" data-act="ksChapterSave" data-s="' + esc(subj) + '" data-c="' + esc(chapter ? chapter.id : "") + '">保存</button></div>');
 }
 function sheetKsKp(subj, chapterId, kp) {
-  openSheet(sheetHead(kp ? "编辑知识点" : "新增知识点") + '<div class="form"><label class="f"><span>知识点名称</span><input type="text" id="ksKpName" value="' + esc(kp ? kp.name : "") + '" placeholder="例如 基尔霍夫定律"></label><button class="btn pri" data-act="ksKpSave" data-s="' + esc(subj) + '" data-c="' + esc(chapterId) + '" data-k="' + esc(kp ? kp.id : "") + '">保存</button></div>');
+  const all = knowledgeTree(subj).chapters.flatMap(c => c.kps), pre = new Set((kp && kp.prereq) || []);
+  const options = all.filter(x => !kp || x.id !== kp.id).map(x => '<option value="' + esc(x.id) + '"' + (pre.has(x.id) ? " selected" : "") + ">" + esc(x.name) + "</option>").join("");
+  openSheet(sheetHead(kp ? "编辑知识点" : "新增知识点") + '<div class="form"><label class="f"><span>知识点名称</span><input type="text" id="ksKpName" value="' + esc(kp ? kp.name : "") + '" placeholder="例如 基尔霍夫定律"></label>' +
+    '<div class="grid g2" style="gap:10px"><label class="f"><span>难度</span><select id="ksKpDifficulty">' + KNOWLEDGE_DIFFICULTY.map(([v, n]) => '<option value="' + v + '"' + ((kp && kp.difficulty || "easy") === v ? " selected" : "") + ">" + n + "</option>").join("") + '</select></label><label class="f"><span>重要程度</span><select id="ksKpImportance">' + KNOWLEDGE_IMPORTANCE.map(([v, n]) => '<option value="' + v + '"' + ((kp && kp.importance || "normal") === v ? " selected" : "") + ">" + n + "</option>").join("") + '</select></label><label class="f"><span>预计学习时间（分钟）</span><input type="number" id="ksKpMinutes" min="0" max="1440" value="' + esc(kp && kp.estimatedMin || 20) + '"></label><label class="f"><span>标签（逗号分隔）</span><input type="text" id="ksKpTags" value="' + esc((kp && kp.tags || []).join("，")) + '" placeholder="例如 公式，典型题"></label></div>' +
+    '<label class="row small" style="gap:8px;align-items:center"><input type="checkbox" id="ksKpZero"' + (kp && kp.zeroBased ? " checked" : "") + '> 零基础入门内容</label>' +
+    '<label class="f"><span>前置知识点（可多选）</span><select id="ksKpPrereq" multiple size="5">' + options + '</select></label>' +
+    '<button class="btn pri" data-act="ksKpSave" data-s="' + esc(subj) + '" data-c="' + esc(chapterId) + '" data-k="' + esc(kp ? kp.id : "") + '">保存</button></div>');
 }
 function sheetKsLinks(subj, chapterId, kp) {
   const cards = allCards().slice().sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0)).slice(0, 100), wrongs = DB.all("qWrong").slice().sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0)).slice(0, 100), sessions = DB.all("sessions").slice().sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0)).slice(0, 100);
@@ -4236,13 +4285,28 @@ document.addEventListener("click", async e => {
     case "examSubjectAdd": { const cfg = examConfig(APP_MODE); cfg.subjects.push({ id: "es" + uid(), name: "新科目", full: 100, target: 0 }); saveExamConfig(APP_MODE, cfg); applyMode(APP_MODE); render(); toast("已新增科目，可继续编辑后保存"); break; }
     case "examSubjectDel": { const old = examConfig(APP_MODE); const cfg = { ...old, subjects: old.subjects.filter(s => s.id !== id) }; saveExamConfig(APP_MODE, cfg); applyMode(APP_MODE); render(); toastUndo("已删除科目", () => { saveExamConfig(APP_MODE, old); applyMode(APP_MODE); render(); }); break; }
     case "ksToggle": { const s = el.dataset.s; if (ui.ksOpen.has(s)) ui.ksOpen.delete(s); else ui.ksOpen.add(s); render(); break; }
+    case "ksVersionAdd": openSheet(sheetHead("新建大纲版本") + '<div class="form"><label class="f"><span>版本名称</span><input type="text" id="ksVersionName" placeholder="例如 2029 参考大纲"></label><p class="small muted" style="margin:0">新版本会复制当前版本，可以继续编辑；原有学习进度不会删除。</p><button class="btn pri" data-act="ksVersionAddSave">保存</button></div>'); break;
+    case "ksVersionAddSave": { const name = (($("#ksVersionName") || {}).value || "").trim(); if (!name) { toast("请填写版本名称"); break; } const v = addKnowledgeVersion(name); closeSheet(); render(); toast("已新建大纲版本：" + v.name); break; }
+    case "ksVersionImport": openSheet(sheetHead("导入大纲版本") + '<div class="form"><label class="f"><span>大纲 JSON</span><textarea id="ksVersionJson" rows="10" placeholder=\'{"name":"2028 官方大纲","trees":{"cs":{"chapters":[{"name":"电路基础","kps":[{"name":"电压与电流"}]}]}}}\'></textarea></label><p class="small muted" style="margin:0">需要包含四科 chapters；导入后创建为新版本，不删除原有版本和学习记录。</p><button class="btn pri" data-act="ksVersionImportSave">导入</button></div>'); break;
+    case "ksVersionImportSave": {
+      let raw; try { raw = JSON.parse((($("#ksVersionJson") || {}).value || "").trim()); } catch (e) { toast("JSON 格式不正确"); break; }
+      const trees = raw.trees || raw.subjects || raw, name = String(raw.name || "导入大纲").trim(), out = { id: "kv" + uid(), name, isReference: true, createdAt: Date.now(), updatedAt: Date.now(), trees: {} }; let ok = true;
+      for (const s of SK) {
+        const t = trees && trees[s]; if (!t || !Array.isArray(t.chapters)) { ok = false; break; }
+        out.trees[s] = { id: s, chapters: t.chapters.map(c => ({ id: c.id || (s + "-ch-" + uid()), name: String(c.name || "未命名章节"), prereq: String(c.prereq || ""), kps: (c.kps || []).map(k => ({ id: k.id || (s + "-kp-" + uid()), name: String(k.name || "未命名知识点"), difficulty: k.difficulty || "easy", importance: k.importance || "normal", estimatedMin: +k.estimatedMin || 0, tags: Array.isArray(k.tags) ? k.tags : [], prereq: Array.isArray(k.prereq) ? k.prereq : [], zeroBased: !!k.zeroBased })) })) };
+      }
+      if (!ok) { toast("导入格式需要包含四科 chapters"); break; }
+      DB.put("knowledgeVersions", out); switchKnowledgeVersion(out.id); closeSheet(); render(); toast("已导入大纲版本"); break;
+    }
+    case "ksVersionDiff": sheetKsVersionDiff(); break;
+    case "ksVersionDiffRun": { const a = ($("#ksDiffA") || {}).value, b = ($("#ksDiffB") || {}).value; if (!a || !b) { toast("请选择两个版本"); break; } sheetKsVersionDiff(a, b); break; }
     case "ksChapterAdd": sheetKsChapter(el.dataset.s, null); break;
     case "ksChapterEdit": { const tree = knowledgeTree(el.dataset.s), c = tree.chapters.find(x => x.id === el.dataset.c); if (c) sheetKsChapter(el.dataset.s, c); break; }
     case "ksChapterSave": {
-      const s = el.dataset.s, name = (($("#ksChName") || {}).value || "").trim(); if (!name) { toast("请填写章节名称"); break; }
+      const s = el.dataset.s, name = (($("#ksChName") || {}).value || "").trim(), prereq = (($("#ksChPrereq") || {}).value || "").trim(); if (!name) { toast("请填写章节名称"); break; }
       const tree = JSON.parse(JSON.stringify(knowledgeTree(s))); const id = el.dataset.c;
-      if (id) { const c = tree.chapters.find(x => x.id === id); if (!c) { toast("章节不存在"); break; } c.name = name; }
-      else tree.chapters.push({ id: s + "-ch-" + uid(), name, kps: [] });
+      if (id) { const c = tree.chapters.find(x => x.id === id); if (!c) { toast("章节不存在"); break; } c.name = name; c.prereq = prereq; }
+      else tree.chapters.push({ id: s + "-ch-" + uid(), name, prereq, kps: [] });
       saveKnowledgeTree(s, tree); closeSheet(); render(); toast("章节已保存"); break;
     }
     case "ksChapterDel": { const s = el.dataset.s, id = el.dataset.c, old = JSON.parse(JSON.stringify(knowledgeTree(s))); const tree = JSON.parse(JSON.stringify(old)); tree.chapters = tree.chapters.filter(x => x.id !== id); saveKnowledgeTree(s, tree); render(); toastUndo("已删除章节", () => { saveKnowledgeTree(s, old); render(); }); break; }
@@ -4263,8 +4327,9 @@ document.addEventListener("click", async e => {
     case "ksKpSave": {
       const s = el.dataset.s, cid = el.dataset.c, name = (($("#ksKpName") || {}).value || "").trim(); if (!name) { toast("请填写知识点名称"); break; }
       const tree = JSON.parse(JSON.stringify(knowledgeTree(s))), c = tree.chapters.find(x => x.id === cid); if (!c) { toast("章节不存在"); break; }
-      if (el.dataset.k) { const k = c.kps.find(x => x.id === el.dataset.k); if (!k) { toast("知识点不存在"); break; } k.name = name; }
-      else c.kps.push({ id: s + "-kp-" + uid(), name });
+      const meta = { difficulty: ($("#ksKpDifficulty") || {}).value || "easy", importance: ($("#ksKpImportance") || {}).value || "normal", estimatedMin: Math.max(0, Math.min(1440, +($("#ksKpMinutes") || {}).value || 0)), tags: (($("#ksKpTags") || {}).value || "").split(/[，,]/).map(x => x.trim()).filter(Boolean), zeroBased: !!($("#ksKpZero") && $("#ksKpZero").checked), prereq: Array.from((($("#ksKpPrereq") || {}).selectedOptions) || []).map(o => o.value) };
+      if (el.dataset.k) { const k = c.kps.find(x => x.id === el.dataset.k); if (!k) { toast("知识点不存在"); break; } Object.assign(k, { name, ...meta, updatedAt: Date.now() }); }
+      else c.kps.push({ id: s + "-kp-" + uid(), name, ...meta, createdAt: Date.now() });
       saveKnowledgeTree(s, tree); closeSheet(); render(); toast("知识点已保存"); break;
     }
     case "ksKpDel": { const s = el.dataset.s, cid = el.dataset.c, kid = el.dataset.k, old = JSON.parse(JSON.stringify(knowledgeTree(s))); const tree = JSON.parse(JSON.stringify(old)), c = tree.chapters.find(x => x.id === cid); if (!c) break; c.kps = c.kps.filter(x => x.id !== kid); saveKnowledgeTree(s, tree); render(); toastUndo("已删除知识点", () => { saveKnowledgeTree(s, old); render(); }); break; }
@@ -4430,6 +4495,7 @@ document.addEventListener("input", e => {
 document.addEventListener("change", e => {
   if (e.target.id === "ksStatusFilter") { ui.ksStatusFilter = e.target.value; render(); }
   if (e.target.id === "ksMasteryFilter") { ui.ksMasteryFilter = e.target.value; render(); }
+  if (e.target.id === "ksVersionSelect") { if (switchKnowledgeVersion(e.target.value)) { render(); toast("已切换大纲版本"); } }
   if (e.target.classList.contains("ks-mastery")) { setKnowledgeMastery(e.target.dataset.s, e.target.dataset.k, +e.target.value); render(); }
   if (e.target.classList.contains("ks-chapter-status")) { setKnowledgeChapterStatus(e.target.dataset.s, e.target.dataset.c, +e.target.value); render(); }
   if (e.target.id === "mfReason") { ui.mf.reason = e.target.value; render(); }
@@ -4471,6 +4537,7 @@ document.addEventListener("visibilitychange", () => { if (!document.hidden && !u
   try { dataMigrated = migrateData(); } catch (e) {}
   try { ensureExamConfigs(); } catch (e) {}
   try { ensureKnowledgeTrees(); } catch (e) {}
+  try { ensureKnowledgeVersions(); } catch (e) {}
   applyMode(S().mode);
   try { ensureQuestionReviewPlans(); } catch (e) {}
   try { ensureCardReviewPlans(); } catch (e) {}
