@@ -51,7 +51,14 @@ jobs:
         run: node tests/phase4-desktop.test.mjs
       - name: Phase 5 question bank tests
         env: { PLAYWRIGHT_CHANNEL: chrome }
-        run: node tests/phase5-qbank.test.mjs
+        run: |
+          set +e
+          node tests/phase5-qbank.test.mjs 2>&1 | tee /tmp/phase5.log
+          code=${PIPESTATUS[0]}
+          if [ "$code" -ne 0 ]; then
+            echo "::error::$(tail -c 3000 /tmp/phase5.log | tr '\n' ' ')"
+          fi
+          exit "$code"
       - name: Phase 5 question bank desktop tests
         env: { PLAYWRIGHT_CHANNEL: chrome }
         run: node tests/phase5-qbank-desktop.test.mjs
