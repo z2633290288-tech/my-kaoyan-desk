@@ -132,6 +132,15 @@ assert.equal(raceRollback.r2.ok, true);
 assert.equal(raceRollback.memory, "second");
 assert.equal(raceRollback.stored, "second");
 
+const recovery = await page.evaluate(async () => {
+  window.__failWrites = false;
+  const ok = await DB.healthCheck();
+  return { ok, persistent: DB.persistent, banner: !!document.getElementById("storage-warning") };
+});
+assert.equal(recovery.ok, true);
+assert.equal(recovery.persistent, true);
+assert.equal(recovery.banner, false);
+
 const rollback = await page.evaluate(async () => {
   const original = DB.importAll;
   DB.importAll = async () => { throw new Error("rollback test"); };

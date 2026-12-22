@@ -19,6 +19,13 @@ const DB = (() => {
       document.body.append(node);
     }
     node.textContent = "本机数据库读写失败。请先导出备份，检查剩余磁盘空间，暂勿退出或同步。" + detail;
+    if (!node.querySelector("button")) {
+      const retry = document.createElement("button");
+      retry.textContent = "重新检查存储";
+      retry.style.cssText = "margin-left:12px;padding:4px 8px;border:0;border-radius:6px;cursor:pointer";
+      retry.onclick = () => { DB.healthCheck(); };
+      node.append(retry);
+    }
   }
   function failure(err) {
     persistent = false;
@@ -95,6 +102,15 @@ const DB = (() => {
     async flush() {
       await writeChain;
       if (writeError) { const err = writeError; writeError = null; throw err; }
+    },
+    async healthCheck() {
+      try {
+        await call("list_items", { bucket: "docs", offset: 0, limit: 1 });
+        persistent = true; writeError = null; notified = false;
+        const node = document.getElementById("storage-warning"); if (node) node.remove();
+        if (typeof toast === "function") toast("本机存储已恢复，可以继续保存");
+        return true;
+      } catch (err) { failure(err); return false; }
     },
     async importAll(records, photos) {
       const items = [];
