@@ -25,7 +25,7 @@ jobs:
       - name: Install Playwright and Chromium
         run: |
           npm install --no-save --package-lock=false --no-audit --no-fund playwright@1.56.1
-          npx playwright install --with-deps chromium
+          npx playwright install chromium
       - name: Run phase 1-4 browser and desktop bridge tests
         run: |
           node tests/phase1-security.test.mjs
