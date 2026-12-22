@@ -7,6 +7,8 @@
 - 正式仓库：`https://github.com/z2633290288-tech/my-kaoyan-desk`
 - 验收分支：`optimize/phase-5-acceptance`
 - 验收基线提交：`3669fac272eccf858e3e3f7ce5cad004af944a50`（第四阶段提交）
+- 合并到 main 的提交：`3bc71a5`（合并第一至第五阶段优化）
+- 合并后验证：`Verify web assets` 成功，GitHub Pages 部署成功，线上页面已包含第四阶段功能
 - 测试数据：自动化测试中的虚构任务、错题、照片和会话；未使用真实学习数据
 - 回滚点：`phase-4-platform` / 上述基线提交；完整源码备份另行保存为压缩包
 
