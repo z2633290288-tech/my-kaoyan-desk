@@ -47,11 +47,12 @@ await page.locator('[data-act="setExamMode"][data-m="zsb"]').click();
 await page.waitForTimeout(120);
 const zsb = await page.evaluate(() => {
   const c = examConfig("zsb");
-  return { mode: APP_MODE, savedMode: S().mode, region: c.region, examType: c.examType, year: c.targetYear, junior: c.juniorMajor, major: c.targetMajor, household: c.household, policy: c.policyStatus, subjects: c.subjects.map(s => [s.name, s.full, s.target]), total: examConfigTotal(c), subjNames: SK.map(k => SUBJ[k].name), counts: [DB.all("questions").length, DB.all("cards").length, DB.all("todos").length, DB.all("sessions").length] };
+  return { mode: APP_MODE, savedMode: S().mode, examDate: c.examDate, region: c.region, examType: c.examType, year: c.targetYear, junior: c.juniorMajor, major: c.targetMajor, household: c.household, policy: c.policyStatus, subjects: c.subjects.map(s => [s.name, s.full, s.target]), total: examConfigTotal(c), subjNames: SK.map(k => SUBJ[k].name), counts: [DB.all("questions").length, DB.all("cards").length, DB.all("todos").length, DB.all("sessions").length] };
 });
 assert.equal(zsb.mode, "zsb");
 assert.equal(zsb.savedMode, "zsb");
 assert.equal(zsb.region, "广东省");
+assert.equal(zsb.examDate, "");
 assert.equal(zsb.examType, "普通专升本统一考试");
 assert.equal(zsb.year, 2028);
 assert.equal(zsb.junior, "机电一体化技术");
@@ -72,7 +73,18 @@ assert.match(homeText, /政治理论/);
 assert.match(homeText, /电子技术基础/);
 assert.match(homeText, /总分：\s*500/);
 assert.match(homeText, /等待2028年官方政策公布/);
+assert.match(homeText, /考试日期待官方公布/);
+assert.doesNotMatch(homeText, /距离 2028/);
 assert.match(homeText, /最后更新/);
+
+await page.evaluate(() => { ui.view = "school"; render(); });
+const zsbSchool = await page.locator("#main").textContent();
+assert.match(zsbSchool, /考试报名/);
+assert.match(zsbSchool, /资格审核/);
+assert.match(zsbSchool, /准考证打印/);
+assert.match(zsbSchool, /志愿填报与录取/);
+assert.match(zsbSchool, /待官方公布/);
+assert.doesNotMatch(zsbSchool, /预报名|正式报名|网上确认|国家线/);
 
 await page.evaluate(() => { ui.view = "examMode"; render(); });
 await page.locator("#exYear").fill("2029");
@@ -88,7 +100,7 @@ assert.equal(edited.targetMajor, "通信工程");
 assert.equal(edited.subjects.find(s => s.id === "cs").full, 250);
 assert.equal(edited.subjects.find(s => s.id === "cs").target, 180);
 assert.equal(edited.subjects.find(s => s.id === "math").name, "高等数学（工科）");
-assert.equal(edited.examDate.slice(0, 4), "2029");
+assert.equal(edited.examDate, "");
 
 await page.locator('[data-act="examSubjectAdd"]').click();
 await page.waitForTimeout(80);
@@ -112,10 +124,16 @@ assert.match(afterDelete.ratioText, /目标\/满分 72%/);
 await page.locator('[data-act="setExamMode"][data-m="kaoyan"]').click();
 await page.waitForTimeout(100);
 assert.equal(await page.evaluate(() => APP_MODE), "kaoyan");
+await page.evaluate(() => { ui.view = "school"; render(); });
+const kaoyanSchool = await page.locator("#main").textContent();
+assert.match(kaoyanSchool, /预报名/);
+assert.match(kaoyanSchool, /正式报名/);
+assert.match(kaoyanSchool, /国家线/);
 assert.equal(await page.evaluate(() => examConfig("kaoyan").targetYear), 2027);
 assert.equal(await page.evaluate(() => examConfig("kaoyan").subjects.length), 4);
 assert.deepEqual(await page.evaluate(() => [DB.all("questions").length, DB.all("cards").length, DB.all("todos").length, DB.all("sessions").length]), [1, 1, 1, 1]);
 
+await page.evaluate(() => { ui.view = "examMode"; render(); });
 await page.locator('[data-act="setExamMode"][data-m="zsb"]').click();
 await page.waitForTimeout(100);
 assert.equal(await page.evaluate(() => examConfig("zsb").targetYear), 2029);
@@ -140,6 +158,19 @@ assert.equal(persisted.major, "通信工程");
 assert.equal(persisted.subjects, 4);
 assert.equal(persisted.total, 550);
 assert.equal(persisted.missingKaoyan, 2027);
+await page.evaluate(async () => {
+  const c = examConfig("zsb"); c.examDate = "2028-03-01"; DB.put("examConfigs", c);
+  const s = S(); s.examDate = "2028-03-01"; DB.put("meta", s);
+  DB.put("meta", { id: "schema", version: 12, history: [], updatedAt: Date.now() });
+  await DB.flush();
+});
+await page.reload();
+await page.waitForFunction(() => document.querySelector("#main")?.innerHTML.length > 50, null, { timeout: 15000 });
+await page.waitForTimeout(450);
+const migrated = await page.evaluate(() => ({ version: DB.get("meta", "schema")?.version, configDate: examConfig("zsb").examDate, settingsDate: S().examDate }));
+assert.equal(migrated.version, 13);
+assert.equal(migrated.configDate, "");
+assert.equal(migrated.settingsDate, "");
 assert.equal(await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth + 2), false);
 assert.deepEqual(errors, []);
 

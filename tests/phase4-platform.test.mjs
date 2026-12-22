@@ -238,7 +238,7 @@ async function openPage() {
   assert.equal(switched.mathHasDerivative, true);
   assert.equal(switched.mathHasLinearAlgebra, false);
   assert.equal(switched.hasMaterial, true);
-  assert.equal(switched.examDate, "2028-03-01");
+  assert.equal(switched.examDate, "");
   assert.match(switched.major, /电子信息工程/);
   assert.match(switched.brand, /专升本工作台/);
 

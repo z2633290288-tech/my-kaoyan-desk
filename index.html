@@ -723,7 +723,7 @@ const MAX_RECORD_CHARS = 1024 * 1024;
 const MAX_IMPORT_RECORDS = 50000;
 const MAX_IMPORT_PHOTOS = 5000;
 const APP_VERSION = "1.0.0";
-const DATA_SCHEMA_VERSION = 12;
+const DATA_SCHEMA_VERSION = 13;
 const SAFE_RECORD_ID = /^[^\u0000-\u001F\u007F\\<>"'&]{1,128}$/u;
 const FORBIDDEN_KEYS = new Set(["__proto__", "prototype", "constructor", "then"]);
 const RECORD_SUBJECT_COLS = new Set(["customKp", "mistakes", "exams", "sessions", "materials", "todos"]);
@@ -775,7 +775,7 @@ function isNumberLike(value) {
 }
 function isRecordFieldTypeSafe(col, obj) {
   if (col === "meta" && obj.id === "settings") {
-    if (typeof obj.examDate !== "string" || !DATE_STRING.test(obj.examDate)) return false;
+    if (typeof obj.examDate !== "string" || (!DATE_STRING.test(obj.examDate) && !(obj.mode === "zsb" && obj.examDate === ""))) return false;
     if (obj.startDate !== undefined && (typeof obj.startDate !== "string" || !DATE_STRING.test(obj.startDate))) return false;
     if (obj.targets !== undefined) {
       if (!obj.targets || typeof obj.targets !== "object" || Array.isArray(obj.targets)) return false;
@@ -892,7 +892,7 @@ const MODE_CFG = {
   zsb: {
     key: "zsb", label: "广东普通专升本", short: "广东专升本", brand: "广东专升本 · 上岸计划",
     title: "专升本工作台", examName: "专升本考试", reportTag: "广东专升本",
-    major: "电子信息工程（广东普通专升本）", examDate: "2028-03-01",
+    major: "电子信息工程（广东普通专升本）", examDate: "",
     targets: { math: 70, eng: 70, pol: 70, cs: 140 },
     subjects: { math: ["高等数学", 100], eng: ["英语", 100], pol: ["政治理论", 100], cs: ["电子技术基础", 200] },
     materials: [
@@ -922,7 +922,7 @@ const DEFAULT_EXAM_CONFIGS = {
     ],
   },
   zsb: {
-    region: "广东省", examType: "普通专升本统一考试", targetYear: 2028, examDate: "2028-03-01",
+    region: "广东省", examType: "普通专升本统一考试", targetYear: 2028, examDate: "",
     juniorMajor: "机电一体化技术", targetMajor: "电子信息工程", household: "广东省", policyStatus: "等待2028年官方政策公布",
     subjects: [
       { id: "pol", name: "政治理论", full: 100, target: 70 },
@@ -1278,6 +1278,10 @@ function migrateData() {
   const hadData = DB.cols.some(c => DB.all(c).length > 0);
   const settings = DB.get("meta", "settings");
   if (settings) { let changed = false; if (!settings.mode) { settings.mode = "kaoyan"; changed = true; } if (!settings.favSubj) { settings.favSubj = "math"; changed = true; } if (settings.dark === undefined) { settings.dark = false; changed = true; } if (!settings.homeView) { settings.homeView = "home"; changed = true; } if (!settings.fontScale) { settings.fontScale = 1; changed = true; } if (changed) DB.put("meta", settings); }
+  if (version < 13) {
+    const cfg = DB.get("examConfigs", "zsb"); if (cfg && cfg.examDate === "2028-03-01") { cfg.examDate = ""; DB.put("examConfigs", cfg); }
+    if (settings && settings.mode === "zsb" && settings.examDate === "2028-03-01") { settings.examDate = ""; DB.put("meta", settings); }
+  }
   const history = current && Array.isArray(current.history) ? current.history.slice(-20) : [];
   history.push({ from: version, to: DATA_SCHEMA_VERSION, at: Date.now() });
   DB.put("meta", { id: "schema", version: DATA_SCHEMA_VERSION, history, updatedAt: Date.now() });
@@ -1287,11 +1291,11 @@ function goalItems() { const doc = DB.get("meta", "goals"); return doc && Array.
 function saveGoalItems(items) { DB.put("meta", { id: "goals", items }); }
 function goalSummary() { const items = goalItems(); const done = items.filter(x => x.done).length; return { total: items.length, done, rate: items.length ? Math.round(done / items.length * 100) : 0 }; }
 function targetCard() {
-  const s = S(); const left = Math.max(0, daysBetween(today(), s.examDate)); const g = goalSummary();
+  const s = S(); const left = s.examDate ? Math.max(0, daysBetween(today(), s.examDate)) : null; const g = goalSummary();
   const targetTotal = SK.reduce((a, k) => a + (+s.targets[k] || 0), 0); const pred = SK.reduce((a, k) => a + predict(k).score, 0);
   const ready = Math.round(readiness() * 100);
   return '<div class="card"><div class="card-head"><h2>目标进度</h2><span class="small muted">' + esc(s.school || "未设置院校") + (s.major ? " · " + esc(s.major) : "") + '</span></div>' +
-    '<div class="row small" style="gap:14px"><span>距初试 <b class="num" style="color:var(--b)">' + left + '</b> 天</span><span>目标总分 <b class="num">' + targetTotal + '</b></span><span>预估 <b class="num">' + Math.round(pred) + '</b></span><span>准备度 <b class="num">' + ready + '%</b></span></div>' +
+    '<div class="row small" style="gap:14px">' + (left === null ? '<span>考试日期 <b>待官方公布</b></span>' : '<span>距初试 <b class="num" style="color:var(--b)">' + left + '</b> 天</span>') + '<span>目标总分 <b class="num">' + targetTotal + '</b></span><span>预估 <b class="num">' + Math.round(pred) + '</b></span><span>准备度 <b class="num">' + ready + '%</b></span></div>' +
     '<div class="bar" style="margin:8px 0"><i style="width:' + Math.min(100, Math.max(0, ready)) + '%;background:var(--b)"></i></div>' +
     '<div class="small muted">阶段目标 ' + g.done + " / " + g.total + "（" + g.rate + "%）</div>" +
     '<div class="row"><button class="btn sm" data-act="go" data-v="school">查看目标与阶段目标</button><button class="btn sm" data-act="go" data-v="plan">查看规划</button></div></div>';
@@ -1372,7 +1376,7 @@ function subjStats(s) {
   return { n, c, learned: (c[1]+c[2]+c[3]) / (n||1), mastered: c[3] / (n||1), mastery: wsum / (wtot||1) };
 }
 function phaseDates() {
-  const E = S().examDate, y = +E.slice(0,4), st = S().startDate || today();
+  const cfg = examConfig(APP_MODE), E = S().examDate || ((cfg.targetYear || 2028) + "-12-31"), y = +E.slice(0,4), st = S().startDate || today();
   const b = [ [st, y + "-06-30"], [y + "-07-01", y + "-09-30"], [y + "-10-01", y + "-11-30"], [y + "-12-01", E] ];
   return PHASES.map((p, i) => ({ ...p, from: b[i][0], to: b[i][1] }));
 }
@@ -1589,7 +1593,7 @@ function examInfoCard() {
     '<div class="row" style="margin-top:8px"><button class="btn sm" data-act="go" data-v="examMode">修改考试信息</button></div></div>';
 }
 function vHome() {
-  const s = S(); const th = theme(); const left = Math.max(0, daysBetween(today(), s.examDate)); const ph = curPhase();
+  const s = S(); const th = theme(); const examCfg = examConfig(APP_MODE); const examYear = s.examDate ? s.examDate.slice(0, 4) : (examCfg.targetYear || ""); const left = s.examDate ? Math.max(0, daysBetween(today(), s.examDate)) : null; const ph = curPhase();
   const md = minutesByDay(); const tMin = md[today()] || 0; const goal = s.dailyGoalMin || 480;
   const due = dueItems().length; const tds = todayTodos(); const done = tds.filter(x => x.done).length; const next = tds.find(x => !x.done);
   const openM = DB.all("mistakes").filter(m => !m.mastered).length; const ws = weekStart(); const wkMs = new Date(ws + "T00:00:00").getTime();
@@ -1603,10 +1607,10 @@ function vHome() {
   const tile = (v, cls, icon, title, val, sub, extra, go) => '<button class="tile' + (cls ? " " + cls : "") + '" data-act="go" data-v="' + v + '"><span class="tt"><b>' + title + '</b><span class="ic">' + ico(icon) + "</span></span>" + (val ? '<span class="tv num">' + val + "</span>" : "") + (extra || "") + (sub ? '<span class="ts">' + sub + "</span>" : "") + '<span class="go">' + go + " →</span></button>";
   const mini = '<div class="mini-subj">' + SK.map(k => { const p = predict(k).score, t = +s.targets[k] || 1; return sdot(k) + '<div class="minibar"><i class="bg-' + k + '" style="width:' + Math.max(2, Math.min(100, p / t * 100)) + '%"></i></div><span>' + p + "</span>"; }).join("") + "</div>";
   return '<div class="home-wrap">' +
-    '<section class="hero"><div class="ph" style="background-image:' + photoCSS(tk(), 1) + '"></div>' + markW() + '<div class="stamp">' + (th.name === "上岸" ? "必上岸" : esc(th.short) + "<br>见") + '<small>' + esc(s.examDate.slice(0, 4)) + "</small></div>" +
+    '<section class="hero"><div class="ph" style="background-image:' + photoCSS(tk(), 1) + '"></div>' + markW() + '<div class="stamp">' + (th.name === "上岸" ? "必上岸" : esc(th.short) + "<br>见") + '<small>' + esc(examYear) + "</small></div>" +
       '<div class="hero-top">' + emblem() + '<div><div class="hero-name">' + esc(th.name === "上岸" ? (s.school || "上岸") : th.name) + '</div><div class="hero-en">' + esc(th.en) + "</div></div></div>" +
       '<div class="hero-motto">' + esc(th.motto) + "</div>" +
-      '<div class="hero-count"><div class="lab">距离 ' + esc(s.examDate.slice(0, 4)) + " " + esc(modeCfg().examName) + " · " + (+s.examDate.slice(5, 7)) + " 月 " + (+s.examDate.slice(8)) + ' 日</div><div class="big num">' + left + "<small>天</small></div></div>" +
+      '<div class="hero-count"><div class="lab">' + (s.examDate ? '距离 ' + esc(s.examDate.slice(0, 4)) + " " + esc(modeCfg().examName) + " · " + (+s.examDate.slice(5, 7)) + " 月 " + (+s.examDate.slice(8)) + ' 日' : esc(examYear) + " " + esc(modeCfg().examName) + " · 考试日期待官方公布") + '</div><div class="big num">' + (s.examDate ? left + "<small>天</small>" : '<span style="font-size:1.3rem">待公布</span>') + "</div></div>" +
       '<div><div class="row" style="justify-content:space-between;font-size:.84rem;margin-bottom:6px"><b>' + ph.name + '阶段<span class="ph-goal"> · ' + esc(ph.goal) + '</span></b><span class="num" style="opacity:.8">还剩 ' + Math.max(0, daysBetween(today(), ph.to)) + ' 天</span></div><div class="phase-line"><i style="width:' + (phF * 100) + '%"></i></div></div>' +
       (phaseNotice() ? '<div class="htag" style="align-self:flex-start;background:rgba(255,255,255,.22)">⏰ ' + phaseNotice().txt + "</div>" : "") + '<div class="hero-foot"><button class="htag solid" data-act="themeSheet">换学校</button><button class="htag" data-act="go" data-v="plan">看规划</button><button class="htag" data-act="quote">今日一句</button>' + "</div>" +
     "</section>" +
@@ -1686,7 +1690,7 @@ function reportBody(d, forFile) {
   const noteHTML = forFile ? ((d.note.summary || d.note.next) ? sec("本周小结与下周计划", (d.note.summary ? '<p style="white-space:pre-wrap;margin:0 0 8px"><b>小结：</b>' + esc(d.note.summary) + "</p>" : "") + (d.note.next ? '<p style="white-space:pre-wrap;margin:0"><b>下周计划：</b>' + esc(d.note.next) + "</p>" : "")) : "")
     : sec("本周小结与下周计划", '<div class="form rep-note"><label class="f"><span>本周小结（会一起导出）</span><textarea id="wkSum" placeholder="例如：数学二重积分基本过完，计算还是容易错；英语阅读每天 2 篇没断">' + esc(d.note.summary || "") + '</textarea></label><label class="f"><span>下周计划</span><textarea id="wkNext" placeholder="例如：数学开始三重积分；408 做完王道 OS 第 3 章">' + esc(d.note.next || "") + '</textarea></label><button class="btn pri" data-act="wkSave" style="justify-self:start">保存</button></div>');
   return '<div class="rep-head">' + (forFile ? "" : markW()) + '<div><div style="font-size:.78rem;letter-spacing:.2em;opacity:.8">' + esc(th.name === "上岸" ? modeCfg().reportTag : th.name + " · " + modeCfg().reportTag) + ' · 学习周报</div><h1>' + (+d.ws.slice(5, 7)) + " 月 " + (+d.ws.slice(8)) + " 日 — " + (+d.we.slice(5, 7)) + " 月 " + (+d.we.slice(8)) + ' 日</h1>' +
-      '<div class="rep-kpis"><div><b class="num">' + h1f(d.tot) + '<span class="delta">' + deltaTxt(d.tot, d.prev) + '</span></b><span>本周学习小时</span></div><div><b class="num">' + d.studyDays + '/7</b><span>学习天数</span></div><div><b class="num">' + (d.studyDays ? h1f(d.tot / d.studyDays) : "0.0") + '</b><span>日均小时</span></div><div><b class="num">' + d.pomos + '</b><span>番茄数</span></div><div><b class="num">' + Math.max(0, daysBetween(d.we, s.examDate)) + '</b><span>周末距初试天数</span></div></div></div></div>' +
+      '<div class="rep-kpis"><div><b class="num">' + h1f(d.tot) + '<span class="delta">' + deltaTxt(d.tot, d.prev) + '</span></b><span>本周学习小时</span></div><div><b class="num">' + d.studyDays + '/7</b><span>学习天数</span></div><div><b class="num">' + (d.studyDays ? h1f(d.tot / d.studyDays) : "0.0") + '</b><span>日均小时</span></div><div><b class="num">' + d.pomos + '</b><span>番茄数</span></div><div><b class="num">' + (s.examDate ? Math.max(0, daysBetween(d.we, s.examDate)) : "待公布") + '</b><span>周末距考试天数</span></div></div></div></div>' +
     '<div class="grid g2">' + sec("每天学了多久", bars + '<div class="legend" style="margin-top:10px">' + SK.map(k => '<span><i class="bg-' + k + '"></i>' + SUBJ[k].name + "</span>").join("") + "</div>") + sec("各科时间和进度", '<div class="tbl-wrap">' + subjT + "</div>") + "</div>" +
     '<div class="grid g2">' + sec("本周推进的知识点", '<div class="small"><div style="margin-bottom:6px"><span class="pill s3">新掌握 ' + d.kp.mastered.length + '</span> <span class="pill s1">新学 ' + d.kp.learned.length + '</span> <span class="pill s2">标为薄弱 ' + d.kp.weak.length + "</span></div>" + (d.kp.mastered.length ? '<div class="muted" style="margin-top:8px">新掌握</div>' + kpL(d.kp.mastered, "") : "") + '<div class="muted" style="margin-top:8px">新学</div>' + kpL(d.kp.learned, "本周没有新标记的知识点") + (d.kp.weak.length ? '<div class="muted" style="margin-top:8px">薄弱</div>' + kpL(d.kp.weak, "") : "") + "</div>") +
       (d.plan.length ? sec("学长规划完成情况", planRep(d)) : "") + sec("错题与真题", '<div class="small"><p style="margin:0 0 6px">新增错题 <b class="num">' + d.newM.length + '</b> 道，弄懂 <b class="num">' + d.fixedM.length + "</b> 道" + (Object.keys(d.reasons).length ? "。错因：" + Object.entries(d.reasons).sort((a, b) => b[1] - a[1]).map(([r, n]) => esc(r) + " " + n).join("、") : "") + "。</p>" +
@@ -1848,7 +1852,7 @@ function mentorSnapshot() {
     return { d: (+dt.slice(5, 7)) + "." + (+dt.slice(8)), w: "日一二三四五六"[new Date(dt + "T00:00:00").getDay()], min: xs.reduce((a, x) => a + (+x.minutes || 0), 0), pomos: xs.filter(x => x.minutes >= 25).length, by: SK.map(k => ({ c: subjects[SK.indexOf(k)].color, m: by[k] || 0 })) }; });
   const recent = [t, addDays(t, -1)].map((dt, i) => ({ d: i ? "昨天" : "今天", items: DB.all("todos").filter(x => x.done && x.date === dt).map(x => SUBJ[x.subj].name + " · " + x.title).concat(DB.all("mistakes").filter(m => mLog(m).some(l => l.d === dt)).map(m => "错题" + mLog(m).filter(l => l.d === dt).map(l => l.l + (l.ok ? "✓" : "✗")).join("") + " · " + (m.title || SUBJ[m.subj].name))) }));
   const ws2 = addDays(ws, 7);
-  return { v: 1, at: new Date().toISOString(), daily, recent, weeks2: [{ wk: ws, label: "本周 " + wkLabel(ws) }, { wk: ws2, label: "下周 " + wkLabel(ws2) }], examDate: s.examDate, daysLeft: Math.max(0, daysBetween(t, s.examDate)), phase: ph.name,
+  return { v: 1, at: new Date().toISOString(), daily, recent, weeks2: [{ wk: ws, label: "本周 " + wkLabel(ws) }, { wk: ws2, label: "下周 " + wkLabel(ws2) }], examDate: s.examDate, daysLeft: s.examDate ? Math.max(0, daysBetween(t, s.examDate)) : null, phase: ph.name,
     week: { label: wkLabel(ws), hours: Math.round(d.tot / 6) / 10, prev: Math.round(d.prev / 6) / 10, days: d.studyDays, pomos: d.pomos, summary: (d.note || {}).summary || "", next: (d.note || {}).next || "" },
     weeks, subjects, score: subjects.reduce((a, x) => a + x.score, 0), target: subjects.reduce((a, x) => a + x.target, 0),
     plan: { total: plan.length, done: plan.filter(x => x.done).length, undone: planGroup(plan.filter(x => !x.done && x.date < t)), rest },
@@ -1863,7 +1867,7 @@ function mentorHTML(snap) {
       var mx = Math.max.apply(null, D.weeks.map(function (w) { return w.h; }).concat([1]));
       var pp = D.plan.total ? Math.round(D.plan.done / D.plan.total * 100) : 0;
       $("#app").innerHTML =
-        '<header><h1>学习情况</h1><p>' + e(modeCfg().reportTag) + ' · 目前' + e(D.phase) + "阶段 · " + e(modeCfg().examName) + " " + e(D.examDate) + "，还有 " + D.daysLeft + " 天 · 更新于 " + e(new Date(D.at).toLocaleString("zh-CN", { hour12: false })) + "</p></header>" +
+        '<header><h1>学习情况</h1><p>' + e(modeCfg().reportTag) + ' · 目前' + e(D.phase) + "阶段 · " + e(modeCfg().examName) + " " + (D.examDate ? e(D.examDate) + "，还有 " + D.daysLeft + " 天" : "考试日期待官方公布") + " · 更新于 " + e(new Date(D.at).toLocaleString("zh-CN", { hour12: false })) + "</p></header>" +
         '<section class="kp"><div><b>' + D.week.hours + '</b><span>本周小时（上周 ' + D.week.prev + '）</span></div><div><b>' + D.week.days + '/7</b><span>学习天数</span></div><div><b>' + D.score + '</b><span>预估总分 / 目标 ' + D.target + '</span></div><div><b>' + D.mistakes.open + '</b><span>没弄懂的错题</span></div></section>' +
         (D.daily ? '<section><h2>每天专注 <small>最近 14 天 · 数字是番茄个数</small></h2><div class="dy">' + D.daily.map(function (x) { var mx2 = Math.max.apply(null, D.daily.map(function (y) { return y.min; }).concat([60])); return '<div title="' + x.d + " " + Math.round(x.min / 6) / 10 + ' 小时"><em>' + (x.pomos || "") + '</em><span class="stk">' + x.by.map(function (b) { return b.m ? '<i style="height:' + (b.m / mx2 * 100) + "%;background:" + b.c + '"></i>' : ""; }).join("") + "</span><b>" + (x.min ? Math.round(x.min / 6) / 10 : "") + "</b><small>" + x.d + "<br>" + x.w + "</small></div>"; }).join("") + '</div><p class="lg">' + D.subjects.map(function (s) { return '<span><i style="background:' + s.color + '"></i>' + e(s.name) + "</span>"; }).join("") + "<span>柱下数字是小时</span></p></section>" +
           '<section><h2>最近完成了什么</h2>' + D.recent.map(function (r) { return "<h3>" + r.d + "</h3>" + (r.items.length ? "<ul>" + r.items.map(function (x) { return "<li>" + e(x) + "</li>"; }).join("") + "</ul>" : '<p class="mut">还没有完成的任务。</p>'); }).join("") + "</section>" : "") +
@@ -3349,14 +3353,16 @@ function goalCardHTML() {
     '<p class="small muted" style="margin:8px 0 0">完成率按已完成 / 全部阶段目标统计；阶段目标只保存在本机记录和备份中。</p></div>';
 }
 function vSchool() {
-  const s = S(); const y = +s.examDate.slice(0,4); const lines = DB.all("schools").sort((a,b) => String(b.year).localeCompare(String(a.year)));
-  const dates = [["预报名", y + "-09-24", "约 9 月下旬"],["正式报名", y + "-10-10", "约 10 月上中旬"],["网上确认", y + "-11-05", "约 11 月上旬"],["打印准考证", y + "-12-15", "约 12 月中旬"],["初试", esc(s.examDate), "以官方公告为准"],["查成绩", (y+1) + "-02-24", "约次年 2 月下旬"],["国家线", (y+1) + "-03-12", "约次年 3 月中旬"],["复试", (y+1) + "-03-25", "约次年 3–4 月"]];
+  const s = S(), isZsb = modeIsZsb(), cfg = examConfig(APP_MODE), y = s.examDate ? +s.examDate.slice(0,4) : (+cfg.targetYear || 2028), lines = DB.all("schools").sort((a,b) => String(b.year).localeCompare(String(a.year)));
+  const kaoyanDates = [["预报名", y + "-09-24", "约 9 月下旬"],["正式报名", y + "-10-10", "约 10 月上中旬"],["网上确认", y + "-11-05", "约 11 月上旬"],["打印准考证", y + "-12-15", "约 12 月中旬"],["初试", s.examDate || "待官方公布", "以官方公告为准"],["查成绩", (y+1) + "-02-24", "约次年 2 月下旬"],["国家线", (y+1) + "-03-12", "约次年 3 月中旬"],["复试", (y+1) + "-03-25", "约次年 3–4 月"]];
+  const zsbDates = [["考试报名", "待官方公布", "以广东省教育考试院公告为准"],["资格审核", "待官方公布", "以官方通知为准"],["准考证打印", "待官方公布", "以官方通知为准"],["考试", s.examDate || "待官方公布", s.examDate ? "已设置考试日期" : "2028年官方政策尚未公布"],["成绩查询", "待官方公布", "以广东省教育考试院公告为准"],["志愿填报与录取", "待官方公布", "以官方通知为准"]];
+  const dates = isZsb ? zsbDates : kaoyanDates;
   return '<div class="page-head"><div><div class="eyebrow">SCHOOL · 院校</div><h1>院校信息</h1><p class="muted small">填写目标院校，记录历年分数线，和你的预估分对比。</p></div></div>' +
   '<div class="grid g2"><div class="card"><div class="card-head"><h2>目标</h2></div><div class="form"><label class="f"><span>目标院校</span><input type="text" id="schName" value="' + esc(s.school) + '" placeholder="例如 某某大学 计算机学院"></label><label class="f"><span>专业</span><input type="text" id="schMajor" value="' + esc(s.major) + '"></label><button class="btn pri" data-act="saveSchool">保存</button></div></div>' +
-  '<div class="card"><div class="card-head"><h2>关键时间点</h2><span class="small muted">日期为往年惯例，仅供参考</span></div><div class="list">' + dates.map(([n, d, h]) => { const left = daysBetween(today(), d); return '<div class="li"><div class="grow"><div class="t">' + n + '</div><div class="small muted">' + h + '</div></div><span class="num small">' + d + '</span><span class="chip num">' + (left >= 0 ? left + " 天后" : "已过") + "</span></div>"; }).join("") + "</div></div></div>" +
+  '<div class="card"><div class="card-head"><h2>关键时间点</h2><span class="small muted">' + (isZsb ? "2028年官方时间节点，未公布项等待官方通知" : "日期为往年惯例，仅供参考") + '</span></div><div class="list">' + dates.map(([n, d, h]) => { const pending = !d || d === "待官方公布", left = pending ? null : daysBetween(today(), d); return '<div class="li"><div class="grow"><div class="t">' + n + '</div><div class="small muted">' + h + '</div></div><span class="num small">' + esc(d) + '</span><span class="chip num">' + (pending ? "待公布" : left >= 0 ? left + " 天后" : "已过") + "</span></div>"; }).join("") + "</div></div></div>" +
   goalCardHTML() +
-  '<div class="card"><div class="card-head"><h2>历年复试线</h2><button class="btn sm" data-act="addLine">添加一年</button></div><div class="tbl-wrap"><table><thead><tr><th>年份</th><th>院校 / 专业</th><th>复试线</th><th>报考 / 录取</th><th>和预估比</th><th></th></tr></thead><tbody>' +
-    (lines.map(l => { const tot = SK.reduce((a, k) => a + predict(k).score, 0); const d = tot - (+l.line||0); return '<tr><td class="n">' + esc(l.year) + "</td><td>" + esc(l.name) + '</td><td class="n">' + esc(l.line) + '</td><td class="n">' + esc(l.apply || "–") + " / " + esc(l.admit || "–") + '</td><td class="n ' + (d >= 0 ? "ok" : "warn") + '">' + (d >= 0 ? "+" : "") + d + '</td><td><button class="btn sm" data-act="delLine" data-id="' + esc(l.id) + '">删除</button></td></tr>'; }).join("") || '<tr><td colspan="6" class="empty">还没有填写。可在院校研究生院官网查到往年复试线。</td></tr>') + "</tbody></table></div></div>";
+  '<div class="card"><div class="card-head"><h2>' + (isZsb ? "历年录取分数线" : "历年复试线") + '</h2><button class="btn sm" data-act="addLine">添加一年</button></div><div class="tbl-wrap"><table><thead><tr><th>年份</th><th>院校 / 专业</th><th>' + (isZsb ? "录取线" : "复试线") + '</th><th>报考 / 录取</th><th>和预估比</th><th></th></tr></thead><tbody>' +
+    (lines.map(l => { const tot = SK.reduce((a, k) => a + predict(k).score, 0); const d = tot - (+l.line||0); return '<tr><td class="n">' + esc(l.year) + "</td><td>" + esc(l.name) + '</td><td class="n">' + esc(l.line) + '</td><td class="n">' + esc(l.apply || "–") + " / " + esc(l.admit || "–") + '</td><td class="n ' + (d >= 0 ? "ok" : "warn") + '">' + (d >= 0 ? "+" : "") + d + '</td><td><button class="btn sm" data-act="delLine" data-id="' + esc(l.id) + '">删除</button></td></tr>'; }).join("") || '<tr><td colspan="6" class="empty">' + (isZsb ? "还没有填写。可在招生院校官网或广东省教育考试院公告中查到往年录取信息。" : "还没有填写。可在院校研究生院官网查到往年复试线。") + "</td></tr>") + "</tbody></table></div></div>";
 }
 
 /* ====================== 页面：设置与备份 ====================== */
@@ -3819,11 +3825,11 @@ const QUOTES = [
 function quoteOfDay(d) { const t = new Date((d || today()) + "T00:00:00"); const n = Math.floor((t - new Date(t.getFullYear(), 0, 0)) / 864e5) + t.getFullYear() * 7; return QUOTES[n % QUOTES.length]; }
 function showQuote(force) {
   const seen = DB.get("meta", "quote"); if (!force && seen && seen.date === today()) return;
-  const [q, rawBy] = quoteOfDay(); const by = rawBy === "考研工作台" ? modeCfg().title : rawBy; const en = /^[\x00-\x7F]+$/.test(q); const th = theme(); const left = Math.max(0, daysBetween(today(), S().examDate));
+  const [q, rawBy] = quoteOfDay(); const by = rawBy === "考研工作台" ? modeCfg().title : rawBy; const en = /^[\x00-\x7F]+$/.test(q); const th = theme(); const left = S().examDate ? Math.max(0, daysBetween(today(), S().examDate)) : null;
   const wd = "日一二三四五六"[new Date().getDay()]; const t = today();
   const el = document.createElement("div"); el.className = "quote"; el.setAttribute("role", "dialog"); el.setAttribute("aria-label", "今日一句");
   el.innerHTML = (th.logo ? '<img class="qmarkimg" src="' + PHOTO_DIR + tk() + '-logo-w.png" alt="" onerror="this.remove()">' : "") +
-    '<div class="qtop"><span>' + (+t.slice(5, 7)) + " 月 " + (+t.slice(8)) + " 日 · 周" + wd + '</span><span>距考研 <b class="num">' + left + "</b> 天</span></div>" +
+    '<div class="qtop"><span>' + (+t.slice(5, 7)) + " 月 " + (+t.slice(8)) + " 日 · 周" + wd + '</span><span>' + (left === null ? "考试日期待公布" : '距' + esc(modeCfg().examName) + ' <b class="num">' + left + "</b> 天") + "</span></div>" +
     '<div class="qmid"><div class="qmark">“</div><div class="qtext' + (en ? " en" : "") + '">' + esc(q) + '</div><div class="qby">— ' + esc(by) + "</div></div>" +
     '<div class="qbot"><span class="small" style="opacity:.75">' + esc(th.name === "上岸" ? modeCfg().reportTag : th.name) + '</span><span class="qgo">点一下，开始今天 →</span></div>';
   const close = () => { el.classList.add("out"); setTimeout(() => el.remove(), 450); DB.put("meta", { id: "quote", date: today() }); };
@@ -4135,7 +4141,7 @@ document.addEventListener("click", async e => {
       const old = S(), oldMode = old.mode || "kaoyan";
       const mode = (($("#setMode") || {}).value && MODE_KEYS.includes($("#setMode").value)) ? $("#setMode").value : "kaoyan";
       let ex = $("#setExam").value, st = $("#setStart").value, major = old.major || "";
-      if (!ex) { toast("请填写考试日期"); return; }
+      if (!ex && mode !== "zsb") { toast("请填写考试日期"); return; }
       const oldCfg = MODE_CFG[oldMode] || MODE_CFG.kaoyan, newCfg = MODE_CFG[mode];
       if (mode !== oldMode) {
         if (!ex || ex === oldCfg.examDate) ex = newCfg.examDate;
