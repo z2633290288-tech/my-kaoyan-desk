@@ -126,6 +126,37 @@ assert.equal(deleteUndo.generatedAfterUndo, 0);
 
 const noMore = await page.evaluate(() => generateSmartReviewTasks(today()));
 assert.equal(noMore, 0);
+
+const missing = await page.evaluate(async () => {
+  DB.put("questions", { id: "miss-q", subj: "math", type: "single", chapter: "函数、极限与连续", kp: "极限计算", difficulty: "basic", stem: "将被删除的错题", options: ["0", "1"], answer: "B", analysis: "", source: "自编题", nextReview: today(), reviewStage: 0, reviewLog: [], createdAt: 1, updatedAt: 1 });
+  DB.put("qWrong", { id: "miss-q", questionId: "miss-q", subj: "math", chapter: "函数、极限与连续", wrongCount: 1, firstWrongAt: Date.now(), lastWrongAt: Date.now(), note: "", mastered: false, createdAt: Date.now(), updatedAt: Date.now() });
+  DB.put("cards", { id: "miss-c", subj: "math", kind: "concept", chapter: "函数、极限与连续", kp: "连续性", front: "将被删除的卡片", back: "答案", nextReview: today(), reviewStage: 0, reviewLog: [], createdAt: 1, updatedAt: 1 });
+  await DB.flush();
+  generateSmartReviewTasks(today()); await DB.flush();
+  const qt = DB.all("todos").find(x => x.autoKind === "smart-review" && x.reviewId === "miss-q");
+  const ct = DB.all("todos").find(x => x.autoKind === "smart-review" && x.reviewId === "miss-c");
+  DB.del("questions", "miss-q"); DB.del("cards", "miss-c"); await DB.flush();
+  return { q: qt.id, c: ct.id };
+});
+await page.evaluate(() => { ui.view = "today"; render(); });
+await page.locator(`[data-act="todoDone"][data-id="${missing.q}"]`).click();
+const missingQSheet = await page.locator(".sheet").textContent();
+assert.match(missingQSheet, /原题目已删除/);
+assert.equal(await page.evaluate((id) => DB.get("todos", id).done, missing.q), false);
+await page.locator('[data-act="close"]').first().click();
+await page.locator(`[data-act="todoDone"][data-id="${missing.c}"]`).click();
+const missingCSheet = await page.locator(".sheet").textContent();
+assert.match(missingCSheet, /原卡片已删除/);
+assert.equal(await page.evaluate((id) => DB.get("todos", id).done, missing.c), false);
+await page.locator('[data-act="close"]').first().click();
+
+await page.reload();
+await page.waitForFunction(() => document.querySelector("#main")?.innerHTML.length > 50, null, { timeout: 15000 });
+await page.waitForTimeout(450);
+const afterReloadMissing = await page.evaluate(() => DB.all("todos").filter(x => x.autoKind === "smart-review" && (x.reviewId === "miss-q" || x.reviewId === "miss-c")).map(x => ({ done: x.done, reviewId: x.reviewId })));
+assert.equal(afterReloadMissing.length, 2);
+assert.ok(afterReloadMissing.every(x => x.done === false));
+
 const overflow = await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth + 2);
 assert.equal(overflow, false);
 assert.deepEqual(errors, []);

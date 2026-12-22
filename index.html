@@ -2450,7 +2450,11 @@ function reviewsOnDate(d) {
   const out = [];
   for (const p of DB.all("progress")) if (p.nextReview === d && p.status !== 0) { const k = kpById(p.id); if (k) out.push({ type: "kp", id: p.id, title: k.name }); }
   for (const m of DB.all("mistakes")) if (m.nextReview === d && !m.mastered) out.push({ type: "mistake", id: m.id, title: m.title || "错题" });
-  for (const q of DB.all("questions")) if (q.nextReview === d) out.push({ type: "question", id: q.id, title: q.stem || q.kp || "错题复习" });
+  for (const q of DB.all("questions")) if (q.nextReview === d) {
+    const w = DB.get("qWrong", q.id), activeWrong = !!w && !w.mastered, activeFav = !!q.favorite;
+    if (!activeWrong && !activeFav) continue;
+    out.push({ type: "question", id: q.id, title: q.stem || q.kp || "错题复习" });
+  }
   for (const c of DB.all("cards")) if (c.nextReview === d) out.push({ type: "card", id: c.id, title: c.front || "卡片复习" });
   return out;
 }
@@ -2988,7 +2992,11 @@ function generateSmartReviewTasks(date) {
 }
 function sheetSmartReviewTask(task) {
   const q = task.reviewType === "card" ? cardById(task.reviewId) : questionById(task.reviewId);
-  const title = q ? (task.reviewType === "card" ? q.front : q.stem) : "复习内容已不存在";
+  if (!q) {
+    openSheet(sheetHead("完成复习 · " + (task.reviewType === "card" ? "卡片复习" : "错题复习")) + '<div class="empty">' + (task.reviewType === "card" ? "原卡片" : "原题目") + '已删除，无法记录本次复习。请删除这条任务，或恢复原内容后再试。</div><div class="row"><button class="btn danger" data-act="smartReviewDelete" data-id="' + esc(task.id) + '">删除复习任务</button><button class="btn" data-act="close">关闭</button></div>');
+    return;
+  }
+  const title = task.reviewType === "card" ? q.front : q.stem;
   openSheet(sheetHead("完成复习 · " + (task.reviewType === "card" ? "卡片复习" : "错题复习")) + '<div class="small muted" style="white-space:pre-wrap">' + esc(title || "") + '</div><p class="small muted">请选择本次复习的掌握程度，系统根据选择安排下次复习日期。</p><div class="row" style="flex-wrap:wrap">' + QREV_NAMES.map((name, i) => '<button class="btn ' + (i === 3 ? "pri" : "") + '" data-act="smartReviewRate" data-id="' + esc(task.id) + '" data-v="' + i + '">' + name + "</button>").join("") + '</div><button class="btn" data-act="close" style="width:100%">取消</button>');
 }
 function vDailyPlans() {
@@ -3884,12 +3892,13 @@ document.addEventListener("click", async e => {
     case "smartReviewGenerate": { const n = generateSmartReviewTasks(today()); render(); toast(n ? "已生成 " + n + " 条复习任务" : "今日复习任务已存在"); break; }
     case "smartReviewRate": {
       const x = DB.get("todos", id); if (!x) break; const rating = Math.max(0, Math.min(3, +el.dataset.v || 0)); let ok = false;
-      if (x.reviewType === "question") { const q = questionById(x.reviewId); if (q) ok = qReviewRate(x.reviewId, rating); }
-      else if (x.reviewType === "card") { const c = cardById(x.reviewId); if (c) ok = cardReviewRate(x.reviewId, rating); }
+      if (x.reviewType === "question") { const q = questionById(x.reviewId); if (!q) { toast("原题目已删除，无法记录本次复习"); break; } ok = qReviewRate(x.reviewId, rating); }
+      else if (x.reviewType === "card") { const c = cardById(x.reviewId); if (!c) { toast("原卡片已删除，无法记录本次复习"); break; } ok = cardReviewRate(x.reviewId, rating); }
       x.done = true; x.completedAt = Date.now(); x.reviewSynced = ok; x.reviewResult = rating; DB.put("todos", x);
       closeSheet(); render(); toast(ok ? "已记录：" + QREV_NAMES[rating] : "任务已完成，今天的复习已记录过");
       break;
     }
+    case "smartReviewDelete": { const x = DB.get("todos", id); if (!x) break; DB.del("todos", id); closeSheet(); render(); toastUndo("已删除复习任务", () => { x.deleted = false; DB.put("todos", x); render(); }); break; }
     case "studyPlanEdit": { const p = DB.get("studyPlans", id); if (p) sheetStudyPlan(p); break; }
     case "studyPlanSave": {
       const pid = id, date = $("#spDate").value, subj = $("#spSubj").value, minutes = Math.max(1, Math.min(1440, +$("#spMinutes").value || 30));
