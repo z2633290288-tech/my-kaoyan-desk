@@ -32,6 +32,7 @@ await context.addInitScript(() => {
   window.__store = new Map();
   window.__failWrites = false;
   window.__failOnce = 0;
+  window.__failNext = null;
   window.__writeDelay = 0;
   window.__events = [];
   const invoke = async (cmd, args) => {
@@ -40,6 +41,7 @@ await context.addInitScript(() => {
     if (cmd === "write_item") {
       if (window.__writeDelay) await new Promise(r => setTimeout(r, window.__writeDelay));
       window.__events.push("write:" + args.id);
+      if (window.__failNext && args.id === window.__failNext) { window.__failNext = null; throw new Error("disk full"); }
       if (window.__failOnce > 0) { window.__failOnce--; throw new Error("disk full"); }
       if (window.__failWrites) throw new Error("disk full");
       window.__store.set(args.bucket + "|" + args.id, { bucket: args.bucket, id: args.id, item: args.item });
@@ -165,6 +167,23 @@ assert.equal(healthRace.ok, true);
 const queuedAt = healthRace.events.findIndex(e => e.includes("todos/health-race"));
 const probeAt = healthRace.events.findIndex(e => e.includes("health-probe"));
 assert.ok(queuedAt >= 0 && probeAt > queuedAt, JSON.stringify(healthRace.events));
+
+const healthDuringProbe = await page.evaluate(async () => {
+  window.__failWrites = false; window.__failOnce = 0; window.__failNext = null; window.__writeDelay = 50; window.__events = [];
+  const health = DB.healthCheck();
+  await new Promise(r => setTimeout(r, 10));
+  window.__failNext = "todos/during-probe";
+  const pending = Promise.resolve(DB.put("todos", { id: "during-probe", title: "new", subj: "math", date: today(), done: false })).catch(e => String(e.message || e));
+  const ok = await health;
+  await pending;
+  window.__writeDelay = 0;
+  return { ok, persistent: DB.persistent, events: window.__events.slice() };
+});
+assert.equal(healthDuringProbe.ok, false);
+assert.equal(healthDuringProbe.persistent, false);
+const probeWriteAt = healthDuringProbe.events.findIndex(e => e.includes("health-probe"));
+const duringAt = healthDuringProbe.events.findIndex(e => e.includes("todos/during-probe"));
+assert.ok(probeWriteAt >= 0 && duringAt > probeWriteAt, JSON.stringify(healthDuringProbe.events));
 
 const rollback = await page.evaluate(async () => {
   const original = DB.importAll;

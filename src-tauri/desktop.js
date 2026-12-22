@@ -8,6 +8,7 @@ const DB = (() => {
   let persistent = true;
   let writeChain = Promise.resolve();
   let writeError = null;
+  let writeFailureSeq = 0;
   let notified = false;
   function showFailure(err) {
     const detail = err ? "（" + String(err.message || err).slice(0, 120) + "）" : "";
@@ -42,7 +43,7 @@ const DB = (() => {
   function snapshot(obj) { return JSON.parse(JSON.stringify(obj)); }
   function enqueue(task) {
     const run = writeChain.then(task);
-    writeChain = run.catch(err => { writeError = err; failure(err); });
+    writeChain = run.catch(err => { writeError = err; writeFailureSeq++; failure(err); });
     return run;
   }
   function putRecord(col, obj) {
@@ -109,11 +110,13 @@ const DB = (() => {
       const item = JSON.stringify({ col: "meta", data: { id: probe, createdAt: Date.now(), updatedAt: Date.now() } });
       try {
         await writeChain;
+        const seqAtStart = writeFailureSeq;
         await enqueue(async () => {
           await call("write_item", { bucket: "docs", id, item });
           await call("delete_item", { bucket: "docs", id });
         });
         await writeChain;
+        if (writeFailureSeq !== seqAtStart) throw writeError || new Error("写入队列在健康检查期间失败");
         persistent = true; writeError = null; notified = false;
         const node = document.getElementById("storage-warning"); if (node) node.remove();
         if (typeof toast === "function") toast("本机存储已恢复，可以继续保存");
