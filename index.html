@@ -1124,12 +1124,12 @@ const DB = (() => {
     },
     photoAll() {
       if (!idb) return Promise.resolve(Object.entries(mem.__photos || {}).map(([id, data]) => ({ id, data })));
-      return new Promise(res => {
+      return new Promise((res, reject) => {
         try {
           const q = tx("photos","readonly").getAll();
           q.onsuccess = () => res(q.result);
-          q.onerror = () => { reportFailure(q.error); res([]); };
-        } catch (e) { reportFailure(e); res([]); }
+          q.onerror = () => { reportFailure(q.error); reject(q.error || new Error("照片读取失败")); };
+        } catch (e) { reportFailure(e); reject(e); }
       });
     },
     photoClear() {
@@ -2731,12 +2731,16 @@ function compress(file, maxSide) {
 }
 
 /* ====================== 备份 ====================== */
+const LOCAL_ONLY_META = ["syncCfg", "syncState", "timer", "bulkSeen", "device", "notifications", "activityLog", "backupState"];
 function backupAllowed(col, record) {
-  return col !== "meta" || !["syncCfg", "syncState"].includes(record.id);
+  return col !== "meta" || !LOCAL_ONLY_META.includes(record.id);
 }
 async function doExport() {
   const docs = {}; DB.cols.forEach(c => docs[c] = DB.raw(c).filter(o => backupAllowed(c, o)));
-  const photos = (await DB.photoAll()).filter(p => p && isSafeRecordId(p.id) && isSafePhotoData(p.data));
+  let photos;
+  try { photos = await DB.photoAll(); } catch (e) { toast("读取本机照片失败，备份未生成。请检查存储空间后重试"); return; }
+  const badPhoto = photos.find(p => !p || !isSafeRecordId(p.id) || !isSafePhotoData(p.data));
+  if (badPhoto) { toast("有照片数据损坏或格式不合法，备份未生成。请先检查照片记录"); return; }
   const json = JSON.stringify({ app: "kaoyan-desk", version: 1, exportedAt: new Date().toISOString(), docs, photos });
   const now = new Date(); const name = "考研工作台备份-" + today() + "-" + pad(now.getHours()) + pad(now.getMinutes()) + ".json";
   let saved = false;
@@ -2806,6 +2810,27 @@ function syncConflictOf(cur, remote, lastPush) {
   const remoteWins = (remote.updatedAt || 0) > (cur.updatedAt || 0);
   return { kept: remoteWins ? "remote" : "local", losing: remoteWins ? cur : remote };
 }
+function isSyncableRecord(col, obj) { return !(col === "meta" && LOCAL_ONLY_META.includes(obj.id)); }
+async function applyRemoteDocsToLocal(remote, priorState) {
+  const lastPush = priorState.lastPush || 0;
+  const conflicts = Array.isArray(priorState.conflicts) ? priorState.conflicts.slice(-10) : [];
+  let pulled = 0, newConflicts = 0; const rIdx = {};
+  if (remote && remote.docs) for (const cn of DB.cols) for (const o of remote.docs[cn] || []) {
+    if (!isSafeImportRecord(cn, o) || !isSyncableRecord(cn, o)) continue;
+    rIdx[cn + "/" + o.id] = o.updatedAt || 0;
+    const cur = DB.raw(cn).find(x => x.id === o.id);
+    const conflict = syncConflictOf(cur, o, lastPush);
+    if (conflict) {
+      const serialized = JSON.stringify(conflict.losing);
+      conflicts.push(serialized.length <= 500000 ? { col: cn, id: o.id, at: Date.now(), kept: conflict.kept, losing: JSON.parse(serialized) } : { col: cn, id: o.id, at: Date.now(), kept: conflict.kept, losing: null, note: "记录过大，仅保留冲突元信息" });
+      while (conflicts.length > 10) conflicts.shift();
+      newConflicts++;
+    }
+    if (!cur || (o.updatedAt || 0) > (cur.updatedAt || 0)) { DB.merge(cn, o); pulled++; }
+  }
+  await DB.flush();
+  return { pulled, newConflicts, conflicts, rIdx };
+}
 function currentDevice() {
   let d = DB.get("meta", "device");
   if (!d || !d.deviceId) d = { deviceId: "dev" + uid(), name: ((navigator.platform || "设备") + (/(Mobile|Android|iPhone|iPad)/.test(navigator.userAgent || "") ? " · 手机" : " · 电脑")), createdAt: Date.now() };
@@ -2824,7 +2849,7 @@ const AI = (() => {
   return { cfg, setKey, hasKey: () => !!apiKey, enabled, suggest };
 })();
 const SYNC = (() => {
-  const LOCAL_ONLY = { meta: ["syncCfg", "syncState", "timer", "bulkSeen", "device", "notifications", "activityLog", "backupState"] };
+  const LOCAL_ONLY = { meta: LOCAL_ONLY_META };
   const COL = "kaoyan_sync";
   let busy = false, timer = null, keyCache = null, app = null, appKey = "", uid = "";
   let retryCount = 0;
@@ -2907,7 +2932,7 @@ const SYNC = (() => {
     return b;
   }
   // ---- 数据 ----
-  const syncable = (col, o) => !(LOCAL_ONLY[col] || []).includes(o.id);
+  const syncable = (col, o) => isSyncableRecord(col, o);
   function localDocs() { const d = {}; for (const col of DB.cols) d[col] = DB.raw(col).filter(o => syncable(col, o)); return d; }
   function maxStamp(d) { let m = 0; for (const col in d) for (const o of d[col] || []) m = Math.max(m, o.updatedAt || 0); return m; }
   async function photoIds() { const all = await DB.photoAll(); return all.filter(p => p.id !== "theme-bg").map(p => p.id); }
@@ -2924,7 +2949,7 @@ const SYNC = (() => {
     if (busy) return false; busy = true; paint();
     try {
       const col = await connect(c);
-      const device = currentDevice(); const priorState = st(); const lastPush = priorState.lastPush || 0; const knownDevices = Array.isArray(priorState.devices) ? priorState.devices.slice(-10) : [];
+      const device = currentDevice(); const priorState = st(); const knownDevices = Array.isArray(priorState.devices) ? priorState.devices.slice(-10) : [];
       // 1) 拉取云端
       let remote = null; const raw = await getDoc(col, "data");
       if (raw) remote = JSON.parse(dec(await unpack(c, raw)));
@@ -2932,21 +2957,9 @@ const SYNC = (() => {
         const entry = { id: remote.device.id, name: String(remote.device.name || "未知设备").slice(0, 80), lastSync: Date.now() };
         const at = knownDevices.findIndex(d => d.id === entry.id); if (at >= 0) knownDevices[at] = entry; else knownDevices.push(entry);
       }
-      // 2) 合并进本机（同一条记录取修改时间更新的）
-      let pulled = 0, newConflicts = 0; const rIdx = {}; const conflicts = Array.isArray(priorState.conflicts) ? priorState.conflicts.slice(-10) : [];
-      if (remote && remote.docs) for (const cn of DB.cols) for (const o of remote.docs[cn] || []) {
-        if (!isSafeImportRecord(cn, o) || !syncable(cn, o)) continue;
-        rIdx[cn + "/" + o.id] = o.updatedAt || 0;
-        const cur = DB.raw(cn).find(x => x.id === o.id);
-        const conflict = syncConflictOf(cur, o, lastPush);
-        if (conflict) {
-          const serialized = JSON.stringify(conflict.losing);
-          conflicts.push(serialized.length <= 500000 ? { col: cn, id: o.id, at: Date.now(), kept: conflict.kept, losing: JSON.parse(serialized) } : { col: cn, id: o.id, at: Date.now(), kept: conflict.kept, losing: null, note: "记录过大，仅保留冲突元信息" });
-          while (conflicts.length > 10) conflicts.shift();
-          newConflicts++;
-        }
-        if (!cur || (o.updatedAt || 0) > (cur.updatedAt || 0)) { DB.merge(cn, o); pulled++; }
-      }
+      // 2) 合并进本机并等待持久化完成（同一条记录取修改时间更新的）
+      const mergeResult = await applyRemoteDocsToLocal(remote, priorState);
+      const { pulled, newConflicts, conflicts, rIdx } = mergeResult;
       // 3) 照片：下载本机缺的，上传云端缺的
       const refs = new Set(); for (const cn of DB.cols) for (const o of DB.all(cn)) if (o.photoId) refs.add(o.photoId);
       const local = new Set((await photoIds()).filter(id => refs.has(id))); const remoteP = new Set(((remote && remote.photos) || []).filter(id => isSafeRecordId(id) && refs.has(id)));
@@ -3017,7 +3030,7 @@ function sheetSyncConflicts() {
   const list = SYNC.conflicts();
   const html = list.length ? list.map((c, i) => '<details' + (i === list.length - 1 ? " open" : "") + '><summary>' + esc(c.col) + " / " + esc(c.id) + " · 保留" + (c.kept === "remote" ? "云端版本" : "本机版本") + " · " + esc(new Date(c.at).toLocaleString("zh-CN", { hour12: false })) + '</summary><div class="small muted">另一个版本：</div>' + (c.losing ? '<pre class="small" style="white-space:pre-wrap;overflow:auto;max-height:240px">' + esc(JSON.stringify(c.losing, null, 2)) + "</pre>" : '<div class="small warn">' + esc(c.note || "未保存完整内容") + "</div>") + "</details>").join("") : '<div class="empty">没有冲突记录</div>';
   openSheet(sheetHead("同步冲突记录") + '<p class="small muted" style="margin:0">两端在最近一次同步后都修改了同一条记录时，会保留较新的版本，并把另一个版本保存在这里，不会静默丢失。</p>' + html +
-    (list.length ? '<div class="row"><button class="btn danger" data-act="syncConflictsClear">清除冲突记录</button></div>' : "") + '<button class="btn" data-act="close" style="width:100%">关闭</button>');
+    (list.length ? '<div class="row"><button class="btn" data-act="syncConflictsExport">导出冲突记录</button><button class="btn danger" data-act="syncConflictsClear">清除冲突记录</button></div>' : "") + '<button class="btn" data-act="close" style="width:100%">关闭</button>');
 }
 function scrubLegacySyncSecrets() {
   const c = DB.get("meta", "syncCfg");
@@ -3363,6 +3376,7 @@ document.addEventListener("click", async e => {
     }
     case "syncNow": SYNC.run({ manual: true }); break;
     case "syncConflicts": sheetSyncConflicts(); break;
+    case "syncConflictsExport": { const list = SYNC.conflicts(); if (!list.length) { toast("没有冲突记录"); break; } const json = JSON.stringify({ app: "kaoyan-desk", type: "sync-conflicts", exportedAt: new Date().toISOString(), conflicts: list }, null, 2); const r = await saveBlob("同步冲突记录-" + today() + ".json", new Blob([json], { type: "application/json" })); toast(r === "ok" ? "冲突记录已导出" : r === "declined" ? "已取消" : "导出失败"); break; }
     case "syncConflictsClear": SYNC.clearConflicts(); closeSheet(); toast("已清除冲突记录"); render(); break;
     case "syncOff": SYNC.clearCred(); DB.put("meta", { id: "syncCfg" }); DB.put("meta", { id: "syncState" }); toast("已退出同步，本机数据保留"); render(); break;
     case "copyExport": { const t = $("#exportText"); try { await navigator.clipboard.writeText(t.value); toast("已复制"); } catch (err) { t.select(); toast("已选中，请手动复制"); } break; }

@@ -152,6 +152,15 @@ const photos = await page.evaluate(async () => {
 });
 assert.match(photos.unsafe, /图片数据不合法/);
 assert.equal(photos.stored, true);
+
+const photoReadFailure = await page.evaluate(async () => {
+  window.__store.set("photos|broken", { bucket: "photos", id: "broken", item: "not-json" });
+  let err = "";
+  try { await DB.photoAll(); } catch (e) { err = String(e.message || e); }
+  window.__store.delete("photos|broken");
+  return err;
+});
+assert.ok(photoReadFailure.length > 0);
 assert.deepEqual(errors, []);
 
 await browser.close();

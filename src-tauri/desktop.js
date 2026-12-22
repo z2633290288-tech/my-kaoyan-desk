@@ -120,7 +120,8 @@ const DB = (() => {
       while (true) {
         const rows = await call("list_items", { bucket: "photos", offset, limit: pageSize });
         for (const row of rows) {
-          try { out.push(JSON.parse(row)); } catch (e) { failure(e); }
+          try { const p = JSON.parse(row); if (!p || !p.id || typeof p.data !== "string") throw new Error("Invalid photo record"); out.push(p); }
+          catch (e) { failure(e); throw e; }
         }
         if (rows.length < pageSize) break;
         offset += rows.length;

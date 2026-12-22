@@ -76,6 +76,43 @@ async function openPage() {
 // ---------- Reports, device info, backup state ----------
 {
   const { context, page, errors } = await openPage();
+  const backupGuard = await page.evaluate(async () => {
+    const original = DB.photoAll;
+    DB.photoAll = async () => { throw new Error("photo read failure"); };
+    const before = DB.get("meta", "backupState")?.lastExportAt || 0;
+    await doExport();
+    const failedToast = document.querySelector("#toast")?.textContent || "";
+    DB.photoAll = async () => [{ id: "bad-photo", data: "data:text/html;base64,PHNjcmlwdD4=" }];
+    await doExport();
+    const invalidToast = document.querySelector("#toast")?.textContent || "";
+    DB.photoAll = original;
+    const after = DB.get("meta", "backupState")?.lastExportAt || 0;
+    const filter = Object.fromEntries(LOCAL_ONLY_META.map(id => [id, backupAllowed("meta", { id })]));
+    return { failedToast, invalidToast, before, after, filter, settingsAllowed: backupAllowed("meta", { id: "settings" }) };
+  });
+  assert.match(backupGuard.failedToast, /读取本机照片失败/);
+  assert.match(backupGuard.invalidToast, /照片数据损坏/);
+  assert.equal(backupGuard.after, backupGuard.before);
+  assert.ok(Object.values(backupGuard.filter).every(v => v === false));
+  assert.equal(backupGuard.settingsAllowed, true);
+
+  const syncGuard = await page.evaluate(async () => {
+    const original = DB.flush; DB.flush = async () => { throw new Error("flush failed"); };
+    let err = "";
+    try {
+      await applyRemoteDocsToLocal({ docs: { todos: [{ id: "remote-flush", subj: "math", title: "远程任务", date: today(), done: false, createdAt: 1, updatedAt: 2 }] } }, { lastPush: 0, conflicts: [] });
+    } catch (e) { err = String(e.message || e); }
+    DB.flush = original;
+    return { err };
+  });
+  assert.match(syncGuard.err, /flush failed/);
+  assert.deepEqual(errors, []);
+  await context.close();
+}
+
+// ---------- Reports, device info, backup state ----------
+{
+  const { context, page, errors } = await openPage();
   const reportData = await page.evaluate(async () => {
     const d = today();
     await DB.put("sessions", { id: "p4-report-s", subj: "math", date: d, minutes: 60, startedAt: 1, createdAt: 1, updatedAt: 1 });
