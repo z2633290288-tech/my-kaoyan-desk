@@ -100,7 +100,36 @@ assert.equal(persisted.stage, 4);
 assert.equal(persisted.logs, 6);
 assert.match(persisted.back, /重要极限/);
 
+await page.evaluate(() => { ui.view = "qbank"; ui.qbankTab = "cardHistory"; render(); });
+assert.match(await page.locator("#main").textContent(), /卡片复习历史/);
+assert.match(await page.locator("#main").textContent(), /重要极限是什么/);
+
+await page.evaluate(async () => {
+  DB.put("cards", { id: "card2", subj: "math", kind: "concept", chapter: "函数、极限与连续", kp: "连续性", front: "第二张卡片", back: "第二张答案", createdAt: Date.now(), updatedAt: Date.now() });
+  await DB.flush(); const c = cardById("card2"); cardEnsureReview(c); await DB.flush();
+  ui.view = "qbank"; ui.qbankTab = "cards"; ui.cardRandomId = ""; render();
+});
+await page.locator('[data-act="cardStart"][data-v="sequence"]').click();
+assert.equal(await page.evaluate(() => ui.cardRun.ids.length), 2);
+assert.match(await page.locator("#main").textContent(), /1 \/ 2/);
+await page.locator('[data-act="cardNext"]').click();
+assert.equal(await page.evaluate(() => ui.cardRun.index), 1);
+await page.locator('[data-act="cardPrev"]').click();
+assert.equal(await page.evaluate(() => ui.cardRun.index), 0);
+await page.locator('[data-act="cardFlip"]').first().click();
+assert.equal(await page.evaluate(() => document.querySelector(".flip-card")?.classList.contains("flipped")), true);
+await page.locator('[data-act="cardRunEnd"]').click();
+
+await page.locator("#cFilterMastery").selectOption("open");
+await page.waitForTimeout(100);
+const openCards = await page.locator("#main").textContent();
+assert.match(openCards, /第二张卡片/);
+assert.doesNotMatch(openCards, /重要极限是什么/);
+
+await page.locator("#cFilterMastery").selectOption("all");
+await page.waitForTimeout(100);
 await page.evaluate(() => { ui.view = "qbank"; ui.qbankTab = "cards"; render(); });
+await page.locator('[data-act="cardDel"]').first().click();
 await page.locator('[data-act="cardDel"]').first().click();
 assert.equal(await page.evaluate(() => allCards().length), 0);
 assert.deepEqual(errors, []);

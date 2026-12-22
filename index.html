@@ -692,6 +692,15 @@ html.dark body{background-image:radial-gradient(rgba(255,255,255,.08) 1px,transp
 html.dark .topnav{background:color-mix(in srgb,var(--paper) 92%,transparent)}
 html.dark .mnote{background:#272733}
 html.dark .sheet{background:#242631}
+.flip-card{perspective:1200px;cursor:pointer;margin:10px 0}
+.flip-inner{position:relative;min-height:210px;transform-style:preserve-3d;transition:transform .45s ease}
+.flip-card.flipped .flip-inner{transform:rotateY(180deg)}
+.flip-face{position:absolute;inset:0;backface-visibility:hidden;-webkit-backface-visibility:hidden;border:1.5px solid var(--ink);border-radius:14px;background:var(--card);padding:16px;display:flex;flex-direction:column;justify-content:center;box-shadow:3px 3px 0 var(--bs)}
+.flip-back{transform:rotateY(180deg)}
+.flip-face .card-head{margin-bottom:6px}
+.flip-face .flip-body{font-size:1.05rem;line-height:1.55;white-space:pre-wrap}
+.flip-face .flip-tip{font-size:.75rem;color:var(--muted);margin-top:10px}
+@media (prefers-reduced-motion:reduce){.flip-inner{transition:none}}
 </style>
 
 <div class="backdrop" id="backdrop"><div class="ph"></div></div>
@@ -1435,7 +1444,7 @@ const VIEWS = [
   ["home","总览"],["focus","专注"],["today","今日"],["progress","进度"],["kb","知识库"],["qbank","题库"],["mistakes","错题本"],["report","周报"],["stats","统计"],["plan","规划"],["exams","套卷"],["materials","资料"],["graph","图谱"],["school","院校"],["summary","总结"],["setup","设置"],["notices","通知"],
 ];
 const VIEW_KEYS = VIEWS.map(v => v[0]);
-const ui = { view: "home", kbSubj: "math", kbFilter: "all", kbQuery: "", open: new Set(), mf: { subj: "all", state: "open", reason: "all", chapter: "all", kp: "all", mastery: "all" }, examSubj: "math", draft: null, sheet: null, confirm: null, taskFilter: { state: "all", subj: "all" }, matTab: "materials", noteQuery: "", notifFilter: "all", reportPeriod: "week", repDay: "", repMonth: "", qbankTab: "bank", qf: { subj: "all", chapter: "all", difficulty: "all", type: "all", query: "" }, qwFilter: "open", qwSubj: "all", qwChapter: "all", qwQuery: "", qfavoriteQuery: "", qrevSubj: "all", qrevFrom: "", qrevTo: "", cf: { subj: "all", chapter: "all", kind: "all", query: "" }, cardRandomId: "", quizResultId: "", quizConfirm: false };
+const ui = { view: "home", kbSubj: "math", kbFilter: "all", kbQuery: "", open: new Set(), mf: { subj: "all", state: "open", reason: "all", chapter: "all", kp: "all", mastery: "all" }, examSubj: "math", draft: null, sheet: null, confirm: null, taskFilter: { state: "all", subj: "all" }, matTab: "materials", noteQuery: "", notifFilter: "all", reportPeriod: "week", repDay: "", repMonth: "", qbankTab: "bank", qf: { subj: "all", chapter: "all", difficulty: "all", type: "all", query: "" }, qwFilter: "open", qwSubj: "all", qwChapter: "all", qwQuery: "", qfavoriteQuery: "", qrevSubj: "all", qrevFrom: "", qrevTo: "", cf: { subj: "all", chapter: "all", kind: "all", mastery: "all", query: "" }, cardFlip: new Set(), cardRun: null, cHisSubj: "all", cHisFrom: "", cHisTo: "", cardRandomId: "", quizResultId: "", quizConfirm: false };
 const ALIAS = { todo: "today", review: "today" };
 function go(v) { v = ALIAS[v] || v; if (!VIEW_KEYS.includes(v) && v !== "more") v = "home"; ui.view = v; try { if (location.hash !== "#" + v) history.replaceState(null, "", "#" + v); } catch (e) {} render(); window.scrollTo(0, 0); }
 window.addEventListener("hashchange", () => { let h = location.hash.slice(1); h = ALIAS[h] || h; if (h && h !== ui.view) { ui.view = VIEW_KEYS.includes(h) || h === "more" ? h : "home"; render(); window.scrollTo(0, 0); } });
@@ -2049,10 +2058,29 @@ function cardReviewRate(id, rating, force) {
   else if (rating === 2) { stage = 2; days = 7; }
   else { stage = oldStage >= 3 ? 4 : 3; days = stage >= 4 ? 30 : 15; }
   c.reviewStage = stage; c.nextReview = addDays(today(), days); c.lastReview = today(); c.lastReviewResult = rating;
+  c.mastered = rating === 3;
   c.reviewLog = Array.isArray(c.reviewLog) ? c.reviewLog : [];
   c.reviewLog.push({ d: today(), rating, stage, next: c.nextReview, front: c.front, subj: c.subj, chapter: c.chapter || "" });
   c.updatedAt = Date.now(); DB.put("cards", c);
   return true;
+}
+function cardLogs() {
+  return allCards().flatMap(c => (Array.isArray(c.reviewLog) ? c.reviewLog : []).map(l => ({ ...l, cardId: c.id, front: l.front || c.front, subj: l.subj || c.subj, chapter: l.chapter || c.chapter || "" }))).sort((a, b) => String(b.d).localeCompare(String(a.d)) || ((b.stage || 0) - (a.stage || 0)));
+}
+function cardStats() {
+  const all = allCards(), logs = cardLogs(), days = new Set(logs.map(l => l.d).filter(Boolean));
+  let streak = 0, d = today(); if (!days.has(d) && days.has(addDays(d, -1))) d = addDays(d, -1);
+  while (days.has(d)) { streak++; d = addDays(d, -1); }
+  const bySubj = {}; SK.forEach(s => bySubj[s] = { total: 0, mastered: 0 });
+  for (const c of all) if (bySubj[c.subj]) { bySubj[c.subj].total++; if (c.mastered) bySubj[c.subj].mastered++; }
+  return { total: all.length, due: cardDue().length, mastered: all.filter(c => c.mastered).length, reviewedToday: all.filter(c => (c.reviewLog || []).some(l => l.d === today())).length, streak, bySubj };
+}
+function startCardRun(mode) {
+  let cs = allCards().filter(c => cardFilterMatch(c, ui.cf));
+  if (mode === "unmastered") cs = cs.filter(c => !c.mastered);
+  if (mode === "random") cs.sort(() => Math.random() - .5);
+  if (!cs.length) { toast("没有符合条件的卡片"); return; }
+  ui.cardRun = { ids: cs.map(c => c.id), index: 0, mode }; ui.qbankTab = "cards"; render();
 }
 function startQuizWithQuestions(qs, mode, title) {
   for (const s of DB.raw("quiz")) if (!s.submitted && !s.abandoned && !s.deleted) DB.put("quiz", { ...s, abandoned: true, updatedAt: Date.now() });
@@ -2102,10 +2130,10 @@ function sheetQuestion(q) {
 function vQBank() {
   const tab = ui.qbankTab || "bank";
   const reviewCount = qReviewDue().length;
-  const tabs = [["bank", "题库"], ["review", "智能复习" + (reviewCount ? " (" + reviewCount + ")" : "")], ["cards", "记忆卡片"], ["quiz", "刷题"], ["wrong", "错题"], ["favorites", "收藏"], ["stats", "统计"]];
+  const tabs = [["bank", "题库"], ["review", "智能复习" + (reviewCount ? " (" + reviewCount + ")" : "")], ["cards", "记忆卡片"], ["cardHistory", "卡片历史"], ["quiz", "刷题"], ["wrong", "错题"], ["favorites", "收藏"], ["stats", "统计"]];
   return '<div class="page-head"><div><div class="eyebrow">QUESTION BANK · 题库</div><h1>题库与刷题</h1><p class="muted small">四科独立题库、答题判分、错题记录和练习统计。</p></div></div>' +
     '<div class="seg" style="margin-bottom:12px">' + tabs.map(([k, n]) => '<button class="' + (tab === k ? "on" : "") + '" data-act="qTab" data-v="' + k + '">' + n + "</button>").join("") + '</div>' +
-    (tab === "quiz" ? qQuizView() : tab === "review" ? qReviewView() : tab === "cards" ? vCardsView() : tab === "wrong" ? qWrongView() : tab === "favorites" ? qFavoritesView() : tab === "stats" ? qStatsView() : qBankListView());
+    (tab === "quiz" ? qQuizView() : tab === "review" ? qReviewView() : tab === "cards" ? vCardsView() : tab === "cardHistory" ? vCardHistoryView() : tab === "wrong" ? qWrongView() : tab === "favorites" ? qFavoritesView() : tab === "stats" ? qStatsView() : qBankListView());
 }
 function qBankListView() {
   const c = qCounts(), f = ui.qf, list = qFiltered();
@@ -2234,24 +2262,41 @@ function cardFilterMatch(c, f) {
 }
 function cardStudyHTML(card) {
   if (!card) return "";
-  return '<div class="card"><div class="card-head"><h2>' + esc(card.front) + '</h2><span class="small muted">' + cardKindName(card.kind) + " · " + SUBJ[card.subj].name + '</span></div>' +
-    '<div class="small muted">' + (card.chapter ? esc(card.chapter) : "未分章节") + (card.kp ? " · " + esc(card.kp) : "") + " · " + (card.reviewStage || 0) + " 轮" + (card.nextReview ? " · 下次 " + esc(card.nextReview) : "") + '</div>' +
-    '<details class="fold"><summary class="small muted">查看背面答案</summary><div class="small" style="white-space:pre-wrap;margin-top:6px">' + esc(card.back || "暂无答案") + "</div></details>" +
+  const flipped = ui.cardFlip && ui.cardFlip.has(card.id);
+  return '<div class="card"><div class="card-head"><h2>记忆卡片</h2><span class="small muted">' + cardKindName(card.kind) + " · " + SUBJ[card.subj].name + '</span></div>' +
+    '<div class="small muted">' + (card.chapter ? esc(card.chapter) : "未分章节") + (card.kp ? " · " + esc(card.kp) : "") + " · " + (card.reviewStage || 0) + " 轮" + (card.nextReview ? " · 下次 " + esc(card.nextReview) : "") + (card.mastered ? " · 已掌握" : "") + '</div>' +
+    '<div class="flip-card' + (flipped ? " flipped" : "") + '" data-act="cardFlip" data-id="' + esc(card.id) + '" role="button" tabindex="0" aria-label="翻转记忆卡片"><div class="flip-inner">' +
+      '<div class="flip-face flip-front"><div class="card-head"><h2>正面问题</h2></div><div class="flip-body">' + esc(card.front) + '</div><div class="flip-tip">点击翻转查看背面答案</div></div>' +
+      '<div class="flip-face flip-back"><div class="card-head"><h2>背面答案</h2></div><div class="flip-body">' + esc(card.back || "暂无答案") + '</div><div class="flip-tip">点击返回正面</div></div>' +
+    '</div></div>' +
     '<div class="row" style="margin-top:8px;flex-wrap:wrap">' + QREV_NAMES.map((name, i) => '<button class="btn sm ' + (i === 3 ? "pri" : "") + '" data-act="cardReviewRate" data-id="' + esc(card.id) + '" data-v="' + i + '">' + name + "</button>").join("") + "</div></div>";
 }
 function vCardsView() {
   const all = allCards(), due = cardDue(), f = ui.cf;
-  const list = all.filter(c => cardFilterMatch(c, f));
+  const list = all.filter(c => cardFilterMatch(c, f) && (f.mastery === "all" || (f.mastery === "mastered" ? c.mastered : !c.mastered)));
+  const st = cardStats();
+  const run = ui.cardRun && ui.cardRun.ids && ui.cardRun.ids.length ? cardById(ui.cardRun.ids[ui.cardRun.index]) : null;
   const subjOpts = '<option value="all">全部科目</option>' + SK.map(s => '<option value="' + s + '"' + (f.subj === s ? " selected" : "") + ">" + SUBJ[s].name + "</option>").join("");
   const chapterOpts = '<option value="all">全部章节</option>' + qChaptersFor(f.subj).map(x => '<option value="' + esc(x) + '"' + (f.chapter === x ? " selected" : "") + ">" + esc(x) + "</option>").join("");
   const kindOpts = '<option value="all">全部类型</option>' + CARD_KINDS.map(([k, n]) => '<option value="' + k + '"' + (f.kind === k ? " selected" : "") + ">" + n + "</option>").join("");
+  const masteryOpts = [["all", "全部掌握状态"], ["open", "未掌握"], ["mastered", "已掌握"]].map(([k, n]) => '<option value="' + k + '"' + (f.mastery === k ? " selected" : "") + ">" + n + "</option>").join("");
   const random = ui.cardRandomId ? cardById(ui.cardRandomId) : null;
-  return '<div class="card"><div class="card-head"><h2>记忆卡片</h2><button class="btn pri sm" data-act="cardAdd">添加卡片</button></div><div class="row small" style="gap:12px"><span>全部 <b class="num">' + all.length + '</b></span><span>今日到期 <b class="num">' + due.length + '</b></span><span>计划中 <b class="num">' + all.filter(c => c.nextReview).length + '</b></span><button class="btn sm" data-act="cardRandom">随机抽卡</button></div><p class="small muted" style="margin:0">记忆卡片独立于题库，支持公式、概念、定义和易错点；新建后自动进入间隔复习。</p></div>' +
-    (random ? '<div class="card" style="border-color:var(--b)"><div class="card-head"><h2>随机抽卡</h2><button class="btn sm" data-act="cardRandom">换一张</button></div>' + cardStudyHTML(random) + "</div>" : "") +
-    (due.filter(c => c.id !== (random && random.id)).map(c => cardStudyHTML(c)).join("") || (all.length ? "" : '<div class="card empty">还没有记忆卡片。先添加一张公式、概念或易错点卡片。</div>')) +
-    '<div class="card"><div class="card-head"><h2>全部卡片</h2></div><div class="grid g2" style="gap:8px"><label class="f"><span>搜索</span><input id="cSearch" value="' + esc(f.query) + '" placeholder="正面、背面、章节、知识点"></label><label class="f"><span>科目</span><select id="cFilterSubj">' + subjOpts + '</select></label><label class="f"><span>章节</span><select id="cFilterChapter">' + chapterOpts + '</select></label><label class="f"><span>类型</span><select id="cFilterKind">' + kindOpts + '</select></label></div>' +
+  return '<div class="card"><div class="card-head"><h2>记忆卡片</h2><button class="btn pri sm" data-act="cardAdd">添加卡片</button></div><div class="row small" style="gap:12px"><span>全部 <b class="num">' + st.total + '</b></span><span>今日到期 <b class="num">' + st.due + '</b></span><span>已掌握 <b class="num">' + st.mastered + '</b></span><span>今日已学 <b class="num">' + st.reviewedToday + '</b></span><span>连续 <b class="num">' + st.streak + '</b> 天</span></div>' +
+    '<div class="row" style="margin-top:10px;flex-wrap:wrap"><button class="btn sm" data-act="cardStart" data-v="sequence">顺序学习</button><button class="btn sm" data-act="cardStart" data-v="random">随机学习</button><button class="btn sm" data-act="cardStart" data-v="unmastered">只学未掌握</button><button class="btn sm" data-act="cardRandom">随机抽卡</button></div><p class="small muted" style="margin:0">记忆卡片独立于题库，支持公式、概念、定义和易错点；新建后自动进入间隔复习。</p></div>' +
+    (run ? '<div class="card" style="border-color:var(--b)"><div class="card-head"><h2>连续学习 · ' + (ui.cardRun.index + 1) + " / " + ui.cardRun.ids.length + '</h2><button class="btn sm" data-act="cardRunEnd">结束学习</button></div>' + cardStudyHTML(run) + '<div class="row" style="margin-top:8px"><button class="btn" data-act="cardPrev"' + (ui.cardRun.index <= 0 ? " disabled" : "") + '>上一张</button><button class="btn" data-act="cardNext"' + (ui.cardRun.index >= ui.cardRun.ids.length - 1 ? " disabled" : "") + '>下一张</button></div></div>' : "") +
+    (!run && random ? '<div class="card" style="border-color:var(--b)"><div class="card-head"><h2>随机抽卡</h2><button class="btn sm" data-act="cardRandom">换一张</button></div>' + cardStudyHTML(random) + "</div>" : "") +
+    (!run && due.length ? due.filter(c => c.id !== (random && random.id)).map(c => cardStudyHTML(c)).join("") : "") +
+    (!run && !all.length ? '<div class="card empty">还没有记忆卡片。先添加一张公式、概念或易错点卡片。</div>' : "") +
+    '<div class="card"><div class="card-head"><h2>四科卡片掌握率</h2></div>' + SK.map(s => { const v = st.bySubj[s] || { total: 0, mastered: 0 }; return '<div class="li"><span class="grow">' + SUBJ[s].name + '</span><span class="num">' + v.mastered + " / " + v.total + "（" + Math.round(v.mastered / (v.total || 1) * 100) + "%）</span></div>"; }).join("") + "</div>" +
+    '<div class="card"><div class="card-head"><h2>全部卡片</h2></div><div class="grid g2" style="gap:8px"><label class="f"><span>搜索</span><input id="cSearch" value="' + esc(f.query) + '" placeholder="正面、背面、章节、知识点"></label><label class="f"><span>科目</span><select id="cFilterSubj">' + subjOpts + '</select></label><label class="f"><span>章节</span><select id="cFilterChapter">' + chapterOpts + '</select></label><label class="f"><span>类型</span><select id="cFilterKind">' + kindOpts + '</select></label><label class="f"><span>掌握状态</span><select id="cFilterMastery">' + masteryOpts + '</select></label></div>' +
       (list.length ? list.map(c => '<div class="li"><div class="grow"><div class="t">' + esc(c.front.slice(0, 100)) + '</div><div class="small muted">' + SUBJ[c.subj].name + " · " + cardKindName(c.kind) + (c.chapter ? " · " + esc(c.chapter) : "") + (c.nextReview ? " · 下次 " + esc(c.nextReview) : "") + '</div></div><button class="btn sm" data-act="cardEdit" data-id="' + esc(c.id) + '">编辑</button><button class="btn sm" data-act="cardStudy" data-id="' + esc(c.id) + '">看卡</button><button class="btn sm danger" data-act="cardDel" data-id="' + esc(c.id) + '">删除</button></div>').join("") : '<div class="empty">没有符合条件的卡片。</div>') +
     "</div>";
+}
+function vCardHistoryView() {
+  const logs = cardLogs().filter(l => (ui.cHisSubj === "all" || l.subj === ui.cHisSubj) && (!ui.cHisFrom || String(l.d) >= ui.cHisFrom) && (!ui.cHisTo || String(l.d) <= ui.cHisTo));
+  const subjOpts = '<option value="all">全部科目</option>' + SK.map(s => '<option value="' + s + '"' + (ui.cHisSubj === s ? " selected" : "") + ">" + SUBJ[s].name + "</option>").join("");
+  return '<div class="card"><div class="card-head"><h2>卡片复习历史</h2><span class="small muted">共 ' + logs.length + ' 条</span></div><div class="grid g2" style="gap:8px"><label class="f"><span>科目</span><select id="cHisSubj">' + subjOpts + '</select></label><label class="f"><span>开始日期</span><input type="date" id="cHisFrom" value="' + esc(ui.cHisFrom) + '"></label><label class="f"><span>结束日期</span><input type="date" id="cHisTo" value="' + esc(ui.cHisTo) + '"></label></div>' +
+    (logs.length ? logs.slice(0, 100).map(l => '<div class="li"><div class="grow"><div class="t">' + esc(String(l.front || "").slice(0, 90)) + '</div><div class="small muted">' + SUBJ[l.subj]?.name + (l.chapter ? " · " + esc(l.chapter) : "") + " · " + esc(l.d || "") + '</div></div><span class="small muted">' + (QREV_NAMES[l.rating] || "") + " · " + (l.stage || 0) + " 轮</span></div>").join("") : '<div class="empty">没有符合条件的卡片复习历史。</div>') + "</div>";
 }
 
 /* ====================== 组件 ====================== */
@@ -3873,6 +3918,11 @@ document.addEventListener("click", async e => {
     case "notifDel": { const items = notifItems(); const n = items.find(x => x.id === id); if (!n) break; saveNotifItems(items.filter(x => x.id !== id)); render(); toastUndo("通知已删除", () => { const cur = notifItems(); cur.push(n); saveNotifItems(cur); render(); }); break; }
     case "notifClear": { const old = notifItems(); saveNotifItems([]); render(); toastUndo("通知已清理", () => { saveNotifItems(old); render(); }); break; }
     case "storageReport": { const photos = await DB.photoAll(); const chars = photos.reduce((a, p) => a + ((p && p.data) || "").length, 0); const records = DB.cols.reduce((a, c) => a + DB.raw(c).length, 0); openSheet(sheetHead("存储占用") + '<div class="small">照片 ' + photos.length + ' 张，约 ' + (chars / 1024 / 1024).toFixed(2) + ' MB；记录约 ' + records + ' 条。</div><p class="small muted">按本机 data URL 字符数估算，实际占用可能略有差异。清理前请先导出备份；旧版本编辑错题留下的照片可能仍占用空间。</p><button class="btn" data-act="close" style="width:100%">关闭</button>'); break; }
+    case "cardFlip": { if (ui.cardFlip.has(id)) ui.cardFlip.delete(id); else ui.cardFlip.add(id); render(); break; }
+    case "cardStart": startCardRun(el.dataset.v || "sequence"); break;
+    case "cardPrev": { if (!ui.cardRun) break; ui.cardRun.index = Math.max(0, ui.cardRun.index - 1); ui.cardFlip.clear(); render(); break; }
+    case "cardNext": { if (!ui.cardRun) break; ui.cardRun.index = Math.min(ui.cardRun.ids.length - 1, ui.cardRun.index + 1); ui.cardFlip.clear(); render(); break; }
+    case "cardRunEnd": ui.cardRun = null; render(); break;
     case "cardAdd": sheetCard(); break;
     case "cardEdit": { const c = cardById(id); if (c) sheetCard(c); break; }
     case "cardSave": {
@@ -3982,6 +4032,10 @@ document.addEventListener("change", e => {
   if (e.target.id === "cFilterSubj") { ui.cf.subj = e.target.value; ui.cf.chapter = "all"; render(); }
   if (e.target.id === "cFilterChapter") { ui.cf.chapter = e.target.value; render(); }
   if (e.target.id === "cFilterKind") { ui.cf.kind = e.target.value; render(); }
+  if (e.target.id === "cFilterMastery") { ui.cf.mastery = e.target.value; render(); }
+  if (e.target.id === "cHisSubj") { ui.cHisSubj = e.target.value; render(); }
+  if (e.target.id === "cHisFrom") { ui.cHisFrom = e.target.value; render(); }
+  if (e.target.id === "cHisTo") { ui.cHisTo = e.target.value; render(); }
 });
 document.addEventListener("focusin", e => {
   if (!matchMedia("(max-width:860px)").matches || !/^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName)) return;
