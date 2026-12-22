@@ -181,6 +181,40 @@ const intervals = await page.evaluate(async () => {
 assert.deepEqual(intervals.map(x => x.days), [1, 3, 7, 15, 30]);
 assert.deepEqual(intervals.map(x => x.stage), [0, 1, 2, 3, 4]);
 
+const reviewSnapshot = await page.evaluate(() => {
+  const q = questionById("qrev"); q.stem = "复习卡片修改后"; q.updatedAt = Date.now(); DB.put("questions", q);
+  return qReviewView();
+});
+assert.match(reviewSnapshot, /复习卡片：重要极限/);
+assert.doesNotMatch(reviewSnapshot, /复习卡片修改后/);
+
+const completionRate = await page.evaluate(() => qReviewView());
+assert.match(completionRate, /今日完成率/);
+assert.match(completionRate, /100%/);
+
+const historyBounds = await page.evaluate(() => {
+  ui.qrevFrom = addDays(today(), 1); ui.qrevTo = ""; render(); const future = document.querySelector("#main").textContent;
+  ui.qrevFrom = addDays(today(), -1); ui.qrevTo = addDays(today(), -1); render(); const past = document.querySelector("#main").textContent;
+  ui.qrevFrom = today(); ui.qrevTo = today(); render(); const current = document.querySelector("#main").textContent;
+  ui.qrevFrom = ""; ui.qrevTo = ""; render();
+  return { future, past, current };
+});
+assert.doesNotMatch(historyBounds.future, /复习卡片：重要极限/);
+assert.doesNotMatch(historyBounds.past, /复习卡片：重要极限/);
+assert.match(historyBounds.current, /复习卡片：重要极限/);
+
+const logRetention = await page.evaluate(async () => {
+  DB.put("questions", { id: "qlog", subj: "math", type: "fill", chapter: "函数、极限与连续", kp: "极限计算", difficulty: "basic", stem: "日志保留题", options: [], answer: "1", analysis: "", source: "自编题", favorite: true, createdAt: Date.now(), updatedAt: Date.now() });
+  await DB.flush();
+  const q = questionById("qlog"); q.reviewLog = Array.from({ length: 30 }, () => ({ d: "2020-01-01", rating: 0, stage: 0, stem: q.stem }));
+  DB.put("questions", q); await DB.flush();
+  qReviewRate("qlog", 1, true); await DB.flush();
+  const len = questionById("qlog").reviewLog.length;
+  DB.del("questions", "qlog"); await DB.flush();
+  return len;
+});
+assert.equal(logRetention, 31);
+
 const dualSource = await page.evaluate(() => {
   const q = allQuestions()[0]; q.favorite = false; qReviewSetSource(q, "favorite", false);
   return { sources: q.reviewSources || [], next: q.nextReview || "" };

@@ -2022,8 +2022,7 @@ function qReviewRate(id, rating, force) {
   else { stage = oldStage >= 3 ? 4 : 3; days = stage >= 4 ? 30 : 15; }
   q.reviewStage = stage; q.nextReview = addDays(today(), days); q.lastReview = today(); q.lastReviewResult = rating;
   q.reviewLog = Array.isArray(q.reviewLog) ? q.reviewLog : [];
-  q.reviewLog.push({ d: today(), rating, stage, next: q.nextReview });
-  if (q.reviewLog.length > 30) q.reviewLog = q.reviewLog.slice(-30);
+  q.reviewLog.push({ d: today(), rating, stage, next: q.nextReview, stem: q.stem, subj: q.subj, chapter: q.chapter || "" });
   q.updatedAt = Date.now(); DB.put("questions", q);
   const w = DB.get("qWrong", q.id);
   if (w) { w.mastered = rating === 3; w.updatedAt = Date.now(); DB.put("qWrong", w); }
@@ -2170,7 +2169,7 @@ function qReviewView() {
   const all = allQuestions(), due = qReviewDue(), scheduled = all.filter(q => q.nextReview);
   const t = today(); const upcoming = [];
   for (let i = 1; i <= 7; i++) { const d = addDays(t, i); upcoming.push([d, scheduled.filter(q => q.nextReview === d).length]); }
-  const logs = all.flatMap(q => (Array.isArray(q.reviewLog) ? q.reviewLog : []).map(l => ({ ...l, qid: q.id, stem: q.stem, subj: q.subj }))).sort((a, b) => String(b.d).localeCompare(String(a.d)) || ((b.stage || 0) - (a.stage || 0)));
+  const logs = all.flatMap(q => (Array.isArray(q.reviewLog) ? q.reviewLog : []).map(l => ({ ...l, qid: q.id, stem: l.stem || q.stem, subj: l.subj || q.subj }))).sort((a, b) => String(b.d).localeCompare(String(a.d)) || ((b.stage || 0) - (a.stage || 0)));
   const history = logs.filter(l => (ui.qrevSubj === "all" || l.subj === ui.qrevSubj) && (!ui.qrevFrom || String(l.d) >= ui.qrevFrom) && (!ui.qrevTo || String(l.d) <= ui.qrevTo)).slice(0, 50);
   const reviewedToday = all.filter(q => (Array.isArray(q.reviewLog) ? q.reviewLog : []).some(l => l.d === today())).length;
   const completion = reviewedToday + due.length ? Math.round(reviewedToday / (reviewedToday + due.length) * 100) : 0;
