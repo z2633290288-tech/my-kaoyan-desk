@@ -111,6 +111,9 @@ jobs:
       - name: Phase 5 knowledge final tests
         env: { PLAYWRIGHT_CHANNEL: chrome }
         run: node tests/phase5-knowledge-final.test.mjs
+      - name: Phase 5 electronic course tests
+        env: { PLAYWRIGHT_CHANNEL: chrome }
+        run: node tests/phase5-electronic-course.test.mjs
   rust:
     runs-on: ubuntu-latest
     timeout-minutes: 30
