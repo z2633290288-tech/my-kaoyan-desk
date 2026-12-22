@@ -86,13 +86,28 @@ const failure = await page.evaluate(async () => {
   let flushError = "";
   try { await DB.flush(); } catch (e) { flushError = String(e.message || e); }
   window.__failWrites = false;
-  return { writeError, flushError, persistent: DB.persistent, banner: document.getElementById("storage-warning")?.textContent || "", stored: window.__store.has("docs|todos/b") };
+  return { writeError, flushError, persistent: DB.persistent, banner: document.getElementById("storage-warning")?.textContent || "", stored: window.__store.has("docs|todos/b"), memory: DB.get("todos", "b") };
 });
 assert.equal(failure.writeError, "disk full");
 assert.equal(failure.flushError, "disk full");
 assert.equal(failure.persistent, false);
 assert.match(failure.banner, /本机数据库读写失败/);
 assert.equal(failure.stored, false);
+assert.equal(failure.memory, null);
+
+const updateRollback = await page.evaluate(async () => {
+  window.__failWrites = false;
+  await DB.put("todos", { id: "c", title: "good", subj: "math", date: today(), done: false });
+  await DB.flush();
+  const x = DB.get("todos", "c"); x.title = "bad";
+  window.__failWrites = true;
+  let err = "";
+  try { await DB.put("todos", x); } catch (e) { err = String(e.message || e); }
+  window.__failWrites = false;
+  return { err, title: DB.get("todos", "c")?.title || "" };
+});
+assert.equal(updateRollback.err, "disk full");
+assert.equal(updateRollback.title, "good");
 
 const rollback = await page.evaluate(async () => {
   const original = DB.importAll;

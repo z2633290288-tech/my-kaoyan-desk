@@ -19,6 +19,9 @@ const MAX_PHOTO_ITEM_BYTES: usize = 13 * 1024 * 1024;
 const MAX_PHOTO_DATA_CHARS: usize = 12 * 1024 * 1024;
 const MAX_BATCH_ITEMS: usize = 55_000;
 const MAX_BATCH_BYTES: usize = 256 * 1024 * 1024;
+const LIST_PAGE_DEFAULT: u32 = 1_000;
+const LIST_PAGE_MAX: u32 = 5_000;
+const MAX_EXPORT_BYTES: usize = 64 * 1024 * 1024;
 
 fn valid_record_id(id: &str) -> bool {
     let len = id.chars().count();
@@ -236,16 +239,32 @@ fn import_items(state: State<'_, Store>, items: Vec<(String, String, String)>) -
     Ok(())
 }
 
+fn list_items_page(
+    db: &Connection,
+    bucket: &str,
+    offset: u32,
+    limit: u32,
+) -> rusqlite::Result<Vec<String>> {
+    let mut stmt =
+        db.prepare("SELECT item FROM items WHERE bucket=?1 ORDER BY rowid LIMIT ?2 OFFSET ?3")?;
+    let rows = stmt.query_map(params![bucket, limit, offset], |row| row.get(0))?;
+    rows.collect::<rusqlite::Result<_>>()
+}
+
 #[tauri::command]
-fn list_items(state: State<'_, Store>, bucket: String) -> Reply<Vec<String>> {
+fn list_items(
+    state: State<'_, Store>,
+    bucket: String,
+    offset: Option<u32>,
+    limit: Option<u32>,
+) -> Reply<Vec<String>> {
     if !matches!(bucket.as_str(), "docs" | "photos") {
         return Err("Invalid bucket".into());
     }
+    let offset = offset.unwrap_or(0);
+    let limit = limit.unwrap_or(LIST_PAGE_DEFAULT).min(LIST_PAGE_MAX);
     let db = state.0.lock().map_err(|_| "Database busy")?;
-    let mut stmt = db.prepare("SELECT item FROM items WHERE bucket=?1 ORDER BY rowid")
-        .map_err(|e| e.to_string())?;
-    let rows = stmt.query_map([bucket], |row| row.get(0)).map_err(|e| e.to_string())?;
-    rows.collect::<rusqlite::Result<_>>().map_err(|e| e.to_string())
+    list_items_page(&db, &bucket, offset, limit).map_err(|e| e.to_string())
 }
 
 #[tauri::command]
@@ -272,7 +291,14 @@ async fn export_file(name: String, content: String) -> Reply<bool> {
     if !matches!(ext,"pdf"|"html"|"json"|"png") || name.contains(['/', '\\', ':', '\0']) {
         return Err("Invalid export name".into());
     }
+    let max_bytes = if ext == "json" { MAX_BATCH_BYTES } else { MAX_EXPORT_BYTES };
+    if content.len() > (max_bytes / 3).saturating_mul(4).saturating_add(16) {
+        return Err("File too large".into());
+    }
     let bytes = STANDARD.decode(content).map_err(|_| "Invalid file data")?;
+    if bytes.len() > max_bytes {
+        return Err("File too large".into());
+    }
     let file = rfd::AsyncFileDialog::new().set_title("保存到电脑")
         .add_filter(ext.to_uppercase(), &[ext]).set_file_name(&name).save_file().await;
     let Some(file) = file else { return Ok(false) };
@@ -354,6 +380,33 @@ mod tests {
             huge,
         )];
         assert!(validate_import_items(&too_long_value).is_err());
+    }
+
+    #[test]
+    fn pages_items_in_stable_order() {
+        let path = std::env::temp_dir().join(format!(
+            "kaoyan-page-test-{}.sqlite",
+            std::process::id()
+        ));
+        let db = open_db(&path).unwrap();
+        for i in 0..5 {
+            store(
+                &db,
+                "docs",
+                &format!("todos/t{i}"),
+                &format!(r#"{{"col":"todos","data":{{"id":"t{i}"}}}}"#),
+            )
+            .unwrap();
+        }
+        let first = list_items_page(&db, "docs", 0, 2).unwrap();
+        let second = list_items_page(&db, "docs", 2, 2).unwrap();
+        let last = list_items_page(&db, "docs", 4, 2).unwrap();
+        assert_eq!(first.len(), 2);
+        assert_eq!(second.len(), 2);
+        assert_eq!(last.len(), 1);
+        assert_ne!(first[0], last[0]);
+        drop(db);
+        std::fs::remove_file(path).unwrap();
     }
 
     #[test]
