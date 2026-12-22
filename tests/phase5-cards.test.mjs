@@ -92,6 +92,25 @@ assert.equal(backupCheck.cards, 1);
 assert.equal(backupCheck.logs, 6);
 assert.ok(backupCheck.parsed >= 1);
 
+const restoreCycle = await page.evaluate(async () => {
+  const docs = {}; DB.cols.forEach(c => docs[c] = DB.raw(c).filter(o => backupAllowed(c, o)));
+  const backupText = JSON.stringify({ app: "kaoyan-desk", version: 1, exportedAt: new Date().toISOString(), docs, photos: [] });
+  const before = { cards: allCards().length, logs: cardLogs().length, front: allCards()[0]?.front || "", logFront: cardLogs()[0]?.front || "", stage: allCards()[0]?.reviewStage || 0 };
+  for (const c of DB.cols) for (const o of DB.raw(c)) if (!o.deleted) DB.del(c, o.id);
+  await DB.flush();
+  const cleared = { cards: allCards().length, logs: cardLogs().length };
+  await doImport(backupText); await DB.flush();
+  const after = { cards: allCards().length, logs: cardLogs().length, front: allCards()[0]?.front || "", logFront: cardLogs()[0]?.front || "", stage: allCards()[0]?.reviewStage || 0 };
+  return { before, cleared, after };
+});
+assert.equal(restoreCycle.cleared.cards, 0);
+assert.equal(restoreCycle.cleared.logs, 0);
+assert.equal(restoreCycle.after.cards, restoreCycle.before.cards);
+assert.equal(restoreCycle.after.logs, restoreCycle.before.logs);
+assert.equal(restoreCycle.after.front, restoreCycle.before.front);
+assert.equal(restoreCycle.after.logFront, restoreCycle.before.logFront);
+assert.equal(restoreCycle.after.stage, restoreCycle.before.stage);
+
 await page.reload();
 await page.waitForFunction(() => document.querySelector("#main")?.innerHTML.length > 50, null, { timeout: 15000 });
 await page.waitForTimeout(500);
@@ -142,6 +161,29 @@ await page.locator('[data-act="cardDel"]').first().click();
 assert.equal(await page.evaluate(() => allCards().length), 0);
 assert.ok(await page.evaluate(() => cardLogs().length >= 6));
 assert.ok(await page.evaluate(() => cardStats().streak >= 1));
+
+const migration = await page.evaluate(async () => {
+  const longId = "c" + "x".repeat(180);
+  DB.put("cards", { id: longId, subj: "math", kind: "concept", chapter: "函数、极限与连续", kp: "极限", front: "迁移卡片", back: "迁移答案", reviewLog: [{ d: "2020-01-01", rating: 0, stage: 0, next: "2020-01-02" }, { d: "2020-01-02", rating: 1, stage: 1, next: "2020-01-05" }], createdAt: Date.now(), updatedAt: Date.now() });
+  await DB.flush();
+  const before = cardLogs().length;
+  await ensureCardReviewLogs(); await DB.flush();
+  const after1 = cardLogs().length;
+  const c = cardById(longId);
+  await ensureCardReviewLogs(); await DB.flush();
+  const after2 = cardLogs().length;
+  const logs = cardLogs().filter(l => l.cardId === longId);
+  const maxId = Math.max(0, ...logs.map(l => l.id.length));
+  const oldGone = !c.reviewLog;
+  DB.del("cards", longId); await DB.flush();
+  return { before, after1, after2, oldGone, maxId, logs: logs.length, front: logs[0]?.front || "" };
+});
+assert.equal(migration.after1, migration.before + 2);
+assert.equal(migration.after2, migration.after1);
+assert.equal(migration.oldGone, true);
+assert.equal(migration.logs, 2);
+assert.ok(migration.maxId <= 128);
+assert.equal(migration.front, "迁移卡片");
 assert.deepEqual(errors, []);
 
 await browser.close();

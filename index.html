@@ -2049,15 +2049,22 @@ function cardEnsureReview(card) {
   card.updatedAt = Date.now(); DB.put("cards", card);
 }
 function ensureCardReviewPlans() { for (const c of allCards()) if (!c.nextReview) cardEnsureReview(c); }
-function ensureCardReviewLogs() {
+function shortHash(s) { let h = 2166136261; for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); } return (h >>> 0).toString(36); }
+async function ensureCardReviewLogs() {
+  const migrated = [];
   for (const c of allCards()) {
     if (!Array.isArray(c.reviewLog)) continue;
     c.reviewLog.forEach((l, i) => {
-      const id = "cl-" + c.id + "-m" + i;
-      if (!DB.get("cardReviewLogs", id)) DB.put("cardReviewLogs", { id, cardId: c.id, front: l.front || c.front || "", back: c.back || "", subj: l.subj || c.subj, chapter: l.chapter || c.chapter || "", kp: c.kp || "", kind: c.kind || "", d: l.d || today(), rating: l.rating, stage: l.stage || 0, next: l.next || "", createdAt: Date.now(), updatedAt: Date.now() });
+      const legacyId = "cl-" + c.id + "-m" + i;
+      const id = "cl-" + shortHash(c.id + "|" + i + "|" + (l.d || "") + "|" + (l.rating ?? "") + "|" + (l.next || "")) + "-m" + i;
+      if (!DB.get("cardReviewLogs", id) && !DB.get("cardReviewLogs", legacyId)) DB.put("cardReviewLogs", { id, cardId: c.id, front: l.front || c.front || "", back: c.back || "", subj: l.subj || c.subj, chapter: l.chapter || c.chapter || "", kp: c.kp || "", kind: c.kind || "", d: l.d || today(), rating: l.rating, stage: l.stage || 0, next: l.next || "", createdAt: Date.now(), updatedAt: Date.now() });
     });
-    delete c.reviewLog; c.updatedAt = Date.now(); DB.put("cards", c);
+    migrated.push(c);
   }
+  if (!migrated.length) return;
+  await DB.flush();
+  for (const c of migrated) { delete c.reviewLog; c.updatedAt = Date.now(); DB.put("cards", c); }
+  await DB.flush();
 }
 function cardReviewRate(id, rating, force) {
   const c = cardById(id); if (!c) return false;
@@ -3289,7 +3296,7 @@ async function doImport(text) {
   let parsed;
   try { parsed = validateBackup(data); } catch (e) { toast("备份文件未通过检查：" + (e && e.message ? e.message : "格式不正确")); return; }
   const current = {}; for (const col of DB.cols) current[col] = new Map(DB.raw(col).map(o => [o.id, o]));
-  const records = parsed.records.filter(r => { const cur = current[r.col].get(r.obj.id); return !cur || (r.obj.updatedAt || 0) > (cur.updatedAt || 0); });
+  const records = parsed.records.filter(r => { const cur = current[r.col].get(r.obj.id); return !cur || cur.deleted || (r.obj.updatedAt || 0) > (cur.updatedAt || 0); });
   try {
     await DB.importAll(records, parsed.photos);
     await DB.flush();
@@ -4067,7 +4074,7 @@ document.addEventListener("visibilitychange", () => { if (!document.hidden && !u
   applyMode(S().mode);
   try { ensureQuestionReviewPlans(); } catch (e) {}
   try { ensureCardReviewPlans(); } catch (e) {}
-  try { ensureCardReviewLogs(); } catch (e) {}
+  try { await ensureCardReviewLogs(); } catch (e) {}
   try { if (navigator.storage && navigator.storage.persist) navigator.storage.persist(); } catch (e) {}
   let h = location.hash.slice(1); h = ALIAS[h] || h; const homeFallback = VIEW_KEYS.includes(S().homeView) ? S().homeView : "home"; ui.view = VIEW_KEYS.includes(h) || h === "more" ? h : homeFallback;
   render(); showQuote(); SYNC.start();
