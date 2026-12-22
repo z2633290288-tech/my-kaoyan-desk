@@ -2953,10 +2953,10 @@ function generatePlanTasks(date) {
   date = date || today(); let created = 0;
   for (const p of allStudyPlans()) {
     if (!planOccursOn(p, date)) continue;
-    const key = planTaskKey(p, date); const existing = DB.raw("todos").find(x => x.sourceKey === key && !x.deleted);
+    const key = planTaskKey(p, date); const existing = DB.raw("todos").find(x => x.sourceKey === key);
     const patch = { title: planTaskTitle(p), subj: p.subj, estimateMin: +p.minutes || 0, note: p.goal || "", planId: p.id, planDate: date };
     if (existing) {
-      if (!existing.done && (existing.title !== patch.title || existing.subj !== patch.subj || (+existing.estimateMin || 0) !== patch.estimateMin || (existing.note || "") !== patch.note)) DB.put("todos", { ...existing, ...patch, updatedAt: Date.now() });
+      if (!existing.deleted && !existing.done && (existing.title !== patch.title || existing.subj !== patch.subj || (+existing.estimateMin || 0) !== patch.estimateMin || (existing.note || "") !== patch.note)) DB.put("todos", { ...existing, ...patch, updatedAt: Date.now() });
       continue;
     }
     DB.put("todos", { ...patch, date, done: false, pomos: 0, priority: 0, auto: true, autoKind: "plan", sourceKey: key, createdAt: Date.now(), updatedAt: Date.now() });
