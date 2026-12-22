@@ -168,7 +168,7 @@ async function openPage() {
     return { migrated, version: DB.get("meta", "schema")?.version, favSubj: s.favSubj, dark: s.dark };
   });
   assert.equal(migration.migrated, true);
-  assert.equal(migration.version, 15);
+  assert.equal(migration.version, 16);
   assert.equal(migration.favSubj, "math");
   assert.equal(migration.dark, false);
 
