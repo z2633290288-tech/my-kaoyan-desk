@@ -119,7 +119,8 @@ const afterRestart = await page.evaluate((quizId) => ({
   cardLogs: DB.all("cardReviewLogs").length,
   plans: allStudyPlans().length,
   planMinutes: allStudyPlans()[0]?.minutes || 0,
-  planRepeat: allStudyPlans()[0]?.repeat || ""
+  planRepeat: allStudyPlans()[0]?.repeat || "",
+  planTasks: DB.all("todos").filter(x => x.autoKind === "plan").length
 }), desktopResult.quizId);
 assert.deepEqual(afterRestart.questions, ["dq1", "dq2"]);
 assert.match(afterRestart.stem, /修改/);
@@ -134,6 +135,7 @@ assert.equal(afterRestart.cardLogs, 1);
 assert.equal(afterRestart.plans, 1);
 assert.equal(afterRestart.planMinutes, 45);
 assert.equal(afterRestart.planRepeat, "daily");
+assert.equal(afterRestart.planTasks, 1);
 assert.deepEqual(errors, []);
 
 await browser.close();

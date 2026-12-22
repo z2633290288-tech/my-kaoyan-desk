@@ -2379,7 +2379,7 @@ function todoList(limit, noAdd, filter) {
   const list = todayTodos(filter); const shown = limit ? list.slice(0, limit) : list;
   const spentMap = sessionMinutesByTodo();
   const priorityLabel = p => p >= 2 ? '<span class="pill s2">紧急</span>' : p === 1 ? '<span class="pill s1">重要</span>' : "";
-  return '<div class="todo">' + (shown.length ? shown.map(x => { const p = +x.priority || 0; const spent = spentMap[x.id] || 0; const meta = SUBJ[x.subj].name + (x.date < today() ? " · " + esc(x.date.slice(5)) + " 顺延" : "") + (x.estimateMin ? " · 预计 " + fmtMin(x.estimateMin) : "") + (spent ? " · 已专注 " + fmtMin(spent) : ""); return '<div class="todo-item swipe' + (x.done ? " done" : "") + (p > 0 ? " important" : "") + '" data-sid="' + esc(x.id) + '" data-sk="todo"><span class="bar-l bg-' + esc(x.subj) + '"></span><button class="chk' + (x.done ? " on" : "") + '" data-act="todoDone" data-id="' + esc(x.id) + '" aria-label="完成">' + (x.done ? '<svg viewBox="0 0 24 24" width="14" fill="none" stroke="#fff" stroke-width="3">' + ICONS.check + "</svg>" : "") + '</button><div class="grow" data-act="wtEdit" data-id="' + esc(x.id) + '" title="点击编辑"><div class="t">' + priorityLabel(p) + esc(x.title) + '</div><div class="small muted">' + meta + (x.pomos ? ' · <span class="tomatoes">' + "●".repeat(Math.min(x.pomos || 0, 8)) + " " + x.pomos + " 个番茄</span>" : "") + "</div></div>" +
+  return '<div class="todo">' + (shown.length ? shown.map(x => { const p = +x.priority || 0; const spent = spentMap[x.id] || 0; const meta = SUBJ[x.subj].name + (x.date < today() ? " · " + esc(x.date.slice(5)) + " 顺延" : "") + (x.estimateMin ? " · 预计 " + fmtMin(x.estimateMin) : "") + (spent ? " · 已专注 " + fmtMin(spent) : ""); return '<div class="todo-item swipe' + (x.done ? " done" : "") + (p > 0 ? " important" : "") + '" data-sid="' + esc(x.id) + '" data-sk="todo"><span class="bar-l bg-' + esc(x.subj) + '"></span><button class="chk' + (x.done ? " on" : "") + '" data-act="todoDone" data-id="' + esc(x.id) + '" aria-label="完成">' + (x.done ? '<svg viewBox="0 0 24 24" width="14" fill="none" stroke="#fff" stroke-width="3">' + ICONS.check + "</svg>" : "") + '</button><div class="grow" data-act="wtEdit" data-id="' + esc(x.id) + '" title="点击编辑"><div class="t">' + priorityLabel(p) + esc(x.title) + '</div><div class="small muted">' + meta + (x.pomos ? ' · <span class="tomatoes">' + "●".repeat(Math.min(x.pomos || 0, 8)) + " " + x.pomos + " 个番茄</span>" : "") + "</div>" + (x.note ? '<div class="small muted">' + esc(x.note) + "</div>" : "") + "</div>" +
     (x.done ? '<button class="btn sm" data-act="todoDel" data-id="' + esc(x.id) + '">删除</button>' : '<button class="play" data-act="todoPlay" data-id="' + esc(x.id) + '" aria-label="开始专注">' + ico("play") + "</button>") + "</div>"; }).join("") : '<div class="empty">今天还没有待办。写下第一件要做的事。</div>') +
     (limit && list.length > limit ? '<button class="btn sm" data-act="go" data-v="today" style="align-self:flex-start">还有 ' + (list.length - limit) + " 项</button>" : "") +
     (noAdd ? '</div>' : '<div class="todo-add"><select id="todoSubj" style="max-width:96px">' + SK.map(s => '<option value="' + s + '">' + SUBJ[s].name + "</option>").join("") + '</select><input type="text" id="todoText" placeholder="添加待办，如：王道 OS 第 3 章习题"><button class="btn pri" data-act="todoAdd">添加</button></div></div>');
@@ -2899,6 +2899,7 @@ function sheetTask(x, isNew) {
     '<div class="qa-subj">' + SK.map(s => '<button class="c-' + s + (x.subj === s ? " on" : "") + '" data-act="wtSubj" data-s="' + s + '">' + SUBJ[s].name + "</button>").join("") + "</div>" +
     '<div class="small muted">放在哪天</div><div class="daypick">' + Array.from({ length: 7 }, (_, i) => { const d = addDays(ws, i); return '<button class="' + (x.date === d ? "on" : "") + (d === today() ? " today" : "") + '" data-act="wtDay" data-d="' + d + '">周' + WD[i] + "<small>" + (+d.slice(8)) + "</small></button>"; }).join("") + "</div>" +
     '<div class="grid g2" style="gap:10px"><label class="f"><span>预计时长（分钟）</span><input type="number" id="wtEstimate" min="0" max="1440" inputmode="numeric" value="' + esc(x.estimateMin || "") + '" placeholder="例如 45"></label><label class="f"><span>优先级</span><select id="wtPriority">' + [[0, "普通"], [1, "重要"], [2, "紧急"]].map(([v, n]) => '<option value="' + v + '"' + ((+x.priority || 0) === v ? " selected" : "") + ">" + n + "</option>").join("") + "</select></label></div>" +
+    '<label class="f"><span>任务备注</span><textarea id="wtNote" rows="3" placeholder="补充说明、资料页码或注意事项">' + esc(x.note || "") + "</textarea></label>" +
     '<div class="row"><button class="btn pri grow" data-act="wtSave">保存</button>' + (isNew ? "" : (!x.done ? '<button class="btn" data-act="todoDefer">顺延一天</button>' : "") + '<button class="btn danger" data-act="wtDel">删除</button>') + "</div>");
 }
 function busyDay(d) {
@@ -2946,11 +2947,30 @@ function planOccursOn(p, date) {
   if (p.repeat === "weekly") return new Date(date + "T00:00:00").getDay() === (+p.weekday || 0);
   return p.date === date;
 }
+function planTaskTitle(p) { return [p.chapter, p.kp].filter(Boolean).join(" · ") || "学习计划"; }
+function planTaskKey(p, date) { return "plan:" + p.id + ":" + date; }
+function generatePlanTasks(date) {
+  date = date || today(); let created = 0;
+  for (const p of allStudyPlans()) {
+    if (!planOccursOn(p, date)) continue;
+    const key = planTaskKey(p, date); const existing = DB.raw("todos").find(x => x.sourceKey === key && !x.deleted);
+    const patch = { title: planTaskTitle(p), subj: p.subj, estimateMin: +p.minutes || 0, note: p.goal || "", planId: p.id, planDate: date };
+    if (existing) {
+      if (!existing.done && (existing.title !== patch.title || existing.subj !== patch.subj || (+existing.estimateMin || 0) !== patch.estimateMin || (existing.note || "") !== patch.note)) DB.put("todos", { ...existing, ...patch, updatedAt: Date.now() });
+      continue;
+    }
+    DB.put("todos", { ...patch, date, done: false, pomos: 0, priority: 0, auto: true, autoKind: "plan", sourceKey: key, createdAt: Date.now(), updatedAt: Date.now() });
+    created++;
+  }
+  return created;
+}
 function vDailyPlans() {
   const all = allStudyPlans(), todayPlans = all.filter(p => planOccursOn(p, today()));
   const totalMin = todayPlans.reduce((a, p) => a + (+p.minutes || 0), 0);
-  return '<div class="page-head"><div><div class="eyebrow">DAILY PLAN · 每日计划</div><h1>每日学习计划</h1><p class="small muted">计划独立保存，支持固定日期、每天和每周重复；任务生成和智能复习在后续阶段接入。</p></div><button class="btn pri" data-act="studyPlanAdd">+ 新建计划</button></div>' +
+  const planTasks = DB.all("todos").filter(x => x.autoKind === "plan" && x.planDate === today()); const doneTasks = planTasks.filter(x => x.done).length;
+  return '<div class="page-head"><div><div class="eyebrow">DAILY PLAN · 每日计划</div><h1>每日学习计划</h1><p class="small muted">计划独立保存，支持固定日期、每天和每周重复；每天自动生成任务，并用计划 ID + 日期防重复。</p></div><div class="row"><button class="btn" data-act="planTasksGenerate">生成今日任务</button><button class="btn pri" data-act="studyPlanAdd">+ 新建计划</button></div></div>' +
     '<div class="kpis"><div class="kpi"><div class="v num">' + todayPlans.length + '</div><div class="lab">今日计划</div></div><div class="kpi"><div class="v num">' + (totalMin ? fmtMin(totalMin) : "0 分") + '</div><div class="lab">今日计划时长</div></div><div class="kpi"><div class="v num">' + all.length + '</div><div class="lab">全部计划</div></div><div class="kpi"><div class="v num">' + all.filter(p => p.repeat !== "none").length + '</div><div class="lab">重复计划</div></div></div>' +
+    (planTasks.length ? '<div class="card"><div class="card-head"><h2>今日计划任务</h2><span class="small muted">' + doneTasks + " / " + planTasks.length + ' 已完成</span></div><div class="bar"><i style="width:' + (planTasks.length ? doneTasks / planTasks.length * 100 : 0) + '%;background:var(--st3)"></i></div><div class="row" style="margin-top:8px"><button class="btn sm" data-act="go" data-v="today">查看今日任务</button></div></div>' : "") +
     (all.length ? all.slice().reverse().map(p => '<div class="card"><div class="card-head"><h2>' + SUBJ[p.subj]?.name + " · " + esc(p.chapter || p.kp || "未指定章节") + '</h2><span class="small muted">' + esc(p.date || "") + " · " + planRepeatName(p) + (p.repeat === "weekly" ? " " + (PLAN_WD[+p.weekday || 0]) : "") + '</span></div>' +
       '<div class="small muted">' + (p.kp ? "知识点：" + esc(p.kp) + " · " : "") + (p.minutes ? "预计 " + fmtMin(p.minutes) : "未设置时长") + (planOccursOn(p, today()) ? ' · <span class="pill s3">今日生效</span>' : "") + '</div>' +
       (p.goal ? '<div class="note-banner" style="color:var(--fg);white-space:pre-wrap">' + esc(p.goal) + "</div>" : "") +
@@ -3828,12 +3848,14 @@ document.addEventListener("click", async e => {
     case "tmSubj": { const t = tState(); t.subj = el.dataset.s; t.todoId = ""; DB.put("meta", { ...t, id: "timer" }); render(); break; }
     case "tmMode": { const t = tState(); t.mode = el.dataset.m; DB.put("meta", { ...t, id: "timer" }); render(); break; }
     case "studyPlanAdd": sheetStudyPlan(); break;
+    case "planTasksGenerate": { const n = generatePlanTasks(today()); render(); toast(n ? "已生成 " + n + " 条今日任务" : "今日计划任务已存在"); break; }
     case "studyPlanEdit": { const p = DB.get("studyPlans", id); if (p) sheetStudyPlan(p); break; }
     case "studyPlanSave": {
       const pid = id, date = $("#spDate").value, subj = $("#spSubj").value, minutes = Math.max(1, Math.min(1440, +$("#spMinutes").value || 30));
       if (!date || !SUBJ[subj]) { toast("请填写学习日期和科目"); return; }
       const old = pid ? DB.get("studyPlans", pid) : null;
-      DB.put("studyPlans", { ...(old || {}), id: pid || ("sp" + uid()), date, subj, chapter: $("#spChapter").value.trim(), kp: $("#spKp").value.trim(), minutes, goal: $("#spGoal").value.trim(), repeat: $("#spRepeat").value || "none", weekday: +$("#spWeekday").value || 0, createdAt: old && old.createdAt || Date.now(), updatedAt: Date.now() });
+      const plan = { ...(old || {}), id: pid || ("sp" + uid()), date, subj, chapter: $("#spChapter").value.trim(), kp: $("#spKp").value.trim(), minutes, goal: $("#spGoal").value.trim(), repeat: $("#spRepeat").value || "none", weekday: +$("#spWeekday").value || 0, createdAt: old && old.createdAt || Date.now(), updatedAt: Date.now() };
+      DB.put("studyPlans", plan); generatePlanTasks(today());
       closeSheet(); render(); toast("学习计划已保存"); break;
     }
     case "studyPlanDel": { const p = DB.get("studyPlans", id); if (!p) break; DB.del("studyPlans", id); render(); toastUndo("已删除每日计划", () => { DB.put("studyPlans", p); render(); }); break; }
@@ -3862,7 +3884,7 @@ document.addEventListener("click", async e => {
     case "wtEdit": { const x = DB.get("todos", id); if (x) sheetTask({ ...x }); break; }
     case "wtSubj": ui.wt.title = $("#wtTitle").value; ui.wt.subj = el.dataset.s; sheetTask(ui.wt, !ui.wt.id); break;
     case "wtDay": ui.wt.title = $("#wtTitle").value; ui.wt.date = el.dataset.d; sheetTask(ui.wt, !ui.wt.id); break;
-    case "wtSave": { const x = ui.wt; x.title = $("#wtTitle").value.trim(); if (!x.title) { toast("写一下做什么"); return; } x.estimateMin = Math.max(0, Math.min(1440, +($("#wtEstimate") || {}).value || 0)); x.priority = Math.max(0, Math.min(2, +($("#wtPriority") || {}).value || 0)); if (!x.id) Object.assign(x, { done: false, pomos: 0 }); DB.put("todos", x); closeSheet(); render(); toast("已保存"); break; }
+    case "wtSave": { const x = ui.wt; x.title = $("#wtTitle").value.trim(); if (!x.title) { toast("写一下做什么"); return; } x.estimateMin = Math.max(0, Math.min(1440, +($("#wtEstimate") || {}).value || 0)); x.priority = Math.max(0, Math.min(2, +($("#wtPriority") || {}).value || 0)); x.note = (($("#wtNote") || {}).value || "").trim(); if (!x.id) Object.assign(x, { done: false, pomos: 0 }); DB.put("todos", x); closeSheet(); render(); toast("已保存"); break; }
     case "wtDel": { const x = ui.wt; DB.del("todos", x.id); closeSheet(); render(); toastUndo("已删除", () => DB.put("todos", x)); break; }
     case "dayBusy": { const r = busyDay(el.dataset.d); if (r) { render(); toastUndo(r.n + " 条已挪到后面几天", r.undo); } break; }
     case "bkSubj": sheetBulk(el.dataset.s); break;
@@ -3876,7 +3898,7 @@ document.addEventListener("click", async e => {
     case "tmReset": { const t = tState(); DB.put("meta", { id: "timer", mode: t.mode, subj: t.subj, running: false, acc: 0 }); document.body.classList.remove("zen"); render(); break; }
     case "zen": document.body.classList.toggle("zen"); render(); break;
     case "todoAdd": { const v = $("#todoText").value.trim(); if (!v) { toast("先写下要做的事"); return; } DB.put("todos", { title: v, subj: ($("#todoSubj") || {}).value || ui.qaSubj || "math", date: today(), done: false, pomos: 0 }); render(); const n = $("#todoText"); if (n) n.focus(); break; }
-    case "todoDone": { const x = DB.get("todos", id); x.done = !x.done; if (x.done && x.kps && x.kps.length) { let n = 0; x.kps.forEach(k => { if (!(prog(k).status)) { setStatus(k, 1); n++; } }); if (n) setTimeout(() => toast(n + " 个知识点已标为学过"), 900); } if (x.done) { x.date = today(); buzz(); const r = el.getBoundingClientRect(); burst(r.left + r.width / 2, r.top + r.height / 2); } DB.put("todos", x); if (x.done && todayTodos().every(t => t.done)) setTimeout(() => { toast("今天的待办全部完成 🎉"); burst(innerWidth / 2, innerHeight / 3, 30); }, 300); render(); break; }
+    case "todoDone": { const x = DB.get("todos", id); x.done = !x.done; if (x.done) x.completedAt = Date.now(); else delete x.completedAt; if (x.done && x.kps && x.kps.length) { let n = 0; x.kps.forEach(k => { if (!(prog(k).status)) { setStatus(k, 1); n++; } }); if (n) setTimeout(() => toast(n + " 个知识点已标为学过"), 900); } if (x.done) { x.date = today(); buzz(); const r = el.getBoundingClientRect(); burst(r.left + r.width / 2, r.top + r.height / 2); } DB.put("todos", x); if (x.done && todayTodos().every(t => t.done)) setTimeout(() => { toast("今天的待办全部完成 🎉"); burst(innerWidth / 2, innerHeight / 3, 30); }, 300); render(); break; }
     case "todoDel": { const x = DB.get("todos", id); if (!x) break; DB.del("todos", id); render(); toastUndo("已删除任务", () => { x.deleted = false; DB.put("todos", x); }); break; }
     case "todoDefer": { const x = ui.wt && ui.wt.id ? DB.get("todos", ui.wt.id) : null; if (!x || x.done) { toast("这条任务不能顺延"); break; } const base = x.date && x.date > today() ? x.date : today(); x.date = addDays(base, 1); DB.put("todos", x); closeSheet(); toast("已顺延到 " + x.date); render(); break; }
     case "todoPlay": { const x = DB.get("todos", id); const t = tState(); if (tElapsed(t) > 0) { toast("先结束当前的计时"); go("focus"); break; } DB.put("meta", { ...t, id: "timer", subj: x.subj, todoId: x.id, running: true, since: Date.now(), startedAt: Date.now(), acc: 0 }); go("focus"); break; }
@@ -4118,6 +4140,7 @@ document.addEventListener("visibilitychange", () => { if (!document.hidden && !u
   try { ensureQuestionReviewPlans(); } catch (e) {}
   try { ensureCardReviewPlans(); } catch (e) {}
   try { await ensureCardReviewLogs(); } catch (e) {}
+  try { generatePlanTasks(today()); } catch (e) {}
   try { if (navigator.storage && navigator.storage.persist) navigator.storage.persist(); } catch (e) {}
   let h = location.hash.slice(1); h = ALIAS[h] || h; const homeFallback = VIEW_KEYS.includes(S().homeView) ? S().homeView : "home"; ui.view = VIEW_KEYS.includes(h) || h === "more" ? h : homeFallback;
   render(); showQuote(); SYNC.start();

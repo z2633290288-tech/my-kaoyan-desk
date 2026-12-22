@@ -51,6 +51,19 @@ assert.equal(dailyPlan.kp, "极限计算");
 assert.equal(dailyPlan.minutes, 45);
 assert.equal(dailyPlan.repeat, "daily");
 assert.equal(dailyPlan.goal, "完成极限基础题 10 道");
+const generated = await page.evaluate(() => {
+  const p = allStudyPlans()[0]; const ts = DB.all("todos").filter(x => x.planId === p.id && x.planDate === today());
+  return { count: ts.length, title: ts[0]?.title || "", note: ts[0]?.note || "", minutes: ts[0]?.estimateMin || 0, source: ts[0]?.sourceKey || "", auto: ts[0]?.autoKind || "" };
+});
+assert.equal(generated.count, 1);
+assert.match(generated.title, /函数、极限与连续/);
+assert.match(generated.note, /10 道/);
+assert.equal(generated.minutes, 45);
+assert.equal(generated.source, "plan:" + dailyPlan.id + ":" + (await page.evaluate(() => today())));
+assert.equal(generated.auto, "plan");
+const noDuplicate = await page.evaluate(() => { const before = DB.all("todos").filter(x => x.autoKind === "plan").length; const created = generatePlanTasks(today()); return { before, created, after: DB.all("todos").filter(x => x.autoKind === "plan").length }; });
+assert.equal(noDuplicate.created, 0);
+assert.equal(noDuplicate.after, noDuplicate.before);
 
 await page.locator('[data-act="studyPlanEdit"]').first().click();
 await page.locator("#spMinutes").fill("60");
@@ -59,6 +72,9 @@ await page.locator('[data-act="studyPlanSave"]').click();
 await page.waitForTimeout(120);
 assert.equal(await page.evaluate(() => allStudyPlans()[0].minutes), 60);
 assert.match(await page.evaluate(() => allStudyPlans()[0].goal), /15 道/);
+const updatedTask = await page.evaluate(() => { const p = allStudyPlans()[0]; return DB.all("todos").find(x => x.planId === p.id); });
+assert.equal(updatedTask.estimateMin, 60);
+assert.match(updatedTask.note, /15 道/);
 
 await page.locator('[data-act="studyPlanAdd"]').click();
 await page.locator("#spDate").fill(await page.evaluate(() => today()));
@@ -72,6 +88,15 @@ await page.locator('[data-act="studyPlanSave"]').click();
 await page.waitForTimeout(120);
 assert.equal(await page.evaluate(() => allStudyPlans().length), 2);
 assert.equal(await page.evaluate(() => planOccursOn(allStudyPlans().find(p => p.repeat === "weekly"), today())), true);
+assert.equal(await page.evaluate(() => DB.all("todos").filter(x => x.autoKind === "plan").length), 2);
+
+const dailyTaskId = await page.evaluate(() => DB.all("todos").find(x => x.planId === allStudyPlans().find(p => p.repeat === "daily").id).id);
+await page.evaluate(() => { ui.view = "today"; render(); });
+await page.locator(`[data-act="todoDone"][data-id="${dailyTaskId}"]`).click();
+const completedTask = await page.evaluate((taskId) => { const x = DB.get("todos", taskId); return { done: x.done, completedAt: x.completedAt || 0 }; }, dailyTaskId);
+assert.equal(completedTask.done, true);
+assert.ok(completedTask.completedAt > 0);
+await page.evaluate(() => { ui.view = "plan"; ui.planTab = "daily"; render(); });
 
 const overflow = await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth + 2);
 assert.equal(overflow, false);
