@@ -3051,6 +3051,29 @@ function vStudyGoals() {
     '<div class="card"><div class="card-head"><h2>四科每日时长目标</h2></div>' + SK.map(s => bar(SUBJ[s].name, (st.subjectToday[s] || 0) + " 分", (c.subjectMinutes[s] || 0) + " 分", st.subjectRates[s])).join("") + "</div>" +
     '<div class="card"><div class="card-head"><h2>调整目标</h2><span class="small muted">保存后立即生效</span></div><div class="form"><div class="grid g2" style="gap:10px"><label class="f"><span>每日学习时长（分钟）</span><input type="number" id="gDaily" min="0" max="1440" value="' + c.dailyMinutes + '"></label><label class="f"><span>每周学习时长（分钟）</span><input type="number" id="gWeekly" min="0" max="10080" value="' + c.weeklyMinutes + '"></label>' + SK.map(s => '<label class="f"><span>' + SUBJ[s].name + ' 每日目标（分钟）</span><input type="number" id="gSubj_' + s + '" min="0" max="1440" value="' + (c.subjectMinutes[s] || 0) + '"></label>').join("") + '<label class="f"><span>每日刷题数量</span><input type="number" id="gQuestions" min="0" max="1000" value="' + c.dailyQuestions + '"></label><label class="f"><span>每日记忆卡片数量</span><input type="number" id="gCards" min="0" max="1000" value="' + c.dailyCards + '"></label></div><button class="btn pri" data-act="saveStudyGoals">保存目标</button></div></div>';
 }
+function planSubjectTimeCard() {
+  const t = today(), from = addDays(t, -29), totals = {}; SK.forEach(s => totals[s] = 0);
+  for (const s of DB.all("sessions")) if (s.date && s.date >= from && s.date <= t && Object.prototype.hasOwnProperty.call(totals, s.subj)) totals[s.subj] += +s.minutes || 0;
+  const max = Math.max(1, ...SK.map(s => totals[s]));
+  return '<div class="card"><div class="card-head"><h2>各科学习时长</h2><span class="small muted">最近 30 天</span></div>' + SK.map(s => '<div class="li"><span class="grow">' + SUBJ[s].name + '</span><span class="num">' + fmtMin(totals[s]) + '</span></div><div class="bar"><i style="width:' + (totals[s] / max * 100) + '%;background:var(--' + s + ')"></i></div>').join("") + "</div>";
+}
+function planUnfinishedCard() {
+  const t = today(), open = DB.all("todos").filter(x => !x.done), overdue = open.filter(x => x.date && x.date < t);
+  return '<div class="card"><div class="card-head"><h2>未完成任务</h2><span class="small muted">共 ' + open.length + " 条 · 逾期 " + overdue.length + ' 条</span></div>' +
+    (open.length ? '<div class="list">' + open.slice().sort((a, b) => (a.date || "").localeCompare(b.date || "") || ((+b.priority || 0) - (+a.priority || 0))).slice(0, 12).map(x => '<div class="li"><div class="grow"><div class="t">' + (x.autoKind === "smart-review" ? '<span class="chip">' + (x.reviewType === "card" ? "卡片复习" : "错题复习") + '</span>' : x.autoKind === "plan" ? '<span class="chip">学习计划</span>' : "") + esc(x.title) + '</div><div class="small muted">' + SUBJ[x.subj].name + (x.date ? " · " + esc(x.date) : "") + (x.estimateMin ? " · 预计 " + fmtMin(x.estimateMin) : "") + '</div></div>' + (x.date && x.date < t ? '<span class="pill s2">逾期</span>' : "") + '</div>').join("") + "</div>" : '<div class="empty">没有未完成任务。</div>') + "</div>";
+}
+function planHistoryCard() {
+  const plans = allStudyPlans().slice().reverse().slice(0, 30);
+  return '<div class="card"><div class="card-head"><h2>学习计划历史</h2><span class="small muted">最近 ' + plans.length + ' 条</span></div>' +
+    (plans.length ? '<div class="list">' + plans.map(p => '<div class="li"><div class="grow"><div class="t">' + SUBJ[p.subj]?.name + " · " + esc(p.chapter || p.kp || "未指定章节") + '</div><div class="small muted">' + esc(p.date || "") + " · " + planRepeatName(p) + (p.repeat === "weekly" ? " " + PLAN_WD[+p.weekday || 0] : "") + (p.minutes ? " · " + fmtMin(p.minutes) : "") + '</div></div><button class="btn sm" data-act="studyPlanEdit" data-id="' + esc(p.id) + '">编辑</button></div>').join("") + "</div>" : '<div class="empty">还没有学习计划。</div>') + "</div>";
+}
+function vPlanStats() {
+  return '<div class="page-head"><div><div class="eyebrow">ANALYTICS · 统计分析</div><h1>学习数据分析</h1><p class="small muted">汇总学习任务、实际时长、复习队列、未完成事项和学习计划历史。</p></div></div>' +
+    taskStatsCard() +
+    '<div class="grid g2">' + planSubjectTimeCard() + '<div class="card"><div class="card-head"><h2>计划与实际用时</h2><span class="small muted">最近 6 个月</span></div>' + monthTrend() + "</div></div>" +
+    '<div class="grid g2"><div class="card"><div class="card-head"><h2>最近 7 天</h2></div>' + weekBars() + '</div>' + planUnfinishedCard() + "</div>" +
+    planHistoryCard() + analysisHTML();
+}
 function sheetStudyPlan(p) {
   p = p || { id: "", date: today(), subj: S().favSubj || "math", chapter: "", kp: "", minutes: 30, goal: "", repeat: "none", weekday: new Date(today() + "T00:00:00").getDay() };
   const subj = SUBJ[p.subj] ? p.subj : "math";
@@ -3066,7 +3089,7 @@ function sheetStudyPlan(p) {
 }
 function vPlan() {
   const tab = ui.planTab || "week";
-  return '<div class="seg plan-tabs">' + [["week", "本周安排"], ["phase", "阶段与查漏"], ["daily", "每日计划"], ["calendar", "学习日历"], ["goals", "学习目标"]].map(([k, n]) => '<button class="' + (tab === k ? "on" : "") + '" data-act="planTab" data-t="' + k + '">' + n + "</button>").join("") + "</div>" + (tab === "week" ? '<div class="page-head"><div><h1>本周安排</h1></div></div>' + vWeek() : tab === "phase" ? vPhase() : tab === "daily" ? vDailyPlans() : tab === "calendar" ? vPlanCalendar() : vStudyGoals());
+  return '<div class="seg plan-tabs">' + [["week", "本周安排"], ["phase", "阶段与查漏"], ["daily", "每日计划"], ["calendar", "学习日历"], ["goals", "学习目标"], ["stats", "统计分析"]].map(([k, n]) => '<button class="' + (tab === k ? "on" : "") + '" data-act="planTab" data-t="' + k + '">' + n + "</button>").join("") + "</div>" + (tab === "week" ? '<div class="page-head"><div><h1>本周安排</h1></div></div>' + vWeek() : tab === "phase" ? vPhase() : tab === "daily" ? vDailyPlans() : tab === "calendar" ? vPlanCalendar() : tab === "goals" ? vStudyGoals() : vPlanStats());
 }
 function vPhase() {
   const ps = phaseDates(); const t = today(); const cp = curPhase();
