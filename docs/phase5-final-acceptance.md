@@ -1,0 +1,93 @@
+# 第五阶段最终验收记录
+
+验收日期：2026-12-22
+
+## 验收对象
+
+- 正式仓库：`https://github.com/z2633290288-tech/my-kaoyan-desk`
+- 验收分支：`optimize/phase-5-acceptance`
+- 验收基线提交：`3669fac272eccf858e3e3f7ce5cad004af944a50`（第四阶段提交）
+- 测试数据：自动化测试中的虚构任务、错题、照片和会话；未使用真实学习数据
+- 回滚点：`phase-4-platform` / 上述基线提交；完整源码备份另行保存为压缩包
+
+## 验收结论
+
+**有条件通过。**
+
+代码安全、备份恢复、前端自动化和桌面桥接测试通过，前四阶段核心功能回归通过。但正式发布所需的 Windows/macOS 实际安装包构建、真实 CI 运行、真实 CloudBase 多设备同步和真实手机软键盘测试未在本环境完成，因此不能把本记录标记为“正式发布已完成”。
+
+## 分模块结果
+
+| 模块 | 结论 | 依据 |
+| --- | --- | --- |
+| SQLite 后端安全 | 代码通过，完整编译测试待补 | 已有 Rust 校验函数、事务导入和 3 个独立校验测试；当前环境无 Tauri Linux 系统依赖，未运行完整 `cargo test` |
+| 前端 HTML 安全 | 通过 | Phase 1/2/3/4 Playwright 安全与功能测试；恶意 HTML、图片格式、ID、备份字段均被拒绝 |
+| 备份与恢复 | 通过 | 正常导出/导入、错误 JSON、非法图片、超大记录、事务失败回滚、刷新后恢复测试通过 |
+| 同步功能 | 部分通过 | 状态、凭据不落盘、冲突辅助函数、设备记录、同步失败通知已测试；真实 CloudBase 双设备未测试 |
+| 学习核心功能 | 通过 | 任务、计时、错题、复习、知识库、目标、统计、报告测试通过 |
+| 手机端 | 部分通过 | 360px 布局、点击尺寸、无横向溢出、离线恢复已测试；真实软键盘未测试 |
+| 桌面端 | 部分通过 | 桌面构建产物注入 Tauri invoke 的功能测试通过；Windows/macOS 安装包未实际构建安装 |
+| 性能与稳定性 | 通过（有阈值） | 150 任务/100 错题渲染阈值、100 次页面切换压力测试、图片懒加载与并行读取 |
+| 自动化测试与 CI | 本地通过，远端待运行 | 八套 Playwright 测试、网页 build、desktop prepare/syntax、manifest/YAML 校验通过；GitHub Actions 未实际触发 |
+| 文档与发布地址 | 部分通过 | 文档链接已检查，下载地址指向当前仓库 Releases 并注明未发布；Pages 404，官方安装包未发布 |
+
+## 执行过的检查
+
+```sh
+node tests/phase1-security.test.mjs
+node tests/phase1-desktop-bridge.test.mjs
+node tests/phase2-features.test.mjs
+node tests/phase2-desktop.test.mjs
+node tests/phase3-intelligence.test.mjs
+node tests/phase3-desktop.test.mjs
+node tests/phase4-platform.test.mjs
+node tests/phase4-desktop.test.mjs
+npm run build
+node src-tauri/prepare.mjs
+```
+
+额外检查：
+
+- `manifest.json` JSON 解析成功，PWA 配置含 `display: standalone`、`scope`、`id`。
+- `.github/workflows/verify.yml`、`.github/workflows/desktop.yml` YAML 解析成功。
+- 文档相对图片链接检查无缺失。
+- GitHub API 检查：当前仓库 Releases 0、Tags 0；旧仓库 Releases 0、Tags 0；两个仓库的 Pages API 均返回 404。
+- 版本文件：`package.json`、`src-tauri/tauri.conf.json`、`src-tauri/Cargo.toml` 当前均为 `1.0.0`。
+
+## 数据安全与隐私检查
+
+- 同步密码和加密口令只保存在内存，不写入数据库、备份或浏览器持久存储。
+- 导入备份跳过 `syncCfg` / `syncState`，旧备份中的同步密码不会被恢复。
+- 图片只允许 JPEG/PNG/WebP/GIF data URL，并校验长度和文件头。
+- 导入记录校验 ID、字段类型、长度、嵌套深度和总大小。
+- 外部 AI 服务未接入；`AI` 默认关闭，不发送学习记录，API Key 只在内存中。
+- 同步只上传学习记录和照片；设备标识、通知、活动日志和同步凭据标记为本机数据。
+- 重要操作记录写入本机 `meta/activityLog`；备份超过 7 天会生成提醒。
+
+## 已知未完成项
+
+1. 未执行完整 `cargo test`：当前环境 Cargo 1.75 无法解析仓库的 `Cargo.lock` version 4，且缺少 Tauri Linux 系统依赖；仅运行了校验逻辑独立测试（3 个测试通过）。
+2. 未在 Windows / macOS 构建并安装真实安装包，未验证 NSIS / DMG / SHA256SUMS。
+3. 未触发真实 GitHub Actions，未确认远端最终运行状态。
+4. 未连接真实 CloudBase 进行双设备同步、冲突和照片同步测试。
+5. 未进行真实手机软键盘、拍照权限和长时间真实使用测试。
+6. 资料标签、收藏、笔记版本、批量管理和统一附件预览尚未实现。
+7. 页面 JS/CSS 仍未拆分为独立模块。
+8. 当前仓库没有正式 Release 和 GitHub Pages 地址，正式下载入口尚未形成。
+
+## 发布前必须完成的条件
+
+在标记正式发布前，还需要：
+
+1. 在 Windows/macOS CI 环境实际执行 `desktop.yml`，保存成功运行记录。
+2. 验证 Windows 安装器与 macOS DMG 可安装、启动、读写 SQLite 和重启恢复。
+3. 触发并查看 `verify.yml` 和 `desktop.yml` 的最终状态。
+4. 配置真实 CloudBase 环境完成双设备同步测试。
+5. 创建正式版本标签并生成 Release、SHA256SUMS。
+6. 如启用 GitHub Pages，确认网页版部署与当前提交一致。
+
+## 回滚与备份
+
+- 代码回滚点：`optimize/phase-4-platform` 的提交 `3669fac`。
+- 验收前备份：项目源码压缩包保存在手机下载目录的文件备份中。
+- 发布前建议先打不可变标签，再执行发布工作流；发布失败时不要创建 Release。
