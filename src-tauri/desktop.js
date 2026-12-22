@@ -4,6 +4,7 @@ const DB = (() => {
   const cols = ["progress","customKp","mistakes","exams","sessions","materials","schools","todos","meta","mentor"];
   const mem = Object.fromEntries(cols.map(c => [c, Object.create(null)]));
   const committed = Object.fromEntries(cols.map(c => [c, Object.create(null)]));
+  const versions = Object.fromEntries(cols.map(c => [c, Object.create(null)]));
   let persistent = true;
   let writeChain = Promise.resolve();
   let writeError = null;
@@ -41,15 +42,19 @@ const DB = (() => {
     if (!Object.hasOwn(mem, col) || !obj || !obj.id) throw Error("无效记录");
     mem[col][obj.id] = obj;
     const recordSnapshot = snapshot(obj);
+    const version = (versions[col][obj.id] || 0) + 1;
+    versions[col][obj.id] = version;
     const item = JSON.stringify({ col, data: recordSnapshot });
     const p = enqueue(async () => {
       try {
         await call("write_item", { bucket: "docs", id: col + "/" + obj.id, item });
         committed[col][obj.id] = recordSnapshot;
-        if (!mem[col][obj.id]) mem[col][obj.id] = obj;
+        if (versions[col][obj.id] === version) mem[col][obj.id] = snapshot(recordSnapshot);
       } catch (err) {
-        const old = committed[col][obj.id];
-        if (old) mem[col][obj.id] = snapshot(old); else delete mem[col][obj.id];
+        if (versions[col][obj.id] === version) {
+          const old = committed[col][obj.id];
+          if (old) mem[col][obj.id] = snapshot(old); else delete mem[col][obj.id];
+        }
         if (typeof render === "function") { try { render(); } catch (e) {} }
         throw err;
       }
@@ -96,7 +101,7 @@ const DB = (() => {
       for (const r of records) items.push(["docs", r.col + "/" + r.obj.id, JSON.stringify({ col: r.col, data: snapshot(r.obj) })]);
       for (const p of photos) items.push(["photos", p.id, JSON.stringify({ id: p.id, data: p.data })]);
       await enqueue(() => call("import_items", { items }));
-      for (const r of records) { mem[r.col][r.obj.id] = r.obj; committed[r.col][r.obj.id] = snapshot(r.obj); }
+      for (const r of records) { mem[r.col][r.obj.id] = r.obj; committed[r.col][r.obj.id] = snapshot(r.obj); versions[r.col][r.obj.id] = (versions[r.col][r.obj.id] || 0) + 1; }
     },
     photoPut(id, data) {
       if (!isSafeRecordId(id)) return Promise.reject(new Error("图片编号不合法"));

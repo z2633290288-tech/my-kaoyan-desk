@@ -31,10 +31,12 @@ const context = await browser.newContext();
 await context.addInitScript(() => {
   window.__store = new Map();
   window.__failWrites = false;
+  window.__failOnce = 0;
   const invoke = async (cmd, args) => {
     if (cmd === "list_items") return [...window.__store.values()].filter(x => x.bucket === args.bucket).map(x => x.item);
     if (cmd === "read_photo") { const row = window.__store.get("photos|" + args.id); return row ? row.item : null; }
     if (cmd === "write_item") {
+      if (window.__failOnce > 0) { window.__failOnce--; throw new Error("disk full"); }
       if (window.__failWrites) throw new Error("disk full");
       window.__store.set(args.bucket + "|" + args.id, { bucket: args.bucket, id: args.id, item: args.item });
       return null;
@@ -108,6 +110,27 @@ const updateRollback = await page.evaluate(async () => {
 });
 assert.equal(updateRollback.err, "disk full");
 assert.equal(updateRollback.title, "good");
+
+const raceRollback = await page.evaluate(async () => {
+  window.__failWrites = false; window.__failOnce = 0;
+  await DB.flush().catch(() => {});
+  await DB.put("todos", { id: "race", title: "old", subj: "math", date: today(), done: false });
+  await DB.flush();
+  const x = DB.get("todos", "race");
+  window.__failOnce = 1;
+  x.title = "first";
+  const p1 = Promise.resolve(DB.put("todos", x));
+  x.title = "second";
+  const p2 = Promise.resolve(DB.put("todos", x));
+  const r1 = await p1.then(() => ({ ok: true }), e => ({ ok: false, err: String(e.message || e) }));
+  const r2 = await p2.then(() => ({ ok: true }), e => ({ ok: false, err: String(e.message || e) }));
+  const stored = JSON.parse(window.__store.get("docs|todos/race").item).data;
+  return { r1, r2, memory: DB.get("todos", "race")?.title || "", stored: stored.title };
+});
+assert.equal(raceRollback.r1.ok, false);
+assert.equal(raceRollback.r2.ok, true);
+assert.equal(raceRollback.memory, "second");
+assert.equal(raceRollback.stored, "second");
 
 const rollback = await page.evaluate(async () => {
   const original = DB.importAll;

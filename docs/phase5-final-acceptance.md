@@ -24,12 +24,14 @@
 | --- | --- | --- |
 | SQLite 后端缺少数量、大小、ID、导出和查询限制 | 补齐单条/批量/总量/ID/导出限制，`list_items` 增加分页；桌面端初始化按页读取 | 已在分支修复；完整 Tauri 编译需在 CI 验证 |
 | 桌面端写入失败后内存与数据库不一致 | `desktop.js` 增加已提交快照；写入失败恢复内存到上次成功状态，并触发重新渲染；测试覆盖新增和更新回滚 | 已修复并通过桌面桥接测试 |
+| 连续保存同一条记录的版本竞争 | `desktop.js` 为每条记录增加递增版本号；只有最新版本可以更新或回滚内存；新增“第一次失败、第二次成功”回归测试 | 已修复并通过 |
 | `SECURITY.md` 与实际代码不一致 | 重写为当前网页版、桌面版、云同步、凭据、AI、备份和活动日志边界说明 | 已更新 |
 | 动态 HTML 来源审查 | 新增 [innerHTML 使用审查](innerhtml-audit.md)，结合四阶段安全/功能测试覆盖数据库、备份、同步、笔记和错题字段 | 已完成审查 |
 | GitHub Actions 证据 | 观察到 `Verify web assets` 在 phase4/phase5 推送后成功；`Desktop installers` 仍需手动触发确认 | 部分完成 |
 | 桌面下载地址 | 当前分支指向当前仓库 Releases 并明确尚无安装包；旧仓库 Releases 为 0 | 已核对；正式安装包仍未发布 |
 | Rust 测试覆盖 | 增加分页查询测试；仓库共有 ID/JSON/照片/批量/分页/重开数据库相关测试 | 已补充；完整 `cargo test` 受环境限制未执行 |
 | 大量记录查询性能 | 桌面读取改为分页；前端大量列表有性能阈值测试；未做真实长期数据基准 | 已有改进，仍需真实数据基准 |
+| Playwright 未纳入 CI | `verify.yml` 增加 Playwright/Chromium 安装并执行八套浏览器与桌面桥接测试 | 已修改，合并后由下一次 main CI 验证 |
 
 ## 分模块结果
 
@@ -43,8 +45,8 @@
 | 手机端 | 部分通过 | 360px 布局、点击尺寸、无横向溢出、离线恢复已测试；真实软键盘未测试 |
 | 桌面端 | 部分通过 | 桌面构建产物注入 Tauri invoke 的功能测试通过；Windows/macOS 安装包未实际构建安装 |
 | 性能与稳定性 | 通过（有阈值） | 150 任务/100 错题渲染阈值、100 次页面切换压力测试、图片懒加载与并行读取 |
-| 自动化测试与 CI | 本地通过，远端待运行 | 八套 Playwright 测试、网页 build、desktop prepare/syntax、manifest/YAML 校验通过；GitHub Actions 未实际触发 |
-| 文档与发布地址 | 部分通过 | 文档链接已检查，下载地址指向当前仓库 Releases 并注明未发布；Pages 404，官方安装包未发布 |
+| 自动化测试与 CI | 部分通过 | 八套 Playwright 测试、网页 build、desktop prepare/syntax 本地通过；`Verify web assets` 已在 main 成功运行；`Desktop installers` 尚未触发 |
+| 文档与发布地址 | 部分通过 | 文档链接已检查，下载地址指向当前仓库 Releases 并注明未发布；GitHub Pages 公开地址可访问，官方安装包未发布 |
 
 ## 执行过的检查
 
@@ -66,7 +68,7 @@ node src-tauri/prepare.mjs
 - `manifest.json` JSON 解析成功，PWA 配置含 `display: standalone`、`scope`、`id`。
 - `.github/workflows/verify.yml`、`.github/workflows/desktop.yml` YAML 解析成功。
 - 文档相对图片链接检查无缺失。
-- GitHub API 检查：当前仓库 Releases 0、Tags 0；旧仓库 Releases 0、Tags 0；两个仓库的 Pages API 均返回 404。
+- GitHub API 检查：当前仓库 Releases 0、Tags 0；旧仓库 Releases 0、Tags 0。未认证的 Pages API 返回 404，但公开 Pages 地址 `https://z2633290288-tech.github.io/my-kaoyan-desk/` 返回 200，GitHub Pages 部署记录成功。
 - 版本文件：`package.json`、`src-tauri/tauri.conf.json`、`src-tauri/Cargo.toml` 当前均为 `1.0.0`。
 
 ## 数据安全与隐私检查
@@ -83,12 +85,12 @@ node src-tauri/prepare.mjs
 
 1. 未执行完整 `cargo test`：当前环境 Cargo 1.75 无法解析仓库的 `Cargo.lock` version 4，且缺少 Tauri Linux 系统依赖；仅运行了校验逻辑独立测试（3 个测试通过），仓库中其余 Rust 测试需在正常 Tauri 环境执行。
 2. 未在 Windows / macOS 构建并安装真实安装包，未验证 NSIS / DMG / SHA256SUMS。
-3. 未触发真实 GitHub Actions，未确认远端最终运行状态。
+3. `Verify web assets` 已成功，但 `Desktop installers` 尚未手动触发，Windows/macOS 构建仍未确认。
 4. 未连接真实 CloudBase 进行双设备同步、冲突和照片同步测试。
 5. 未进行真实手机软键盘、拍照权限和长时间真实使用测试。
 6. 资料标签、收藏、笔记版本、批量管理和统一附件预览尚未实现。
 7. 页面 JS/CSS 仍未拆分为独立模块。
-8. 当前仓库没有正式 Release 和 GitHub Pages 地址，正式下载入口尚未形成。
+8. 当前仓库没有正式 Release 安装包；GitHub Pages 网页版地址已存在并可访问。
 
 ## 发布前必须完成的条件
 
@@ -99,7 +101,7 @@ node src-tauri/prepare.mjs
 3. 触发并查看 `verify.yml` 和 `desktop.yml` 的最终状态。
 4. 配置真实 CloudBase 环境完成双设备同步测试。
 5. 创建正式版本标签并生成 Release、SHA256SUMS。
-6. 如启用 GitHub Pages，确认网页版部署与当前提交一致。
+6. 确认 GitHub Pages 网页版部署与最终提交一致。
 
 ## 回滚与备份
 

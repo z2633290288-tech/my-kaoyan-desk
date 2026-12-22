@@ -6,7 +6,7 @@ on:
 jobs:
   web:
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
         with:
@@ -22,3 +22,17 @@ jobs:
         run: |
           node src-tauri/prepare.mjs
           node -e "new Function(require('fs').readFileSync('src-tauri/web/app.js','utf8'))"
+      - name: Install Playwright and Chromium
+        run: |
+          npm install --no-save --package-lock=false --no-audit --no-fund playwright@1.56.1
+          npx playwright install --with-deps chromium
+      - name: Run phase 1-4 browser and desktop bridge tests
+        run: |
+          node tests/phase1-security.test.mjs
+          node tests/phase1-desktop-bridge.test.mjs
+          node tests/phase2-features.test.mjs
+          node tests/phase2-desktop.test.mjs
+          node tests/phase3-intelligence.test.mjs
+          node tests/phase3-desktop.test.mjs
+          node tests/phase4-platform.test.mjs
+          node tests/phase4-desktop.test.mjs
