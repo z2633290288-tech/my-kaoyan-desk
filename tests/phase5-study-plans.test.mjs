@@ -56,6 +56,7 @@ await page.locator('[data-act="studyPlanEdit"]').first().click();
 await page.locator("#spMinutes").fill("60");
 await page.locator("#spGoal").fill("完成极限基础题 15 道");
 await page.locator('[data-act="studyPlanSave"]').click();
+await page.waitForTimeout(120);
 assert.equal(await page.evaluate(() => allStudyPlans()[0].minutes), 60);
 assert.match(await page.evaluate(() => allStudyPlans()[0].goal), /15 道/);
 
@@ -68,6 +69,7 @@ await page.locator("#spChapter").fill("基础");
 await page.locator("#spMinutes").fill("30");
 await page.locator("#spGoal").fill("英语单词复习");
 await page.locator('[data-act="studyPlanSave"]').click();
+await page.waitForTimeout(120);
 assert.equal(await page.evaluate(() => allStudyPlans().length), 2);
 assert.equal(await page.evaluate(() => planOccursOn(allStudyPlans().find(p => p.repeat === "weekly"), today())), true);
 
@@ -95,6 +97,7 @@ assert.equal(restore.cleared, 0);
 assert.equal(restore.restored, 2);
 
 await page.locator('[data-act="studyPlanDel"]').first().click();
+await page.waitForTimeout(120);
 assert.equal(await page.evaluate(() => allStudyPlans().length), 1);
 assert.equal(await page.evaluate(() => allStudyPlans()[0].repeat), "daily");
 
