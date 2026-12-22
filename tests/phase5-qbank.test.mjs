@@ -161,9 +161,10 @@ assert.equal(reviewed.stage, 3);
 assert.equal(reviewed.days, 15);
 assert.equal(reviewed.logs, 1);
 
-const intervals = await page.evaluate(() => {
+const intervals = await page.evaluate(async () => {
   const out = [];
   [0, 1, 2, 3, 3].forEach(r => { qReviewRate("qrev", r); const q = questionById("qrev"); out.push({ stage: q.reviewStage, days: daysBetween(today(), q.nextReview) }); });
+  await DB.flush();
   return out;
 });
 assert.deepEqual(intervals.map(x => x.days), [1, 3, 7, 15, 30]);
