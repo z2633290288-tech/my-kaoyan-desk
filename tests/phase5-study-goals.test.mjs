@@ -105,6 +105,9 @@ assert.equal(saved.weeklyMinutes, 600);
 assert.equal(saved.subjectMinutes.math, 60);
 assert.equal(saved.dailyQuestions, 5);
 assert.equal(saved.dailyCards, 2);
+const updatedStats = await page.evaluate(() => { const s = studyGoalStats(); return { overall: s.overall, streak: s.streak }; });
+assert.equal(updatedStats.overall, 60);
+assert.equal(updatedStats.streak, 0);
 
 const backupCheck = await page.evaluate(() => {
   const docs = {}; DB.cols.forEach(c => docs[c] = DB.raw(c).filter(o => backupAllowed(c, o)));
@@ -119,6 +122,9 @@ await page.waitForFunction(() => document.querySelector("#main")?.innerHTML.leng
 await page.waitForTimeout(450);
 const persisted = await page.evaluate(() => ({ daily: studyGoalCfg().dailyMinutes, weekly: studyGoalCfg().weeklyMinutes, math: studyGoalCfg().subjectMinutes.math, questions: studyGoalCfg().dailyQuestions, cards: studyGoalCfg().dailyCards }));
 assert.deepEqual(persisted, { daily: 100, weekly: 600, math: 60, questions: 5, cards: 2 });
+await page.setViewportSize({ width: 360, height: 800 });
+await page.evaluate(() => { ui.view = "plan"; ui.planTab = "goals"; render(); });
+assert.equal(await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth + 2), false);
 assert.deepEqual(errors, []);
 
 await browser.close();
