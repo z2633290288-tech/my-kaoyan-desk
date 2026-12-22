@@ -1,0 +1,126 @@
+// Requires: npm install --no-save playwright && npx playwright install chromium
+import { launchBrowser } from "./browser-helper.mjs";
+import assert from "node:assert/strict";
+import { createServer } from "node:http";
+import { readFile } from "node:fs/promises";
+import { extname, join, resolve, sep } from "node:path";
+import { fileURLToPath } from "node:url";
+
+const root = resolve(fileURLToPath(new URL("..", import.meta.url)));
+const types = { ".html": "text/html", ".js": "text/javascript", ".css": "text/css", ".json": "application/json", ".svg": "image/svg+xml", ".png": "image/png" };
+const server = createServer(async (req, res) => {
+  try {
+    const pathname = decodeURIComponent(new URL(req.url, "http://127.0.0.1").pathname);
+    const file = resolve(join(root, pathname === "/" ? "index.html" : pathname));
+    if (file !== root && !file.startsWith(root + sep)) { res.writeHead(403).end(); return; }
+    const body = await readFile(file);
+    res.writeHead(200, { "content-type": types[extname(file)] || "application/octet-stream" });
+    res.end(body);
+  } catch { res.writeHead(404).end(); }
+});
+await new Promise(done => server.listen(0, "127.0.0.1", done));
+const url = `http://127.0.0.1:${server.address().port}/index.html`;
+const browser = await launchBrowser();
+const context = await browser.newContext();
+const page = await context.newPage();
+const errors = [];
+page.on("pageerror", e => errors.push(String(e)));
+await page.goto(url);
+await page.waitForFunction(() => document.querySelector("#main")?.innerHTML.length > 50, null, { timeout: 15000 });
+await page.waitForTimeout(350);
+await page.evaluate(() => { const q = document.querySelector(".quote"); if (q) q.click(); });
+await page.waitForTimeout(500);
+
+await page.evaluate(() => { ui.view = "qbank"; ui.qbankTab = "bank"; render(); });
+assert.match(await page.locator("#main").textContent(), /题库还是空的/);
+
+await page.locator('[data-act="qAdd"]').first().click();
+await page.locator("#qSubj").selectOption("math");
+await page.locator("#qType").selectOption("single");
+await page.locator("#qChapter").fill("函数、极限与连续");
+await page.locator("#qKp").fill("极限计算");
+await page.locator("#qDifficulty").selectOption("basic");
+await page.locator("#qStem").fill("求极限：lim x→0 sin(x)/x");
+await page.locator("#qOptions").fill("0\n1\n2\n3");
+await page.locator("#qAnswer").fill("B");
+await page.locator("#qAnalysis").fill("重要极限，结果为 1。");
+await page.locator("#qSource").fill("自编题");
+await page.locator('[data-act="qSave"]').click();
+await page.waitForTimeout(150);
+const first = await page.evaluate(() => allQuestions()[0]);
+assert.equal(first.subj, "math");
+assert.equal(first.type, "single");
+assert.equal(first.answer, "B");
+
+await page.locator('[data-act="qEdit"]').first().click();
+await page.locator("#qStem").fill("求极限：lim x→0 sin(x)/x（修改）");
+await page.locator('[data-act="qSave"]').click();
+assert.match(await page.evaluate(() => questionById(allQuestions()[0].id).stem), /修改/);
+
+const secondId = await page.evaluate((firstId) => {
+  const q1 = questionById(firstId);
+  const id = "qtest2";
+  DB.put("questions", { id, subj: "math", type: "judge", chapter: "函数、极限与连续", kp: "连续性", difficulty: "basic", stem: "连续函数一定可导。", options: ["正确", "错误"], answer: "错误", analysis: "连续不一定可导。", source: "自编题", favorite: false, createdAt: (q1.createdAt || 0) + 1, updatedAt: Date.now() });
+  DB.put("questions", { id: "qtest3", subj: "eng", type: "fill", chapter: "基础", kp: "词汇", difficulty: "basic", stem: "test delete", options: [], answer: "delete", analysis: "", source: "自编题", favorite: false, createdAt: Date.now(), updatedAt: Date.now() });
+  return id;
+}, first.id);
+await page.evaluate(() => { render(); });
+await page.locator('[data-act="qDel"][data-id="qtest3"]').click();
+assert.equal(await page.evaluate(() => !!questionById("qtest3")), false);
+
+await page.evaluate(() => { ui.qbankTab = "quiz"; render(); });
+await page.locator("#qMode").selectOption("sequence");
+await page.locator("#qSubj").selectOption("all");
+await page.locator("#qCount").fill("2");
+await page.locator('[data-act="qStart"]').click();
+await page.waitForTimeout(150);
+const active = await page.evaluate(() => quizActive());
+assert.ok(active && active.questionIds.length === 2);
+
+await page.locator('[data-act="qOption"]').first().click();
+await page.locator('[data-act="qNext"]').click();
+await page.locator('[data-act="qOption"]').first().click();
+await page.locator('[data-act="qSubmit"]').click();
+await page.waitForTimeout(150);
+const submitted = await page.evaluate(() => ({ quiz: quizSessions()[0], wrong: DB.get("qWrong", allQuestions()[0].id) }));
+assert.equal(submitted.quiz.submitted, true);
+assert.ok(submitted.wrong && submitted.wrong.wrongCount === 1);
+
+await page.evaluate(() => { ui.qbankTab = "wrong"; render(); });
+assert.match(await page.locator("#main").textContent(), /错题本/);
+await page.locator(".qwrong-note").first().fill("这里总是忘记重要极限");
+await page.waitForTimeout(100);
+assert.match(await page.evaluate(() => DB.get("qWrong", allQuestions()[0].id).note), /重要极限/);
+await page.locator('[data-act="qWrongMastered"]').first().click();
+assert.equal(await page.evaluate(() => DB.get("qWrong", allQuestions()[0].id).mastered), true);
+
+await page.evaluate(() => { ui.qbankTab = "bank"; render(); });
+await page.locator('[data-act="qFav"]').first().click();
+assert.equal(await page.evaluate(() => questionById(allQuestions()[0].id).favorite), true);
+await page.locator("#qSearch").fill("可导");
+await page.waitForTimeout(150);
+assert.match(await page.locator("#main").textContent(), /连续函数一定可导/);
+
+const backupCheck = await page.evaluate(() => {
+  const docs = {}; DB.cols.forEach(c => docs[c] = DB.raw(c).filter(o => backupAllowed(c, o)));
+  const data = { app: "kaoyan-desk", version: 1, exportedAt: new Date().toISOString(), docs, photos: [] };
+  const parsed = validateBackup(data);
+  return { questions: docs.questions.filter(q => !q.deleted).length, quiz: docs.quiz.length, wrong: docs.qWrong.filter(w => !w.deleted).length, parsed: parsed.records.length };
+});
+assert.equal(backupCheck.questions, 2);
+assert.ok(backupCheck.quiz >= 1);
+assert.ok(backupCheck.wrong >= 1);
+assert.ok(backupCheck.parsed >= 3);
+
+await page.reload();
+await page.waitForFunction(() => document.querySelector("#main")?.innerHTML.length > 50, null, { timeout: 15000 });
+await page.waitForTimeout(500);
+const persisted = await page.evaluate(() => ({ questions: allQuestions().length, wrong: DB.get("qWrong", allQuestions()[0].id)?.wrongCount || 0, quiz: quizSessions().length }));
+assert.equal(persisted.questions, 2);
+assert.equal(persisted.wrong, 1);
+assert.equal(persisted.quiz, 1);
+assert.deepEqual(errors, []);
+
+await browser.close();
+server.close();
+console.log("phase5 qbank tests passed");

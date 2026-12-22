@@ -37,3 +37,4 @@ jobs:
           node tests/phase3-desktop.test.mjs
           node tests/phase4-platform.test.mjs
           node tests/phase4-desktop.test.mjs
+          node tests/phase5-qbank.test.mjs
