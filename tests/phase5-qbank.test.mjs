@@ -118,6 +118,13 @@ assert.equal(historySnapshot.snapshotAnswer, "B");
 assert.match(historySnapshot.html, /修改/);
 assert.doesNotMatch(historySnapshot.html, /后来修改的题干/);
 
+const wrongReview = await page.evaluate(() => {
+  const q = allQuestions()[0];
+  return { next: q.nextReview || "", sources: q.reviewSources || [] };
+});
+assert.ok(wrongReview.next);
+assert.ok(wrongReview.sources.includes("wrong"));
+
 await page.evaluate(() => { ui.qbankTab = "wrong"; render(); });
 assert.match(await page.locator("#main").textContent(), /错题本/);
 await page.locator(".qwrong-note").first().fill("这里总是忘记重要极限");
@@ -133,13 +140,42 @@ await page.locator("#qSearch").fill("可导");
 await page.waitForTimeout(150);
 assert.match(await page.locator("#main").textContent(), /连续函数一定可导/);
 
+const reviewSetup = await page.evaluate(async () => {
+  DB.put("questions", { id: "qrev", subj: "math", type: "fill", chapter: "函数、极限与连续", kp: "极限计算", difficulty: "basic", stem: "复习卡片：重要极限", options: [], answer: "1", analysis: "复习解析", source: "自编题", favorite: true, createdAt: Date.now(), updatedAt: Date.now() });
+  await DB.flush();
+  const q = questionById("qrev"); qReviewSetSource(q, "favorite", true); q.nextReview = today(); q.updatedAt = Date.now(); DB.put("questions", q); await DB.flush();
+  ui.qbankTab = "review"; render();
+  return { due: qReviewDue().length, sources: q.reviewSources || [], tab: document.querySelector("#main").textContent };
+});
+assert.ok(reviewSetup.due >= 1);
+assert.ok(reviewSetup.sources.includes("favorite"));
+assert.match(reviewSetup.tab, /智能复习/);
+assert.match(reviewSetup.tab, /复习卡片：重要极限/);
+
+await page.locator('[data-act="qReviewRate"][data-id="qrev"][data-v="3"]').click();
+const reviewed = await page.evaluate(() => {
+  const q = questionById("qrev");
+  return { stage: q.reviewStage, days: daysBetween(today(), q.nextReview), logs: q.reviewLog.length };
+});
+assert.equal(reviewed.stage, 3);
+assert.equal(reviewed.days, 15);
+assert.equal(reviewed.logs, 1);
+
+const intervals = await page.evaluate(() => {
+  const out = [];
+  [0, 1, 2, 3, 3].forEach(r => { qReviewRate("qrev", r); const q = questionById("qrev"); out.push({ stage: q.reviewStage, days: daysBetween(today(), q.nextReview) }); });
+  return out;
+});
+assert.deepEqual(intervals.map(x => x.days), [1, 3, 7, 15, 30]);
+assert.deepEqual(intervals.map(x => x.stage), [0, 1, 2, 3, 4]);
+
 const backupCheck = await page.evaluate(() => {
   const docs = {}; DB.cols.forEach(c => docs[c] = DB.raw(c).filter(o => backupAllowed(c, o)));
   const data = { app: "kaoyan-desk", version: 1, exportedAt: new Date().toISOString(), docs, photos: [] };
   const parsed = validateBackup(data);
   return { questions: docs.questions.filter(q => !q.deleted).length, quiz: docs.quiz.length, wrong: docs.qWrong.filter(w => !w.deleted).length, parsed: parsed.records.length };
 });
-assert.equal(backupCheck.questions, 2);
+assert.equal(backupCheck.questions, 3);
 assert.ok(backupCheck.quiz >= 1);
 assert.ok(backupCheck.wrong >= 1);
 assert.ok(backupCheck.parsed >= 3);
@@ -147,10 +183,12 @@ assert.ok(backupCheck.parsed >= 3);
 await page.reload();
 await page.waitForFunction(() => document.querySelector("#main")?.innerHTML.length > 50, null, { timeout: 15000 });
 await page.waitForTimeout(500);
-const persisted = await page.evaluate(() => ({ questions: allQuestions().length, wrong: DB.get("qWrong", allQuestions()[0].id)?.wrongCount || 0, quiz: quizSessions().length }));
-assert.equal(persisted.questions, 2);
+const persisted = await page.evaluate(() => ({ questions: allQuestions().length, wrong: DB.get("qWrong", allQuestions()[0].id)?.wrongCount || 0, quiz: quizSessions().length, reviewStage: questionById("qrev")?.reviewStage || 0, reviewLog: questionById("qrev")?.reviewLog?.length || 0 }));
+assert.equal(persisted.questions, 3);
 assert.equal(persisted.wrong, 1);
 assert.equal(persisted.quiz, 1);
+assert.equal(persisted.reviewStage, 4);
+assert.equal(persisted.reviewLog, 6);
 assert.deepEqual(errors, []);
 
 await browser.close();

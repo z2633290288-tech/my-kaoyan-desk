@@ -75,6 +75,15 @@ assert.equal(desktopResult.wrong, 1);
 assert.match(desktopResult.qbank, /题库与刷题/);
 assert.match(desktopResult.qstats, /刷题统计/);
 
+const desktopReview = await page.evaluate(async () => {
+  qReviewRate("dq1", 3); await DB.flush();
+  const q = questionById("dq1");
+  return { stage: q.reviewStage, days: daysBetween(today(), q.nextReview), mastered: DB.get("qWrong", "dq1")?.mastered };
+});
+assert.equal(desktopReview.stage, 3);
+assert.equal(desktopReview.days, 15);
+assert.equal(desktopReview.mastered, true);
+
 await page.reload();
 await page.waitForFunction(() => document.querySelector("#main")?.innerHTML.length > 50, null, { timeout: 15000 });
 await page.waitForTimeout(500);
@@ -82,13 +91,17 @@ const afterRestart = await page.evaluate((quizId) => ({
   questions: DB.all("questions").map(x => x.id).sort(),
   stem: DB.get("questions", "dq1")?.stem || "",
   quiz: DB.get("quiz", quizId),
-  wrong: DB.get("qWrong", "dq1")?.wrongCount || 0
+  wrong: DB.get("qWrong", "dq1")?.wrongCount || 0,
+  reviewStage: questionById("dq1")?.reviewStage || 0,
+  mastered: DB.get("qWrong", "dq1")?.mastered
 }), desktopResult.quizId);
 assert.deepEqual(afterRestart.questions, ["dq1", "dq2"]);
 assert.match(afterRestart.stem, /修改/);
 assert.equal(afterRestart.quiz.submitted, true);
 assert.equal(afterRestart.quiz.correct, 0);
 assert.equal(afterRestart.wrong, 1);
+assert.equal(afterRestart.reviewStage, 3);
+assert.equal(afterRestart.mastered, true);
 assert.deepEqual(errors, []);
 
 await browser.close();
