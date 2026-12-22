@@ -3020,23 +3020,28 @@ const DEFAULT_STUDY_GOALS = { id: "goalCfg", dailyMinutes: 180, weeklyMinutes: 9
 function studyGoalCfg() { const d = DB.get("studyGoals", "goalCfg") || {}; return { ...DEFAULT_STUDY_GOALS, ...d, id: "goalCfg", subjectMinutes: { ...DEFAULT_STUDY_GOALS.subjectMinutes, ...(d.subjectMinutes || {}) } }; }
 function studyGoalQuestionCounts() { const out = {}; for (const s of quizSessions()) { const d = ymd(new Date(s.submittedAt || s.updatedAt || Date.now())); out[d] = (out[d] || 0) + Object.keys(s.results || {}).length; } return out; }
 function studyGoalCardCounts() { const out = {}; for (const l of cardLogs()) if (l.d) out[l.d] = (out[l.d] || 0) + 1; return out; }
-function studyGoalStats() {
-  const cfg = studyGoalCfg(), md = minutesByDay(), qd = studyGoalQuestionCounts(), cd = studyGoalCardCounts(), t = today(), ws = weekStart();
+function studyGoalStats(asOf) {
+  const cfg = studyGoalCfg(), md = minutesByDay(), qd = studyGoalQuestionCounts(), cd = studyGoalCardCounts(), t = asOf || today(), ws = weekStart(t);
   let weekMin = 0; for (let i = 0; i < 7; i++) weekMin += md[addDays(ws, i)] || 0;
   const subjectToday = minutesBySubjDay(t);
-  const rate = (v, target) => target > 0 ? Math.min(1, v / target) : 0;
-  const dayOk = d => (md[d] || 0) >= cfg.dailyMinutes && (qd[d] || 0) >= cfg.dailyQuestions && (cd[d] || 0) >= cfg.dailyCards;
+  const rate = (v, target) => target > 0 ? Math.min(1, v / target) : null;
+  const checks = [];
+  if (cfg.dailyMinutes > 0) checks.push(d => (md[d] || 0) >= cfg.dailyMinutes);
+  if (cfg.dailyQuestions > 0) checks.push(d => (qd[d] || 0) >= cfg.dailyQuestions);
+  if (cfg.dailyCards > 0) checks.push(d => (cd[d] || 0) >= cfg.dailyCards);
+  const dayOk = d => checks.length > 0 && checks.every(f => f(d));
   let streak = 0, d = t; if (!dayOk(d) && dayOk(addDays(d, -1))) d = addDays(d, -1);
   while (dayOk(d)) { streak++; d = addDays(d, -1); }
   const dailyMinuteRate = rate(md[t] || 0, cfg.dailyMinutes), weeklyRate = rate(weekMin, cfg.weeklyMinutes), qRate = rate(qd[t] || 0, cfg.dailyQuestions), cRate = rate(cd[t] || 0, cfg.dailyCards);
   const subjectRates = {}; for (const s of SK) subjectRates[s] = rate(subjectToday[s] || 0, cfg.subjectMinutes[s] || 0);
-  const overall = Math.round((dailyMinuteRate + qRate + cRate) / 3 * 100);
+  const enabledRates = [dailyMinuteRate, qRate, cRate].filter(x => x !== null);
+  const overall = enabledRates.length ? Math.round(enabledRates.reduce((a, x) => a + x, 0) / enabledRates.length * 100) : 0;
   return { cfg, todayMin: md[t] || 0, weekMin, subjectToday, subjectRates, todayQuestions: qd[t] || 0, todayCards: cd[t] || 0, dailyMinuteRate, weeklyRate, qRate, cRate, overall, streak };
 }
 function vStudyGoals() {
   const st = studyGoalStats(), c = st.cfg;
-  const bar = (label, value, target, rate) => '<div class="li"><div class="grow"><div class="t">' + label + '</div><div class="small muted">' + value + " / " + target + '</div></div><span class="num">' + Math.round(rate * 100) + '%</span></div><div class="bar"><i style="width:' + Math.round(rate * 100) + '%;background:var(--st3)"></i></div>';
-  return '<div class="page-head"><div><div class="eyebrow">GOALS · 学习目标</div><h1>学习目标管理</h1><p class="small muted">每日/每周时长、四科目标和刷题/卡片目标独立保存，统计基于本机实际记录。</p></div></div>' +
+  const bar = (label, value, target, rate) => '<div class="li"><div class="grow"><div class="t">' + label + '</div><div class="small muted">' + value + " / " + target + '</div></div><span class="num">' + (rate === null ? "已关闭" : Math.round(rate * 100) + "%") + '</span></div><div class="bar"><i style="width:' + (rate === null ? 0 : Math.round(rate * 100)) + '%;background:var(--st3)"></i></div>';
+  return '<div class="page-head"><div><div class="eyebrow">GOALS · 学习目标</div><h1>学习目标管理</h1><p class="small muted">每日/每周时长、四科目标和刷题/卡片目标独立保存；目标为 0 视为关闭，不参与完成率和连续达成判断。</p></div></div>' +
     '<div class="kpis"><div class="kpi"><div class="v num">' + st.overall + '%</div><div class="lab">今日目标完成率</div></div><div class="kpi"><div class="v num">' + st.todayMin + " / " + c.dailyMinutes + '</div><div class="lab">今日学习分钟</div></div><div class="kpi"><div class="v num">' + st.weekMin + " / " + c.weeklyMinutes + '</div><div class="lab">本周学习分钟</div></div><div class="kpi"><div class="v num">' + st.streak + '</div><div class="lab">连续达成天数</div></div></div>' +
     '<div class="card"><div class="card-head"><h2>今日进度</h2><span class="small muted">完成率 = 实际 / 目标，最高 100%</span></div>' +
       bar("今日学习时长", st.todayMin + " 分", c.dailyMinutes + " 分", st.dailyMinuteRate) +

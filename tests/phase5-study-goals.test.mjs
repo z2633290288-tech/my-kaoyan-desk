@@ -59,6 +59,39 @@ assert.match(await page.locator("#main").textContent(), /学习目标管理/);
 assert.match(await page.locator("#main").textContent(), /连续达成天数/);
 assert.equal(await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth + 2), false);
 
+const zeroAndStreak = await page.evaluate(async () => {
+  const dates = ["2026-12-31", "2027-01-01", "2027-01-03"];
+  for (const d of dates) {
+    DB.put("sessions", { id: "z-s-" + d, subj: "math", date: d, minutes: 20, from: "09:00", note: "", createdAt: 1, updatedAt: 1 });
+    DB.put("quiz", { id: "z-q-" + d, submitted: true, submittedAt: new Date(d + "T12:00:00").getTime(), results: { a: { correct: true, subj: "math", chapter: "" } }, createdAt: 1, updatedAt: 1 });
+    DB.put("cardReviewLogs", { id: "z-c-" + d, cardId: "z-card", front: "卡片", subj: "math", chapter: "", d, rating: 2, stage: 2, next: d, createdAt: 1, updatedAt: 1 });
+  }
+  DB.put("studyGoals", { id: "goalCfg", dailyMinutes: 10, weeklyMinutes: 0, subjectMinutes: { math: 0, eng: 0, pol: 0, cs: 0 }, dailyQuestions: 1, dailyCards: 1, createdAt: 1, updatedAt: 1 });
+  await DB.flush();
+  const crossYear = studyGoalStats("2027-01-01");
+  const dayNotDone = studyGoalStats("2027-01-02");
+  const gapDay = studyGoalStats("2027-01-03");
+  DB.put("studyGoals", { id: "goalCfg", dailyMinutes: 0, weeklyMinutes: 0, subjectMinutes: { math: 0, eng: 0, pol: 0, cs: 0 }, dailyQuestions: 1, dailyCards: 0, createdAt: 1, updatedAt: 1 });
+  await DB.flush();
+  const partial = studyGoalStats("2027-01-03");
+  DB.put("studyGoals", { id: "goalCfg", dailyMinutes: 0, weeklyMinutes: 0, subjectMinutes: { math: 0, eng: 0, pol: 0, cs: 0 }, dailyQuestions: 0, dailyCards: 0, createdAt: 1, updatedAt: 1 });
+  await DB.flush();
+  const allZero = studyGoalStats("2027-01-03");
+  return { crossYear: crossYear.streak, dayNotDone: dayNotDone.streak, gapDay: gapDay.streak, partial: { overall: partial.overall, streak: partial.streak, minuteRate: partial.dailyMinuteRate, cardRate: partial.cRate }, allZero: { overall: allZero.overall, streak: allZero.streak, minuteRate: allZero.dailyMinuteRate, weeklyRate: allZero.weeklyRate, subjectMath: allZero.subjectRates.math } };
+});
+assert.equal(zeroAndStreak.crossYear, 2);
+assert.equal(zeroAndStreak.dayNotDone, 2);
+assert.equal(zeroAndStreak.gapDay, 1);
+assert.equal(zeroAndStreak.partial.overall, 100);
+assert.equal(zeroAndStreak.partial.streak, 1);
+assert.equal(zeroAndStreak.partial.minuteRate, null);
+assert.equal(zeroAndStreak.partial.cardRate, null);
+assert.equal(zeroAndStreak.allZero.overall, 0);
+assert.equal(zeroAndStreak.allZero.streak, 0);
+assert.equal(zeroAndStreak.allZero.minuteRate, null);
+assert.equal(zeroAndStreak.allZero.weeklyRate, null);
+assert.equal(zeroAndStreak.allZero.subjectMath, null);
+
 await page.locator("#gDaily").fill("100");
 await page.locator("#gWeekly").fill("600");
 await page.locator("#gSubj_math").fill("60");
