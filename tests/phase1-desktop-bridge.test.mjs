@@ -32,10 +32,14 @@ await context.addInitScript(() => {
   window.__store = new Map();
   window.__failWrites = false;
   window.__failOnce = 0;
+  window.__writeDelay = 0;
+  window.__events = [];
   const invoke = async (cmd, args) => {
     if (cmd === "list_items") return [...window.__store.values()].filter(x => x.bucket === args.bucket).map(x => x.item);
     if (cmd === "read_photo") { const row = window.__store.get("photos|" + args.id); return row ? row.item : null; }
     if (cmd === "write_item") {
+      if (window.__writeDelay) await new Promise(r => setTimeout(r, window.__writeDelay));
+      window.__events.push("write:" + args.id);
       if (window.__failOnce > 0) { window.__failOnce--; throw new Error("disk full"); }
       if (window.__failWrites) throw new Error("disk full");
       window.__store.set(args.bucket + "|" + args.id, { bucket: args.bucket, id: args.id, item: args.item });
@@ -50,7 +54,7 @@ await context.addInitScript(() => {
       for (const key of [...window.__store.keys()]) if (key.startsWith("photos|")) window.__store.delete(key);
       return null;
     }
-    if (cmd === "delete_item") { window.__store.delete(args.bucket + "|" + args.id); return null; }
+    if (cmd === "delete_item") { window.__events.push("delete:" + args.id); window.__store.delete(args.bucket + "|" + args.id); return null; }
     if (cmd === "export_file") return true;
     throw new Error("unexpected command " + cmd);
   };
@@ -148,6 +152,19 @@ assert.equal(recovery.ok, true);
 assert.equal(recovery.persistent, true);
 assert.equal(recovery.banner, false);
 assert.equal(recovery.probes, 0);
+
+const healthRace = await page.evaluate(async () => {
+  window.__failWrites = false; window.__failOnce = 1; window.__writeDelay = 40; window.__events = [];
+  const pending = Promise.resolve(DB.put("todos", { id: "health-race", title: "queued", subj: "math", date: today(), done: false })).catch(e => String(e.message || e));
+  const ok = await DB.healthCheck();
+  await pending;
+  window.__writeDelay = 0; window.__failOnce = 0;
+  return { ok, events: window.__events.slice() };
+});
+assert.equal(healthRace.ok, true);
+const queuedAt = healthRace.events.findIndex(e => e.includes("todos/health-race"));
+const probeAt = healthRace.events.findIndex(e => e.includes("health-probe"));
+assert.ok(queuedAt >= 0 && probeAt > queuedAt, JSON.stringify(healthRace.events));
 
 const rollback = await page.evaluate(async () => {
   const original = DB.importAll;

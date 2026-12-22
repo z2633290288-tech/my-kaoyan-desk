@@ -108,8 +108,12 @@ const DB = (() => {
       const id = "meta/" + probe;
       const item = JSON.stringify({ col: "meta", data: { id: probe, createdAt: Date.now(), updatedAt: Date.now() } });
       try {
-        await call("write_item", { bucket: "docs", id, item });
-        await call("delete_item", { bucket: "docs", id });
+        await writeChain;
+        await enqueue(async () => {
+          await call("write_item", { bucket: "docs", id, item });
+          await call("delete_item", { bucket: "docs", id });
+        });
+        await writeChain;
         persistent = true; writeError = null; notified = false;
         const node = document.getElementById("storage-warning"); if (node) node.remove();
         if (typeof toast === "function") toast("本机存储已恢复，可以继续保存");
