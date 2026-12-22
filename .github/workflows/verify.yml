@@ -81,6 +81,10 @@ jobs:
         run: |
           npm run build
           node src-tauri/prepare.mjs
+      - name: Install Tauri CLI
+        run: npm install --prefix .desktop-tools --ignore-scripts --no-audit --no-fund @tauri-apps/cli@2.13.1
+      - name: Generate app icons
+        run: node .desktop-tools/node_modules/@tauri-apps/cli/tauri.js icon icon.svg
       - uses: dtolnay/rust-toolchain@stable
       - uses: Swatinem/rust-cache@v2
         with:
