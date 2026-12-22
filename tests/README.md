@@ -49,7 +49,7 @@ node tests/phase5-exam-mode.test.mjs
 - `phase5-learning-calendar.test.mjs`：学习日历月视图、每日计划/任务/复习展示、日期详情、月份切换和手机布局。
 - `phase5-study-goals.test.mjs`：每日/每周时长目标、四科目标、刷题/卡片目标、完成率、连续达成天数、保存、备份和刷新后持久化。
 - `phase5-analytics.test.mjs`：统计分析页的任务完成率、各科学习时长、计划与实际用时、未完成任务、逾期统计和学习计划历史。
-- `phase5-exam-mode.test.mjs`：考研/广东专升本模式切换、默认考试信息、科目增删改、总分、目标比例、首页显示、考试日期待公布、院校时间表适配、备份、刷新持久化、旧数据迁移和原数据保留。
+- `phase5-exam-mode.test.mjs`：考研/广东专升本模式切换、默认考试信息、科目增删改、总分、目标比例、首页显示、考试日期待公布、内部规划参考标注、动态距离文案、院校时间表适配、备份、刷新持久化、旧数据迁移和原数据保留。
 - Rust 后端参数校验和 SQLite 读写测试在 `src-tauri/main.rs` 的 `#[cfg(test)]` 模块中；`verify.yml` 会安装 Linux Tauri 依赖并运行 `cargo test --locked --manifest-path src-tauri/Cargo.toml`。
 
 这两个 Playwright 测试会启动本机临时 HTTP 服务，不会修改项目数据文件；桌面桥接测试会先生成被 `.gitignore` 忽略的 `src-tauri/web/`。
