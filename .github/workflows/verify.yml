@@ -87,6 +87,9 @@ jobs:
       - name: Phase 5 learning calendar tests
         env: { PLAYWRIGHT_CHANNEL: chrome }
         run: node tests/phase5-learning-calendar.test.mjs
+      - name: Phase 5 study goal tests
+        env: { PLAYWRIGHT_CHANNEL: chrome }
+        run: node tests/phase5-study-goals.test.mjs
   rust:
     runs-on: ubuntu-latest
     timeout-minutes: 30

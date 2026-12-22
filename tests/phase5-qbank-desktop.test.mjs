@@ -115,6 +115,13 @@ assert.ok(desktopSmart.created >= 1);
 assert.equal(desktopSmart.type, "card");
 assert.match(desktopSmart.source, /^smartreview:card:dsmart:/);
 
+const desktopGoal = await page.evaluate(async () => {
+  DB.put("studyGoals", { id: "goalCfg", dailyMinutes: 123, weeklyMinutes: 600, subjectMinutes: { math: 60, eng: 40, pol: 20, cs: 20 }, dailyQuestions: 15, dailyCards: 8, createdAt: 1, updatedAt: 1 });
+  await DB.flush();
+  return { daily: studyGoalCfg().dailyMinutes, questions: studyGoalCfg().dailyQuestions, cards: studyGoalCfg().dailyCards };
+});
+assert.deepEqual(desktopGoal, { daily: 123, questions: 15, cards: 8 });
+
 await page.reload();
 await page.waitForFunction(() => document.querySelector("#main")?.innerHTML.length > 50, null, { timeout: 15000 });
 await page.waitForTimeout(500);
@@ -132,7 +139,10 @@ const afterRestart = await page.evaluate((quizId) => ({
   planMinutes: allStudyPlans()[0]?.minutes || 0,
   planRepeat: allStudyPlans()[0]?.repeat || "",
   planTasks: DB.all("todos").filter(x => x.autoKind === "plan").length,
-  smartTasks: DB.all("todos").filter(x => x.autoKind === "smart-review").length
+  smartTasks: DB.all("todos").filter(x => x.autoKind === "smart-review").length,
+  goalDaily: studyGoalCfg().dailyMinutes,
+  goalQuestions: studyGoalCfg().dailyQuestions,
+  goalCards: studyGoalCfg().dailyCards
 }), desktopResult.quizId);
 assert.deepEqual(afterRestart.questions, ["dq1", "dq2"]);
 assert.match(afterRestart.stem, /修改/);
@@ -149,6 +159,9 @@ assert.equal(afterRestart.planMinutes, 45);
 assert.equal(afterRestart.planRepeat, "daily");
 assert.equal(afterRestart.planTasks, 1);
 assert.equal(afterRestart.smartTasks, 1);
+assert.equal(afterRestart.goalDaily, 123);
+assert.equal(afterRestart.goalQuestions, 15);
+assert.equal(afterRestart.goalCards, 8);
 assert.deepEqual(errors, []);
 
 await browser.close();

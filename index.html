@@ -723,7 +723,7 @@ const MAX_RECORD_CHARS = 1024 * 1024;
 const MAX_IMPORT_RECORDS = 50000;
 const MAX_IMPORT_PHOTOS = 5000;
 const APP_VERSION = "1.0.0";
-const DATA_SCHEMA_VERSION = 10;
+const DATA_SCHEMA_VERSION = 11;
 const SAFE_RECORD_ID = /^[^\u0000-\u001F\u007F\\<>"'&]{1,128}$/u;
 const FORBIDDEN_KEYS = new Set(["__proto__", "prototype", "constructor", "then"]);
 const RECORD_SUBJECT_COLS = new Set(["customKp", "mistakes", "exams", "sessions", "materials", "todos"]);
@@ -1062,7 +1062,7 @@ const PHASES = [
 const DB = (() => {
   const mem = {}; let idb = null; let persistent = true;
   let writeChain = Promise.resolve(); let writeError = null;
-  const COLS = ["progress","customKp","mistakes","exams","sessions","materials","schools","todos","meta","mentor","questions","quiz","qWrong","cards","cardReviewLogs","studyPlans"];
+  const COLS = ["progress","customKp","mistakes","exams","sessions","materials","schools","todos","meta","mentor","questions","quiz","qWrong","cards","cardReviewLogs","studyPlans","studyGoals"];
   COLS.forEach(c => mem[c] = {});
   function showFailure(err) {
     if (typeof document === "undefined") return;
@@ -3016,6 +3016,36 @@ function vPlanCalendar() {
     '<div class="card"><div class="card-head"><h2>月视图</h2><span class="small muted">点击日期查看当天计划、任务和复习</span></div>' + calendar(true) + '</div>' +
     '<div class="card"><div class="card-head"><h2>图例</h2></div><div class="small muted">任务标记显示完成数 / 总数；复习标记显示到期知识点、错题、题目和记忆卡片数量；背景深浅表示当天学习时长。</div></div>';
 }
+const DEFAULT_STUDY_GOALS = { id: "goalCfg", dailyMinutes: 180, weeklyMinutes: 900, subjectMinutes: { math: 60, eng: 45, pol: 30, cs: 45 }, dailyQuestions: 20, dailyCards: 10 };
+function studyGoalCfg() { const d = DB.get("studyGoals", "goalCfg") || {}; return { ...DEFAULT_STUDY_GOALS, ...d, id: "goalCfg", subjectMinutes: { ...DEFAULT_STUDY_GOALS.subjectMinutes, ...(d.subjectMinutes || {}) } }; }
+function studyGoalQuestionCounts() { const out = {}; for (const s of quizSessions()) { const d = ymd(new Date(s.submittedAt || s.updatedAt || Date.now())); out[d] = (out[d] || 0) + Object.keys(s.results || {}).length; } return out; }
+function studyGoalCardCounts() { const out = {}; for (const l of cardLogs()) if (l.d) out[l.d] = (out[l.d] || 0) + 1; return out; }
+function studyGoalStats() {
+  const cfg = studyGoalCfg(), md = minutesByDay(), qd = studyGoalQuestionCounts(), cd = studyGoalCardCounts(), t = today(), ws = weekStart();
+  let weekMin = 0; for (let i = 0; i < 7; i++) weekMin += md[addDays(ws, i)] || 0;
+  const subjectToday = minutesBySubjDay(t);
+  const rate = (v, target) => target > 0 ? Math.min(1, v / target) : 0;
+  const dayOk = d => (md[d] || 0) >= cfg.dailyMinutes && (qd[d] || 0) >= cfg.dailyQuestions && (cd[d] || 0) >= cfg.dailyCards;
+  let streak = 0, d = t; if (!dayOk(d) && dayOk(addDays(d, -1))) d = addDays(d, -1);
+  while (dayOk(d)) { streak++; d = addDays(d, -1); }
+  const dailyMinuteRate = rate(md[t] || 0, cfg.dailyMinutes), weeklyRate = rate(weekMin, cfg.weeklyMinutes), qRate = rate(qd[t] || 0, cfg.dailyQuestions), cRate = rate(cd[t] || 0, cfg.dailyCards);
+  const subjectRates = {}; for (const s of SK) subjectRates[s] = rate(subjectToday[s] || 0, cfg.subjectMinutes[s] || 0);
+  const overall = Math.round((dailyMinuteRate + qRate + cRate) / 3 * 100);
+  return { cfg, todayMin: md[t] || 0, weekMin, subjectToday, subjectRates, todayQuestions: qd[t] || 0, todayCards: cd[t] || 0, dailyMinuteRate, weeklyRate, qRate, cRate, overall, streak };
+}
+function vStudyGoals() {
+  const st = studyGoalStats(), c = st.cfg;
+  const bar = (label, value, target, rate) => '<div class="li"><div class="grow"><div class="t">' + label + '</div><div class="small muted">' + value + " / " + target + '</div></div><span class="num">' + Math.round(rate * 100) + '%</span></div><div class="bar"><i style="width:' + Math.round(rate * 100) + '%;background:var(--st3)"></i></div>';
+  return '<div class="page-head"><div><div class="eyebrow">GOALS · 学习目标</div><h1>学习目标管理</h1><p class="small muted">每日/每周时长、四科目标和刷题/卡片目标独立保存，统计基于本机实际记录。</p></div></div>' +
+    '<div class="kpis"><div class="kpi"><div class="v num">' + st.overall + '%</div><div class="lab">今日目标完成率</div></div><div class="kpi"><div class="v num">' + st.todayMin + " / " + c.dailyMinutes + '</div><div class="lab">今日学习分钟</div></div><div class="kpi"><div class="v num">' + st.weekMin + " / " + c.weeklyMinutes + '</div><div class="lab">本周学习分钟</div></div><div class="kpi"><div class="v num">' + st.streak + '</div><div class="lab">连续达成天数</div></div></div>' +
+    '<div class="card"><div class="card-head"><h2>今日进度</h2><span class="small muted">完成率 = 实际 / 目标，最高 100%</span></div>' +
+      bar("今日学习时长", st.todayMin + " 分", c.dailyMinutes + " 分", st.dailyMinuteRate) +
+      bar("本周学习时长", st.weekMin + " 分", c.weeklyMinutes + " 分", st.weeklyRate) +
+      bar("今日刷题数量", st.todayQuestions + " 题", c.dailyQuestions + " 题", st.qRate) +
+      bar("今日记忆卡片", st.todayCards + " 张", c.dailyCards + " 张", st.cRate) + "</div>" +
+    '<div class="card"><div class="card-head"><h2>四科每日时长目标</h2></div>' + SK.map(s => bar(SUBJ[s].name, (st.subjectToday[s] || 0) + " 分", (c.subjectMinutes[s] || 0) + " 分", st.subjectRates[s])).join("") + "</div>" +
+    '<div class="card"><div class="card-head"><h2>调整目标</h2><span class="small muted">保存后立即生效</span></div><div class="form"><div class="grid g2" style="gap:10px"><label class="f"><span>每日学习时长（分钟）</span><input type="number" id="gDaily" min="0" max="1440" value="' + c.dailyMinutes + '"></label><label class="f"><span>每周学习时长（分钟）</span><input type="number" id="gWeekly" min="0" max="10080" value="' + c.weeklyMinutes + '"></label>' + SK.map(s => '<label class="f"><span>' + SUBJ[s].name + ' 每日目标（分钟）</span><input type="number" id="gSubj_' + s + '" min="0" max="1440" value="' + (c.subjectMinutes[s] || 0) + '"></label>').join("") + '<label class="f"><span>每日刷题数量</span><input type="number" id="gQuestions" min="0" max="1000" value="' + c.dailyQuestions + '"></label><label class="f"><span>每日记忆卡片数量</span><input type="number" id="gCards" min="0" max="1000" value="' + c.dailyCards + '"></label></div><button class="btn pri" data-act="saveStudyGoals">保存目标</button></div></div>';
+}
 function sheetStudyPlan(p) {
   p = p || { id: "", date: today(), subj: S().favSubj || "math", chapter: "", kp: "", minutes: 30, goal: "", repeat: "none", weekday: new Date(today() + "T00:00:00").getDay() };
   const subj = SUBJ[p.subj] ? p.subj : "math";
@@ -3031,7 +3061,7 @@ function sheetStudyPlan(p) {
 }
 function vPlan() {
   const tab = ui.planTab || "week";
-  return '<div class="seg plan-tabs">' + [["week", "本周安排"], ["phase", "阶段与查漏"], ["daily", "每日计划"], ["calendar", "学习日历"]].map(([k, n]) => '<button class="' + (tab === k ? "on" : "") + '" data-act="planTab" data-t="' + k + '">' + n + "</button>").join("") + "</div>" + (tab === "week" ? '<div class="page-head"><div><h1>本周安排</h1></div></div>' + vWeek() : tab === "phase" ? vPhase() : tab === "daily" ? vDailyPlans() : vPlanCalendar());
+  return '<div class="seg plan-tabs">' + [["week", "本周安排"], ["phase", "阶段与查漏"], ["daily", "每日计划"], ["calendar", "学习日历"], ["goals", "学习目标"]].map(([k, n]) => '<button class="' + (tab === k ? "on" : "") + '" data-act="planTab" data-t="' + k + '">' + n + "</button>").join("") + "</div>" + (tab === "week" ? '<div class="page-head"><div><h1>本周安排</h1></div></div>' + vWeek() : tab === "phase" ? vPhase() : tab === "daily" ? vDailyPlans() : tab === "calendar" ? vPlanCalendar() : vStudyGoals());
 }
 function vPhase() {
   const ps = phaseDates(); const t = today(); const cp = curPhase();
@@ -3899,6 +3929,11 @@ document.addEventListener("click", async e => {
       break;
     }
     case "smartReviewDelete": { const x = DB.get("todos", id); if (!x) break; DB.del("todos", id); closeSheet(); render(); toastUndo("已删除复习任务", () => { x.deleted = false; DB.put("todos", x); render(); }); break; }
+    case "saveStudyGoals": {
+      const subjectMinutes = {}; SK.forEach(s => subjectMinutes[s] = Math.max(0, Math.min(1440, +$("#gSubj_" + s).value || 0)));
+      const cfg = { id: "goalCfg", dailyMinutes: Math.max(0, Math.min(1440, +$("#gDaily").value || 0)), weeklyMinutes: Math.max(0, Math.min(10080, +$("#gWeekly").value || 0)), subjectMinutes, dailyQuestions: Math.max(0, Math.min(1000, +$("#gQuestions").value || 0)), dailyCards: Math.max(0, Math.min(1000, +$("#gCards").value || 0)), updatedAt: Date.now() };
+      DB.put("studyGoals", cfg); render(); toast("学习目标已保存"); break;
+    }
     case "studyPlanEdit": { const p = DB.get("studyPlans", id); if (p) sheetStudyPlan(p); break; }
     case "studyPlanSave": {
       const pid = id, date = $("#spDate").value, subj = $("#spSubj").value, minutes = Math.max(1, Math.min(1440, +$("#spMinutes").value || 30));
