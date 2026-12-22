@@ -22,11 +22,12 @@ jobs:
         run: |
           node src-tauri/prepare.mjs
           node -e "new Function(require('fs').readFileSync('src-tauri/web/app.js','utf8'))"
-      - name: Install Playwright and Chromium
+      - name: Install Playwright package
         run: |
           npm install --no-save --package-lock=false --no-audit --no-fund playwright@1.56.1
-          npx playwright install chromium
       - name: Run phase 1-4 browser and desktop bridge tests
+        env:
+          PLAYWRIGHT_CHANNEL: chrome
         run: |
           node tests/phase1-security.test.mjs
           node tests/phase1-desktop-bridge.test.mjs

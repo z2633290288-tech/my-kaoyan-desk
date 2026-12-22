@@ -1,5 +1,5 @@
 // Requires: npm install --no-save playwright && npx playwright install chromium
-import { chromium } from "playwright";
+import { launchBrowser } from "./browser-helper.mjs";
 import assert from "node:assert/strict";
 import { createServer } from "node:http";
 import { readFile } from "node:fs/promises";
@@ -20,7 +20,7 @@ const server = createServer(async (req, res) => {
 });
 await new Promise(done => server.listen(0, "127.0.0.1", done));
 const url = `http://127.0.0.1:${server.address().port}/index.html`;
-const browser = await chromium.launch({ headless: true });
+const browser = await launchBrowser();
 
 async function openPage() {
   const context = await browser.newContext();

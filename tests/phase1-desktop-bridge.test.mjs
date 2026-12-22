@@ -1,5 +1,5 @@
 // Requires: npm install --no-save playwright && npx playwright install chromium
-import { chromium } from "playwright";
+import { launchBrowser } from "./browser-helper.mjs";
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import { createServer } from "node:http";
@@ -26,7 +26,7 @@ const server = createServer(async (req, res) => {
 await new Promise(resolveListen => server.listen(0, "127.0.0.1", resolveListen));
 const direct = `http://127.0.0.1:${server.address().port}/src-tauri/web/index.html`;
 
-const browser = await chromium.launch({ headless: true });
+const browser = await launchBrowser();
 const context = await browser.newContext();
 await context.addInitScript(() => {
   window.__store = new Map();
