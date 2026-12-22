@@ -32,6 +32,7 @@ await context.addInitScript(() => {
     if (cmd === "write_item") { window.__store.set(args.bucket + "|" + args.id, { bucket: args.bucket, id: args.id, item: args.item }); return null; }
     if (cmd === "import_items") { for (const [bucket, id, item] of args.items) window.__store.set(bucket + "|" + id, { bucket, id, item }); return null; }
     if (cmd === "clear_photos") return null;
+    if (cmd === "delete_item") { window.__store.delete(args.bucket + "|" + args.id); return null; }
     if (cmd === "export_file") return true;
     throw new Error("unexpected command " + cmd);
   };

@@ -106,6 +106,50 @@ async function openPage() {
     return { err };
   });
   assert.match(syncGuard.err, /flush failed/);
+
+  const photoSyncGuard = await page.evaluate(async () => {
+    const original = DB.photoGet;
+    DB.photoGet = async () => { throw new Error("photo read failure"); };
+    let readError = "";
+    try { await readPhotoForSync("photo-x"); } catch (e) { readError = String(e.message || e); }
+    DB.photoGet = async () => null;
+    const missing = await readPhotoForSync("missing-photo");
+    DB.photoGet = async () => "data:text/html;base64,PHNjcmlwdD4=";
+    let invalidError = "";
+    try { await readPhotoForSync("bad-photo"); } catch (e) { invalidError = String(e.message || e); }
+    DB.photoGet = original;
+    return { readError, missing, invalidError };
+  });
+  assert.match(photoSyncGuard.readError, /photo read failure/);
+  assert.equal(photoSyncGuard.missing, null);
+  assert.match(photoSyncGuard.invalidError, /照片数据损坏/);
+
+  const stateWriteGuard = await page.evaluate(async () => {
+    await DB.put("meta", { id: "syncCfg", user: "u", env: "e", key: "", auto: false });
+    SYNC.setCred("p", "");
+    window.cloudbase = {
+      init: () => ({
+        auth: () => ({
+          getLoginState: async () => ({ user: { uid: "u1", username: "u" } }),
+          signInWithPassword: async () => ({ error: null }),
+          currentUser: { uid: "u1" }
+        }),
+        database: () => ({
+          collection: () => ({ doc: () => ({ get: async () => ({ data: null }), set: async () => ({}) }) })
+        })
+      })
+    };
+    const originalPut = DB.put; let stateWrites = 0;
+    DB.put = function (col, obj) {
+      if (col === "meta" && obj.id === "syncState") { stateWrites++; return Promise.reject(new Error("state write failed")); }
+      return originalPut.apply(this, arguments);
+    };
+    const ok = await SYNC.run({ manual: true });
+    DB.put = originalPut; delete window.cloudbase; SYNC.clearCred();
+    return { ok, stateWrites };
+  });
+  assert.equal(stateWriteGuard.ok, false);
+  assert.ok(stateWriteGuard.stateWrites >= 1);
   assert.deepEqual(errors, []);
   await context.close();
 }

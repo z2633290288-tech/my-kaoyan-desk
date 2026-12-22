@@ -1114,12 +1114,12 @@ const DB = (() => {
     },
     photoGet(id) {
       if (!idb) return Promise.resolve((mem.__photos || {})[id] || null);
-      return new Promise(res => {
+      return new Promise((res, reject) => {
         try {
           const q = tx("photos","readonly").get(id);
           q.onsuccess = () => res(q.result ? q.result.data : null);
-          q.onerror = () => { reportFailure(q.error); res(null); };
-        } catch (e) { reportFailure(e); res(null); }
+          q.onerror = () => { reportFailure(q.error); reject(q.error || new Error("照片读取失败")); };
+        } catch (e) { reportFailure(e); reject(e); }
       });
     },
     photoAll() {
@@ -1411,7 +1411,7 @@ function applyTheme() {
   r.setProperty("--b", t.t1); r.setProperty("--b2", t.t2); r.setProperty("--t3", t.t3);
   const m = document.querySelector('meta[name="theme-color"]'); if (m) m.content = t.t1;
 }
-async function loadHeroPhoto() { const d = S().bgKey ? await DB.photoGet(S().bgKey) : null; heroPhoto = isSafePhotoData(d) ? d : null; }
+async function loadHeroPhoto() { if (!S().bgKey) { heroPhoto = null; return; } try { const d = await DB.photoGet(S().bgKey); heroPhoto = isSafePhotoData(d) ? d : null; } catch (e) { heroPhoto = null; } }
 
 /* ====================== 导航 ====================== */
 const ICONS = {
@@ -2152,7 +2152,8 @@ async function sheetMistakeView(id) {
     '<div class="small muted">' + mPlanTxt(m) + (mLog(m).length ? "　已刷 " + mLog(m).length + " 次：" + mLog(m).map(x => x.l + (x.ok ? "✓" : "✗")).join(" ") : "") + (lastReviewOf(m) ? "　最近复习 " + esc(lastReviewOf(m)) : "") + '<br>' + MI_TXT[impOf(m)] + "</div>" +
     '<div class="row"><button class="btn ' + (m.mastered ? "" : "pri") + '" data-act="mToggle" data-id="' + esc(m.id) + '">' + (m.mastered ? "标记为未掌握" : "标记为已掌握") + '</button><button class="btn" data-act="editMistake" data-id="' + esc(m.id) + '">编辑</button><button class="btn danger" data-act="mDelAsk" data-id="' + esc(m.id) + '">删除</button></div><div id="mConfirm"></div>');
   if (m.photoId) {
-    const d = await DB.photoGet(m.photoId); const el = $("#mPhoto");
+    let d = null; try { d = await DB.photoGet(m.photoId); } catch (e) { d = null; }
+    const el = $("#mPhoto");
     if (el && el.isConnected) {
       if (isSafePhotoData(d)) {
         const img = document.createElement("img");
@@ -2188,7 +2189,7 @@ function mpBlock(m, i, img) {
     ["二刷", "三刷"].slice(0, r3 ? 2 : 1).map((lb, j) => { const lg = mLog(m)[j]; const pl = mPlan(m).find(x => x.l === lb); return '<div class="mp-box"><b>' + lb + " · " + (lg ? lg.d.slice(5).replace("-", ".") + " 已刷 " + (lg.ok ? "对 ☑ 错 □" : "对 □ 错 ☑") : (pl ? "推送 " + pl.d.slice(5).replace("-", ".") + "　" : "日期＿＿＿ ") + "对 □ 错 □") + "</b>错在哪：<div class=\"ln\"></div></div>"; }).join("") + "</div></div>" +
     '<div class="mp-redo" style="--rh:' + (m.subj === "eng" || m.subj === "pol" ? 150 : 260) + 'px"><span>重做区</span></div></div>';
 }
-async function mpData() { const list = mpList(); const imgs = []; for (const m of list) { const d = m.photoId ? await DB.photoGet(m.photoId) : null; imgs.push(isSafePhotoData(d) ? d : null); } return { list, imgs }; }
+async function mpData() { const list = mpList(); const imgs = []; for (const m of list) { let d = null; if (m.photoId) { try { d = await DB.photoGet(m.photoId); } catch (e) { d = null; } } imgs.push(isSafePhotoData(d) ? d : null); } return { list, imgs }; }
 function mpVars() { const r = document.documentElement.style; const b = r.getPropertyValue("--b") || "#6a1b7e"; return "--pb:" + b + ";--pbs:" + mixHex(theme().t1, .1); }
 async function exportMistakes(kind) {
   const out = $("#mpOut"); if (out) out.innerHTML = "";
@@ -2223,7 +2224,7 @@ async function exportMistakes(kind) {
 async function fillPhotos() {
   await Promise.all([...document.querySelectorAll("[data-photo]")].map(async el => {
     const id = el.dataset.photo; if (!id) return;
-    const d = await DB.photoGet(id);
+    let d = null; try { d = await DB.photoGet(id); } catch (e) { d = null; }
     if (isSafePhotoData(d) && el.isConnected) {
       el.replaceChildren();
       const img = document.createElement("img"); img.src = d; img.alt = "题目照片"; img.loading = "lazy"; img.decoding = "async";
@@ -2811,6 +2812,12 @@ function syncConflictOf(cur, remote, lastPush) {
   return { kept: remoteWins ? "remote" : "local", losing: remoteWins ? cur : remote };
 }
 function isSyncableRecord(col, obj) { return !(col === "meta" && LOCAL_ONLY_META.includes(obj.id)); }
+async function readPhotoForSync(id) {
+  const d = await DB.photoGet(id);
+  if (d === null) return null;
+  if (!isSafePhotoData(d)) throw new Error("本机照片数据损坏，不能同步");
+  return d;
+}
 async function applyRemoteDocsToLocal(remote, priorState) {
   const lastPush = priorState.lastPush || 0;
   const conflicts = Array.isArray(priorState.conflicts) ? priorState.conflicts.slice(-10) : [];
@@ -2966,20 +2973,20 @@ const SYNC = (() => {
       let down = 0, up = 0;
       for (const id of remoteP) if (!local.has(id)) { const b = await getDoc(col, "p_" + id); if (b) { const s = dec(await unpack(c, b)); if (isSafePhotoData(s)) { await DB.photoPut(id, s); local.add(id); down++; } } }
       const uploaded = new Set(remoteP);
-      for (const id of local) if (!remoteP.has(id)) { const d = await DB.photoGet(id); if (!isSafePhotoData(d)) continue; await putDoc(col, "p_" + id, await pack(c, enc(await shrinkForUpload(d)))); uploaded.add(id); up++; }
+      for (const id of local) if (!remoteP.has(id)) { const d = await readPhotoForSync(id); if (!d) continue; await putDoc(col, "p_" + id, await pack(c, enc(await shrinkForUpload(d)))); uploaded.add(id); up++; }
       // 4) 本机有云端没有（或比云端新）的记录才上传，省流量
       const docs = localDocs();
       const newer = DB.cols.some(cn => docs[cn].some(o => !((cn + "/" + o.id) in rIdx) || (o.updatedAt || 0) > rIdx[cn + "/" + o.id]));
       const needPush = !remote || newer || up > 0 || remoteP.size !== ((remote && remote.photos) || []).length || (!!cred.secret !== !!remote.enc);
       if (needPush) await putDoc(col, "data", await pack(c, enc(JSON.stringify({ app: "kaoyan-desk", v: 1, at: Date.now(), enc: !!cred.secret, docs, photos: [...uploaded], device: { id: device.id, name: device.name } }))));
-      setSt({ error: "", lastAt: Date.now(), lastPush: maxStamp(docs), conflicts, devices: [...knownDevices.filter(d => d.id !== device.id), { id: device.id, name: device.name, lastSync: Date.now() }].slice(-10), info: "收到 " + pulled + " 条、照片 " + down + " 张；传出照片 " + up + " 张" + (needPush ? "，已更新云端" : "") + (newConflicts ? "；发现 " + newConflicts + " 条冲突" : "") });
+      await setSt({ error: "", lastAt: Date.now(), lastPush: maxStamp(docs), conflicts, devices: [...knownDevices.filter(d => d.id !== device.id), { id: device.id, name: device.name, lastSync: Date.now() }].slice(-10), info: "收到 " + pulled + " 条、照片 " + down + " 张；传出照片 " + up + " 张" + (needPush ? "，已更新云端" : "") + (newConflicts ? "；发现 " + newConflicts + " 条冲突" : "") });
       if (pulled || down) { applyTheme(); await loadHeroPhoto(); if (!ui.sheet) render(); }
       if (newConflicts) toast("发现 " + newConflicts + " 条同步冲突，较早版本已保存在本机");
       retryCount = 0;
       if (opts.manual) toast("同步完成");
       return true;
     } catch (e) {
-      const m = friendly(e); setSt({ error: m }); addNotification("sync", "同步失败", m, "syncfail:" + today() + ":" + m.slice(0, 30)); if (opts.manual) toast(m);
+      const m = friendly(e); try { await setSt({ error: m }); } catch (stateErr) {} addNotification("sync", "同步失败", m, "syncfail:" + today() + ":" + m.slice(0, 30)); if (opts.manual) toast(m);
       const current = cfg();
       if (!opts.manual && current && current.auto && navigator.onLine !== false) { retryCount = Math.min(retryCount + 1, 5); soon(30000 * retryCount); }
       return false;
@@ -3264,7 +3271,7 @@ document.addEventListener("click", async e => {
     case "mf": ui.mf[el.dataset.k] = el.dataset.v; render(); break;
     case "taskFilter": ui.taskFilter[el.dataset.k] = el.dataset.v; render(); break;
     case "mSheet": sheetMistakeView(id); break;
-    case "editMistake": { const m = DB.get("mistakes", id); if (!m) break; const photo = m.photoId ? await DB.photoGet(m.photoId) : null; ui.draft = { ...m, photo: isSafePhotoData(photo) ? photo : "", photoDirty: false, editId: m.id }; photoTarget = "mistake"; sheetMistake(); break; }
+    case "editMistake": { const m = DB.get("mistakes", id); if (!m) break; let photo = null; if (m.photoId) { try { photo = await DB.photoGet(m.photoId); } catch (e) { photo = null; } } ui.draft = { ...m, photo: isSafePhotoData(photo) ? photo : "", photoDirty: false, editId: m.id }; photoTarget = "mistake"; sheetMistake(); break; }
     case "mToggle": { const m = DB.get("mistakes", id); m.mastered = !m.mastered; if (!m.mastered) { m.stage = 0; m.nextReview = addDays(today(), 1); } DB.put("mistakes", m); sheetMistakeView(id); render(); break; }
     case "mDelAsk": $("#mConfirm").innerHTML = '<div class="note-banner"><b class="warn">删除这道错题？</b><div class="row" style="margin-top:8px"><button class="btn danger" data-act="mDel" data-id="' + esc(id) + '">确定删除</button><button class="btn" data-act="mDelCancel">取消</button></div></div>'; break;
     case "mDelCancel": $("#mConfirm").innerHTML = ""; break;
@@ -3328,7 +3335,7 @@ document.addEventListener("click", async e => {
     case "delExam": DB.del("exams", id); render(); break;
     case "viewPhoto": {
       openSheet(sheetHead("照片") + '<div id="vp" class="empty">加载中…</div>');
-      const d = await DB.photoGet(id); const v = $("#vp");
+      let d = null; try { d = await DB.photoGet(id); } catch (e) { d = null; } const v = $("#vp");
       if (v) {
         if (isSafePhotoData(d)) { const img = document.createElement("img"); img.className = "photo-full"; img.alt = "照片"; img.src = d; v.replaceChildren(img); }
         else { v.textContent = "图片不可用"; }

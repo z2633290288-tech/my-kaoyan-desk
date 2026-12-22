@@ -50,6 +50,7 @@ await context.addInitScript(() => {
       for (const key of [...window.__store.keys()]) if (key.startsWith("photos|")) window.__store.delete(key);
       return null;
     }
+    if (cmd === "delete_item") { window.__store.delete(args.bucket + "|" + args.id); return null; }
     if (cmd === "export_file") return true;
     throw new Error("unexpected command " + cmd);
   };
@@ -133,13 +134,20 @@ assert.equal(raceRollback.memory, "second");
 assert.equal(raceRollback.stored, "second");
 
 const recovery = await page.evaluate(async () => {
+  window.__failWrites = true;
+  const failed = await DB.healthCheck();
+  window.__failWrites = false;
+  const failedPersistent = DB.persistent;
   window.__failWrites = false;
   const ok = await DB.healthCheck();
-  return { ok, persistent: DB.persistent, banner: !!document.getElementById("storage-warning") };
+  return { failed, failedPersistent, ok, persistent: DB.persistent, banner: !!document.getElementById("storage-warning"), probes: [...window.__store.keys()].filter(k => k.includes("health-probe")).length };
 });
+assert.equal(recovery.failed, false);
+assert.equal(recovery.failedPersistent, false);
 assert.equal(recovery.ok, true);
 assert.equal(recovery.persistent, true);
 assert.equal(recovery.banner, false);
+assert.equal(recovery.probes, 0);
 
 const rollback = await page.evaluate(async () => {
   const original = DB.importAll;

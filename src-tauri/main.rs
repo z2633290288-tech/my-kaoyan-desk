@@ -178,6 +178,13 @@ fn validate_item(bucket: &str, id: &str, item: &str) -> Reply<()> {
         _ => Err("Invalid bucket".into()),
     }
 }
+fn valid_bucket_id(bucket: &str, id: &str) -> bool {
+    match bucket {
+        "docs" => valid_docs_id(id).is_some(),
+        "photos" => valid_record_id(id),
+        _ => false,
+    }
+}
 
 fn validate_import_items(items: &[(String, String, String)]) -> Reply<()> {
     if items.len() > MAX_BATCH_ITEMS {
@@ -219,6 +226,20 @@ fn write_item(state: State<'_, Store>, bucket: String, id: String, item: String)
     validate_item(&bucket, &id, &item)?;
     let db = state.0.lock().map_err(|_| "Database busy")?;
     store(&db,&bucket,&id,&item).map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+fn delete_item(state: State<'_, Store>, bucket: String, id: String) -> Reply<()> {
+    if !valid_bucket_id(&bucket, &id) {
+        return Err("Invalid record".into());
+    }
+    let db = state.0.lock().map_err(|_| "Database busy")?;
+    db.execute(
+        "DELETE FROM items WHERE bucket=?1 AND id=?2",
+        params![bucket, id],
+    )
+    .map_err(|e| e.to_string())?;
+    Ok(())
 }
 
 #[tauri::command]
@@ -317,7 +338,7 @@ fn main() {
             app.manage(Store(Mutex::new(open_db(&dir.join("study.sqlite3"))?)));
             Ok(())
         })
-        .invoke_handler(tauri::generate_handler![write_item,import_items,list_items,read_photo,clear_photos,export_file])
+        .invoke_handler(tauri::generate_handler![write_item,delete_item,import_items,list_items,read_photo,clear_photos,export_file])
         .run(tauri::generate_context!())
         .expect("Unable to launch Kaoyan Desk");
 }
@@ -335,6 +356,9 @@ mod tests {
         assert!(!valid_record_id(""));
         assert!(!valid_record_id("a\"b"));
         assert!(!valid_docs_id("todos/../x").is_some());
+        assert!(valid_bucket_id("docs", "todos/x"));
+        assert!(valid_bucket_id("photos", "p"));
+        assert!(!valid_bucket_id("other", "todos/x"));
 
         let valid = r#"{"col":"todos","data":{"id":"x","title":"<img src=x>"}}"#;
         assert!(validate_item("docs", "todos/x", valid).is_ok());

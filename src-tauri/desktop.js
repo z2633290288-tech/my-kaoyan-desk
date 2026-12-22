@@ -104,8 +104,12 @@ const DB = (() => {
       if (writeError) { const err = writeError; writeError = null; throw err; }
     },
     async healthCheck() {
+      const probe = "health-probe-" + Date.now();
+      const id = "meta/" + probe;
+      const item = JSON.stringify({ col: "meta", data: { id: probe, createdAt: Date.now(), updatedAt: Date.now() } });
       try {
-        await call("list_items", { bucket: "docs", offset: 0, limit: 1 });
+        await call("write_item", { bucket: "docs", id, item });
+        await call("delete_item", { bucket: "docs", id });
         persistent = true; writeError = null; notified = false;
         const node = document.getElementById("storage-warning"); if (node) node.remove();
         if (typeof toast === "function") toast("本机存储已恢复，可以继续保存");
@@ -128,7 +132,7 @@ const DB = (() => {
     async photoGet(id) {
       const row = await call("read_photo", { id });
       if (!row) return null;
-      try { return JSON.parse(row).data; } catch (e) { failure(e); return null; }
+      try { return JSON.parse(row).data; } catch (e) { failure(e); throw e; }
     },
     async photoAll() {
       const out = [];
