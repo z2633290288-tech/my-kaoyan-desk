@@ -1,0 +1,148 @@
+// Requires: npm install --no-save playwright && npx playwright install chromium
+import { launchBrowser } from "./browser-helper.mjs";
+import assert from "node:assert/strict";
+import { createServer } from "node:http";
+import { readFile } from "node:fs/promises";
+import { extname, join, resolve, sep } from "node:path";
+import { fileURLToPath } from "node:url";
+
+const root = resolve(fileURLToPath(new URL("..", import.meta.url)));
+const types = { ".html": "text/html", ".js": "text/javascript", ".css": "text/css", ".json": "application/json", ".svg": "image/svg+xml", ".png": "image/png" };
+const server = createServer(async (req, res) => {
+  try {
+    const pathname = decodeURIComponent(new URL(req.url, "http://127.0.0.1").pathname);
+    const file = resolve(join(root, pathname === "/" ? "index.html" : pathname));
+    if (file !== root && !file.startsWith(root + sep)) { res.writeHead(403).end(); return; }
+    const body = await readFile(file);
+    res.writeHead(200, { "content-type": types[extname(file)] || "application/octet-stream" });
+    res.end(body);
+  } catch { res.writeHead(404).end(); }
+});
+await new Promise(done => server.listen(0, "127.0.0.1", done));
+const url = `http://127.0.0.1:${server.address().port}/index.html`;
+const browser = await launchBrowser();
+const context = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, deviceScaleFactor: 2 });
+const page = await context.newPage();
+const errors = [];
+page.on("pageerror", e => errors.push(String(e)));
+await page.goto(url);
+await page.waitForFunction(() => document.querySelector("#main")?.innerHTML.length > 50, null, { timeout: 15000 });
+await page.waitForTimeout(350);
+await page.evaluate(() => { const q = document.querySelector(".quote"); if (q) q.click(); });
+await page.waitForTimeout(500);
+
+const before = await page.evaluate(async () => {
+  DB.put("questions", { id: "keep-q", subj: "math", type: "single", chapter: "函数、极限与连续", kp: "极限计算", difficulty: "basic", stem: "保留题目", options: ["0", "1"], answer: "B", analysis: "", source: "自编题", reviewStage: 2, nextReview: today(), reviewLog: [], createdAt: 1, updatedAt: 1 });
+  DB.put("cards", { id: "keep-c", subj: "eng", kind: "concept", chapter: "词汇", kp: "核心词", front: "保留卡片", back: "答案", reviewStage: 1, nextReview: today(), reviewLog: [], createdAt: 1, updatedAt: 1 });
+  DB.put("todos", { id: "keep-t", title: "保留任务", subj: "math", date: today(), done: false, pomos: 0, createdAt: 1, updatedAt: 1 });
+  DB.put("sessions", { id: "keep-s", subj: "math", date: today(), minutes: 30, from: "09:00", note: "", createdAt: 1, updatedAt: 1 });
+  await DB.flush();
+  ui.view = "examMode"; render();
+  return { questions: DB.all("questions").length, cards: DB.all("cards").length, todos: DB.all("todos").length, sessions: DB.all("sessions").length };
+});
+assert.deepEqual(before, { questions: 1, cards: 1, todos: 1, sessions: 1 });
+assert.match(await page.locator("#main").textContent(), /考试模式与考试信息/);
+
+await page.locator('[data-act="setExamMode"][data-m="zsb"]').click();
+await page.waitForTimeout(120);
+const zsb = await page.evaluate(() => {
+  const c = examConfig("zsb");
+  return { mode: APP_MODE, savedMode: S().mode, region: c.region, examType: c.examType, year: c.targetYear, junior: c.juniorMajor, major: c.targetMajor, household: c.household, policy: c.policyStatus, subjects: c.subjects.map(s => [s.name, s.full, s.target]), total: examConfigTotal(c), subjNames: SK.map(k => SUBJ[k].name), counts: [DB.all("questions").length, DB.all("cards").length, DB.all("todos").length, DB.all("sessions").length] };
+});
+assert.equal(zsb.mode, "zsb");
+assert.equal(zsb.savedMode, "zsb");
+assert.equal(zsb.region, "广东省");
+assert.equal(zsb.examType, "普通专升本统一考试");
+assert.equal(zsb.year, 2028);
+assert.equal(zsb.junior, "机电一体化技术");
+assert.equal(zsb.major, "电子信息工程");
+assert.equal(zsb.household, "广东省");
+assert.match(zsb.policy, /2028/);
+assert.equal(zsb.total, 500);
+assert.deepEqual(zsb.subjects.map(x => x[0]), ["政治理论", "英语", "高等数学", "电子技术基础"]);
+assert.deepEqual(zsb.subjNames, ["高等数学", "英语", "政治理论", "电子技术基础"]);
+assert.deepEqual(zsb.counts, [1, 1, 1, 1]);
+
+await page.evaluate(() => { ui.view = "home"; render(); });
+const homeText = await page.locator("#main").textContent();
+assert.match(homeText, /当前考试模式 · 广东普通专升本模式/);
+assert.match(homeText, /2028 年/);
+assert.match(homeText, /电子信息工程/);
+assert.match(homeText, /政治理论/);
+assert.match(homeText, /电子技术基础/);
+assert.match(homeText, /总分：\s*500/);
+assert.match(homeText, /等待2028年官方政策公布/);
+assert.match(homeText, /最后更新/);
+
+await page.evaluate(() => { ui.view = "examMode"; render(); });
+await page.locator("#exYear").fill("2029");
+await page.locator("#exMajor").fill("通信工程");
+await page.locator("#exFull_cs").fill("250");
+await page.locator("#exTarget_cs").fill("180");
+await page.locator("#exName_math").fill("高等数学（工科）");
+await page.locator('[data-act="saveExamConfig"]').click();
+await page.waitForTimeout(120);
+let edited = await page.evaluate(() => examConfig("zsb"));
+assert.equal(edited.targetYear, 2029);
+assert.equal(edited.targetMajor, "通信工程");
+assert.equal(edited.subjects.find(s => s.id === "cs").full, 250);
+assert.equal(edited.subjects.find(s => s.id === "cs").target, 180);
+assert.equal(edited.subjects.find(s => s.id === "math").name, "高等数学（工科）");
+assert.equal(edited.examDate.slice(0, 4), "2029");
+
+await page.locator('[data-act="examSubjectAdd"]').click();
+await page.waitForTimeout(80);
+const addedId = await page.evaluate(() => examConfig("zsb").subjects[examConfig("zsb").subjects.length - 1].id);
+await page.locator(`#exName_${addedId}`).fill("计算机基础");
+await page.locator(`#exFull_${addedId}`).fill("100");
+await page.locator(`#exTarget_${addedId}`).fill("60");
+await page.locator('[data-act="saveExamConfig"]').click();
+await page.waitForTimeout(100);
+assert.equal(await page.evaluate(() => examConfig("zsb").subjects.length), 5);
+assert.equal(await page.evaluate(() => examConfig("zsb").subjects.find(s => s.name === "计算机基础").full), 100);
+
+await page.locator('[data-act="examSubjectDel"][data-id="pol"]').click();
+await page.waitForTimeout(100);
+const afterDelete = await page.evaluate(() => { const c = examConfig("zsb"); return { names: c.subjects.map(s => s.name), total: examConfigTotal(c), targetTotal: c.subjects.reduce((a, x) => a + x.target, 0), ratioText: document.querySelector("#main").textContent }; });
+assert.equal(afterDelete.names.includes("政治理论"), false);
+assert.equal(afterDelete.total, 550);
+assert.equal(afterDelete.targetTotal, 380);
+assert.match(afterDelete.ratioText, /目标\/满分 72%/);
+
+await page.locator('[data-act="setExamMode"][data-m="kaoyan"]').click();
+await page.waitForTimeout(100);
+assert.equal(await page.evaluate(() => APP_MODE), "kaoyan");
+assert.equal(await page.evaluate(() => examConfig("kaoyan").targetYear), 2027);
+assert.equal(await page.evaluate(() => examConfig("kaoyan").subjects.length), 4);
+assert.deepEqual(await page.evaluate(() => [DB.all("questions").length, DB.all("cards").length, DB.all("todos").length, DB.all("sessions").length]), [1, 1, 1, 1]);
+
+await page.locator('[data-act="setExamMode"][data-m="zsb"]').click();
+await page.waitForTimeout(100);
+assert.equal(await page.evaluate(() => examConfig("zsb").targetYear), 2029);
+assert.equal(await page.evaluate(() => examConfig("zsb").targetMajor), "通信工程");
+
+const backup = await page.evaluate(() => {
+  const docs = {}; DB.cols.forEach(c => docs[c] = DB.raw(c).filter(o => backupAllowed(c, o)));
+  const parsed = validateBackup({ app: "kaoyan-desk", version: 1, exportedAt: new Date().toISOString(), docs, photos: [] });
+  return { count: docs.examConfigs.length, mode: docs.examConfigs.find(x => x.id === "zsb")?.targetMajor, parsed: parsed.records.length };
+});
+assert.equal(backup.count, 2);
+assert.equal(backup.mode, "通信工程");
+assert.ok(backup.parsed >= 2);
+
+await page.reload();
+await page.waitForFunction(() => document.querySelector("#main")?.innerHTML.length > 50, null, { timeout: 15000 });
+await page.waitForTimeout(450);
+const persisted = await page.evaluate(() => ({ mode: APP_MODE, year: examConfig("zsb").targetYear, major: examConfig("zsb").targetMajor, subjects: examConfig("zsb").subjects.length, total: examConfigTotal(examConfig("zsb")), missingKaoyan: (() => { DB.del("examConfigs", "kaoyan"); return examConfig("kaoyan").targetYear; })() }));
+assert.equal(persisted.mode, "zsb");
+assert.equal(persisted.year, 2029);
+assert.equal(persisted.major, "通信工程");
+assert.equal(persisted.subjects, 4);
+assert.equal(persisted.total, 550);
+assert.equal(persisted.missingKaoyan, 2027);
+assert.equal(await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth + 2), false);
+assert.deepEqual(errors, []);
+
+await browser.close();
+server.close();
+console.log("phase5 exam mode tests passed");

@@ -93,6 +93,9 @@ jobs:
       - name: Phase 5 analytics tests
         env: { PLAYWRIGHT_CHANNEL: chrome }
         run: node tests/phase5-analytics.test.mjs
+      - name: Phase 5 exam mode tests
+        env: { PLAYWRIGHT_CHANNEL: chrome }
+        run: node tests/phase5-exam-mode.test.mjs
   rust:
     runs-on: ubuntu-latest
     timeout-minutes: 30
