@@ -81,6 +81,9 @@ jobs:
       - name: Phase 5 smart review task tests
         env: { PLAYWRIGHT_CHANNEL: chrome }
         run: node tests/phase5-smart-review-tasks.test.mjs
+      - name: Phase 5 plan task edge tests
+        env: { PLAYWRIGHT_CHANNEL: chrome }
+        run: node tests/phase5-plan-task-edge.test.mjs
   rust:
     runs-on: ubuntu-latest
     timeout-minutes: 30
