@@ -1,5 +1,5 @@
 const prefix = "study-desk:" + self.registration.scope + ":";
-const cacheName = prefix + "v3";
+const cacheName = prefix + "v4";
 const assets = ["./", "LICENSE", "THIRD_PARTY_NOTICES.txt", "index.html", "manifest.json", "icon.svg",
   "lib/cloudbase.js", "lib/html2canvas.min.js", "lib/jspdf.umd.min.js"]
   .map(path => new URL(path, self.registration.scope).href);

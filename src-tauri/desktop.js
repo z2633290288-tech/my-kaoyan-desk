@@ -3,6 +3,7 @@ const invokeDesk = window.__TAURI__.core.invoke;
 const DB = (() => {
   const cols = ["progress","customKp","mistakes","exams","sessions","materials","schools","todos","meta","mentor"];
   const mem = Object.fromEntries(cols.map(c => [c, Object.create(null)]));
+  const committed = Object.fromEntries(cols.map(c => [c, Object.create(null)]));
   let persistent = true;
   let writeChain = Promise.resolve();
   let writeError = null;
@@ -39,18 +40,36 @@ const DB = (() => {
   function putRecord(col, obj) {
     if (!Object.hasOwn(mem, col) || !obj || !obj.id) throw Error("无效记录");
     mem[col][obj.id] = obj;
-    const item = JSON.stringify({ col, data: snapshot(obj) });
-    const p = enqueue(() => call("write_item", { bucket: "docs", id: col + "/" + obj.id, item }));
+    const recordSnapshot = snapshot(obj);
+    const item = JSON.stringify({ col, data: recordSnapshot });
+    const p = enqueue(async () => {
+      try {
+        await call("write_item", { bucket: "docs", id: col + "/" + obj.id, item });
+        committed[col][obj.id] = recordSnapshot;
+        if (!mem[col][obj.id]) mem[col][obj.id] = obj;
+      } catch (err) {
+        const old = committed[col][obj.id];
+        if (old) mem[col][obj.id] = snapshot(old); else delete mem[col][obj.id];
+        if (typeof render === "function") { try { render(); } catch (e) {} }
+        throw err;
+      }
+    });
     return withSave(obj, p);
   }
   return {
     cols,
     async init() {
-      for (const row of await call("list_items", { bucket: "docs" })) {
-        try {
-          const { col, data } = JSON.parse(row);
-          if (Object.hasOwn(mem, col) && data && data.id) mem[col][data.id] = data;
-        } catch (e) { failure(e); }
+      const pageSize = 1000; let offset = 0;
+      while (true) {
+        const rows = await call("list_items", { bucket: "docs", offset, limit: pageSize });
+        for (const row of rows) {
+          try {
+            const { col, data } = JSON.parse(row);
+            if (Object.hasOwn(mem, col) && data && data.id) { mem[col][data.id] = data; committed[col][data.id] = snapshot(data); }
+          } catch (e) { failure(e); }
+        }
+        if (rows.length < pageSize) break;
+        offset += rows.length;
       }
     },
     get persistent() { return persistent; },
@@ -77,7 +96,7 @@ const DB = (() => {
       for (const r of records) items.push(["docs", r.col + "/" + r.obj.id, JSON.stringify({ col: r.col, data: snapshot(r.obj) })]);
       for (const p of photos) items.push(["photos", p.id, JSON.stringify({ id: p.id, data: p.data })]);
       await enqueue(() => call("import_items", { items }));
-      for (const r of records) mem[r.col][r.obj.id] = r.obj;
+      for (const r of records) { mem[r.col][r.obj.id] = r.obj; committed[r.col][r.obj.id] = snapshot(r.obj); }
     },
     photoPut(id, data) {
       if (!isSafeRecordId(id)) return Promise.reject(new Error("图片编号不合法"));
@@ -91,10 +110,15 @@ const DB = (() => {
       try { return JSON.parse(row).data; } catch (e) { failure(e); return null; }
     },
     async photoAll() {
-      const rows = await call("list_items", { bucket: "photos" });
       const out = [];
-      for (const row of rows) {
-        try { out.push(JSON.parse(row)); } catch (e) { failure(e); }
+      const pageSize = 1000; let offset = 0;
+      while (true) {
+        const rows = await call("list_items", { bucket: "photos", offset, limit: pageSize });
+        for (const row of rows) {
+          try { out.push(JSON.parse(row)); } catch (e) { failure(e); }
+        }
+        if (rows.length < pageSize) break;
+        offset += rows.length;
       }
       return out;
     },

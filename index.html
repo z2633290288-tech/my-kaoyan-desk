@@ -62,11 +62,13 @@ main{min-width:0;padding:22px max(28px,env(safe-area-inset-right,0px)) 56px max(
 .back{display:inline-flex;align-items:center;gap:4px;border:0;background:none;color:var(--b);font-weight:700;padding:0;margin-bottom:6px;font-size:.86rem}
 
 .card,.chapter,.station,.gap-card,.more-grid button,.quick button,.theme-card,.tile{background:var(--card);border:1px solid var(--line);box-shadow:var(--sh)}
+.card.unread{border-color:var(--b)}
 .card{border-radius:18px;padding:20px 22px;min-width:0;position:relative}
 .card-head{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:14px;flex-wrap:wrap}
 
 /* ===== 首页：一屏 ===== */
 .home-wrap{max-width:1180px;margin:0 auto;display:grid;grid-template-columns:minmax(0,5fr) minmax(0,7fr);gap:18px;min-height:calc(100dvh - 120px)}
+.home-modules{max-width:1180px;margin:18px auto 0;display:grid;gap:14px;grid-template-columns:repeat(auto-fit,minmax(260px,1fr))}
 .hero{position:relative;overflow:hidden;border-radius:24px;background:var(--b);color:#fff;padding:28px 30px;display:flex;flex-direction:column;gap:14px;isolation:isolate;min-height:420px}
 .hero .ph{position:absolute;inset:0;z-index:-2;background-size:cover;background-position:center;filter:grayscale(1) contrast(1.1);opacity:.22;mix-blend-mode:luminosity}
 .hero::before{content:"";position:absolute;inset:0;z-index:-1;background:linear-gradient(170deg,color-mix(in srgb,var(--b) 55%,transparent) 0%,var(--b) 62%,var(--b2) 100%)}
@@ -116,8 +118,11 @@ button.htag{cursor:pointer}
 .todo-item{display:flex;align-items:center;gap:12px;padding:12px 14px;border-radius:14px;background:var(--card);border:1px solid var(--line);min-width:0}
 .todo-item .bar-l{width:4px;align-self:stretch;border-radius:2px;flex:none}
 .todo-item .grow{flex:1;min-width:0}
+.todo-item .grow[data-act]{cursor:pointer}
 .todo-item .t{font-weight:650;overflow-wrap:anywhere}
 .todo-item.done .t{text-decoration:line-through;color:var(--faint)}
+.todo-item.important{box-shadow:inset 4px 0 0 var(--st2),var(--sh)}
+.todo-item .t .pill{margin-right:6px;vertical-align:1px}
 .chk{width:24px;height:24px;border-radius:50%;border:2px solid #c9c4cf;background:none;flex:none;display:grid;place-items:center;padding:0}
 .chk.on{background:var(--st3);border-color:var(--st3)}
 .play{width:36px;height:36px;border-radius:50%;border:0;background:var(--b);color:#fff;display:grid;place-items:center;flex:none;padding:0}
@@ -161,6 +166,7 @@ body.zen main.focusmode{min-height:100dvh}
 .cal .d{aspect-ratio:1;border-radius:10px;display:flex;flex-direction:column;align-items:center;justify-content:center;font-size:.8rem;position:relative;background:var(--bs)}
 .cal .d .c{position:absolute;inset:14%;border-radius:50%;background:var(--b);opacity:var(--o,0)}
 .cal .d span{position:relative;font-family:var(--f-num)}
+.cal .d .cal-meta{position:absolute;bottom:2px;font-size:.55rem;line-height:1;color:var(--muted);position:absolute}
 .cal .d.today{outline:1.5px solid var(--b)}
 .cal .d.out{visibility:hidden}
 .hours{display:grid;grid-template-columns:repeat(24,minmax(0,1fr));gap:3px;align-items:end;height:120px}
@@ -394,6 +400,18 @@ svg text{fill:var(--muted);font-size:11px;font-family:var(--f-num)}
   .chmap .pb{display:none}
   .chmap .cn{min-width:5.5em}
   .score-line{flex-wrap:wrap}
+}
+@media (max-width:860px){
+  html,body{overflow-x:hidden}
+  input,select,textarea{font-size:16px;scroll-margin-bottom:120px}
+  .btn{min-height:40px}
+  .btn.sm{min-height:36px}
+  .todo-item .play,.todo-item .chk,.todo-item .btn{min-width:40px;min-height:40px}
+  .todo-item{gap:8px}
+  .tabbar button{min-height:52px}
+  .seg{flex-wrap:wrap}
+  .seg button{min-height:38px;padding-left:10px;padding-right:10px}
+  .sheet{max-height:88dvh;overflow-y:auto}
 }
 @media (max-width:420px){.subj-row{grid-template-columns:68px minmax(0,1fr)}.subj-row > :last-child{grid-column:2}.kpi .v{font-size:1.6rem}.pcard{padding:14px}.pcard .big{font-size:2rem}}
 @media (prefers-reduced-motion:no-preference){.sheet{animation:up .22s ease-out}@keyframes up{from{transform:translateY(16px);opacity:.6}}.boat{animation:bob 3s ease-in-out infinite}@keyframes bob{50%{transform:translateY(-3px) rotate(-2deg)}}}
@@ -669,6 +687,11 @@ th{background:#fff3c4;color:var(--ink)}
 .wday.slim{padding:6px 10px}.wday.slim .wd-empty{display:none}.wday.slim .wd-head{margin:0}
 .mentor-frame{width:100%;height:62vh;border:1.5px solid var(--ink);border-radius:12px;background:#f7f2e8}
 .mnote{border-color:var(--b);box-shadow:3px 3px 0 var(--b);background:#fffdf6;grid-column:1 / -1}.mnote-t{font-size:1.2rem;line-height:1.6;margin:4px 0 10px}.mlog{display:flex;flex-direction:column;gap:10px}.mlog-i{border-top:1px dashed rgba(42,36,48,.2);padding-top:8px}.mlog-i p{margin:4px 0}.mlog-i pre{white-space:pre-wrap;margin:4px 0;font-family:inherit}
+html.dark{--paper:#1c1d25;--bg:#1c1d25;--card:#242631;--fg:#eceaf2;--muted:#aaa5b8;--faint:#7d788c;--line:#343545;--bs:#2a2c3a;--bs2:#33364a;--ink:#d9dde6;color-scheme:dark}
+html.dark body{background-image:radial-gradient(rgba(255,255,255,.08) 1px,transparent 1.3px)}
+html.dark .topnav{background:color-mix(in srgb,var(--paper) 92%,transparent)}
+html.dark .mnote{background:#272733}
+html.dark .sheet{background:#242631}
 </style>
 
 <div class="backdrop" id="backdrop"><div class="ph"></div></div>
@@ -690,8 +713,11 @@ const MAX_IMPORT_CHARS = 256 * 1024 * 1024;
 const MAX_RECORD_CHARS = 1024 * 1024;
 const MAX_IMPORT_RECORDS = 50000;
 const MAX_IMPORT_PHOTOS = 5000;
-const SAFE_RECORD_ID = /^[^\u0000-\u001F\u007F\\]{1,128}$/u;
+const APP_VERSION = "1.0.0";
+const DATA_SCHEMA_VERSION = 4;
+const SAFE_RECORD_ID = /^[^\u0000-\u001F\u007F\\<>"'&]{1,128}$/u;
 const FORBIDDEN_KEYS = new Set(["__proto__", "prototype", "constructor", "then"]);
+const RECORD_SUBJECT_COLS = new Set(["customKp", "mistakes", "exams", "sessions", "materials", "todos"]);
 function isSafePhotoData(value) {
   if (typeof value !== "string" || value.length > MAX_PHOTO_CHARS) return false;
   const m = /^data:image\/(jpeg|png|webp|gif);base64,([A-Za-z0-9+/]+={0,2})$/.exec(value);
@@ -733,10 +759,83 @@ function safeRecordValue(value, depth, seen) {
   }
   return false;
 }
-function isSafeRecordId(id) { return typeof id === "string" && id !== "." && id !== ".." && SAFE_RECORD_ID.test(id) && !FORBIDDEN_KEYS.has(id); }
+function isSafeRecordId(id) { return typeof id === "string" && id !== "." && !id.includes("..") && SAFE_RECORD_ID.test(id) && !FORBIDDEN_KEYS.has(id); }
+const DATE_STRING = /^\d{4}-\d{2}-\d{2}$/;
+function isNumberLike(value) {
+  return (typeof value === "number" && Number.isFinite(value)) || (typeof value === "string" && /^-?\d+(?:\.\d+)?$/.test(value));
+}
+function isRecordFieldTypeSafe(col, obj) {
+  if (col === "meta" && obj.id === "settings") {
+    if (typeof obj.examDate !== "string" || !DATE_STRING.test(obj.examDate)) return false;
+    if (obj.startDate !== undefined && (typeof obj.startDate !== "string" || !DATE_STRING.test(obj.startDate))) return false;
+    if (obj.targets !== undefined) {
+      if (!obj.targets || typeof obj.targets !== "object" || Array.isArray(obj.targets)) return false;
+      if (!SK.every(k => obj.targets[k] === undefined || isNumberLike(obj.targets[k]))) return false;
+    }
+    if (obj.dailyGoalMin !== undefined && !isNumberLike(obj.dailyGoalMin)) return false;
+    return true;
+  }
+  if (col === "progress") {
+    if (obj.status !== undefined && !(Number.isInteger(obj.status) && obj.status >= 0 && obj.status <= 3)) return false;
+    if (obj.stage !== undefined && !(Number.isInteger(obj.stage) && obj.stage >= 0 && obj.stage <= 12)) return false;
+    if (obj.nextReview !== undefined && (typeof obj.nextReview !== "string" || !DATE_STRING.test(obj.nextReview))) return false;
+    if (obj.masteredAt !== undefined && (typeof obj.masteredAt !== "string" || !DATE_STRING.test(obj.masteredAt))) return false;
+    return true;
+  }
+  if (col === "mistakes") {
+    if (obj.imp !== undefined && !(Number.isInteger(obj.imp) && obj.imp >= 0 && obj.imp <= 2)) return false;
+    if (obj.redo !== undefined && !(Number.isInteger(obj.redo) && obj.redo >= 2 && obj.redo <= 3)) return false;
+    if (obj.stage !== undefined && !(Number.isInteger(obj.stage) && obj.stage >= 0 && obj.stage <= 12)) return false;
+    if (obj.mastered !== undefined && typeof obj.mastered !== "boolean") return false;
+    if (obj.nextReview !== undefined && (typeof obj.nextReview !== "string" || !DATE_STRING.test(obj.nextReview))) return false;
+    if (obj.log !== undefined) {
+      if (!Array.isArray(obj.log) || obj.log.length > 200) return false;
+      for (const entry of obj.log) {
+        if (!entry || typeof entry !== "object" || Array.isArray(entry)) return false;
+        if (entry.l !== undefined && (typeof entry.l !== "string" || entry.l.length > 30)) return false;
+        if (entry.d !== undefined && (typeof entry.d !== "string" || !DATE_STRING.test(entry.d))) return false;
+        if (entry.ok !== undefined && typeof entry.ok !== "boolean") return false;
+      }
+    }
+    return true;
+  }
+  if (col === "exams") {
+    if (obj.score !== undefined && !isNumberLike(obj.score)) return false;
+    if (obj.minutes !== undefined && !isNumberLike(obj.minutes)) return false;
+    if (obj.date !== undefined && (typeof obj.date !== "string" || !DATE_STRING.test(obj.date))) return false;
+    if (obj.type !== undefined && typeof obj.type !== "string") return false;
+    return true;
+  }
+  if (col === "sessions") {
+    if (obj.minutes !== undefined && !isNumberLike(obj.minutes)) return false;
+    if (obj.date !== undefined && (typeof obj.date !== "string" || !DATE_STRING.test(obj.date))) return false;
+    return true;
+  }
+  if (col === "todos") {
+    if (obj.done !== undefined && typeof obj.done !== "boolean") return false;
+    if (obj.pomos !== undefined && !isNumberLike(obj.pomos)) return false;
+    if (obj.estimateMin !== undefined && !isNumberLike(obj.estimateMin)) return false;
+    if (obj.priority !== undefined && !(Number.isInteger(obj.priority) && obj.priority >= 0 && obj.priority <= 2)) return false;
+    if (obj.date !== undefined && (typeof obj.date !== "string" || !DATE_STRING.test(obj.date))) return false;
+    return true;
+  }
+  if (col === "materials") {
+    if (obj.status !== undefined && !(Number.isInteger(obj.status) && obj.status >= 0 && obj.status <= 2)) return false;
+    return true;
+  }
+  if (col === "schools") {
+    if (obj.line !== undefined && !isNumberLike(obj.line)) return false;
+    return true;
+  }
+  return true;
+}
 function isSafeImportRecord(col, obj) {
   if (!obj || typeof obj !== "object" || Array.isArray(obj)) return false;
   if (!isSafeRecordId(obj.id)) return false;
+  if (RECORD_SUBJECT_COLS.has(col) && !SK.includes(obj.subj)) return false;
+  if (obj.photoId !== undefined && obj.photoId !== "" && !isSafeRecordId(obj.photoId)) return false;
+  if (obj.kpId !== undefined && obj.kpId !== "" && !isSafeRecordId(obj.kpId)) return false;
+  if (!isRecordFieldTypeSafe(col, obj)) return false;
   if (obj.createdAt !== undefined && !(typeof obj.createdAt === "number" && Number.isFinite(obj.createdAt))) return false;
   if (obj.updatedAt !== undefined && !(typeof obj.updatedAt === "number" && Number.isFinite(obj.updatedAt))) return false;
   if (!safeRecordValue(obj, 0, new Set())) return false;
@@ -1064,9 +1163,84 @@ const DB = (() => {
 })();
 
 /* ====================== 设置 ====================== */
-const DEFAULT_SETTINGS = { id: "settings", examDate: "2027-12-25", startDate: today(), targets: { math: 120, eng: 70, pol: 70, cs: 120 }, theme: "shore", school: "", major: "计算机科学与技术（11408）", dailyGoalMin: 480 };
+const DEFAULT_SETTINGS = { id: "settings", examDate: "2027-12-25", startDate: today(), targets: { math: 120, eng: 70, pol: 70, cs: 120 }, theme: "shore", school: "", major: "计算机科学与技术（11408）", dailyGoalMin: 480, favSubj: "math", dark: false, homeView: "home", fontScale: 1 };
 function S() { const s = DB.get("meta", "settings"); if (s) { s.targets ||= { ...DEFAULT_SETTINGS.targets }; return s; } return { ...DEFAULT_SETTINGS, targets: { ...DEFAULT_SETTINGS.targets } }; }
 function saveS(patch) { const s = { ...S(), ...patch }; DB.put("meta", s); }
+function migrateData() {
+  const current = DB.get("meta", "schema"); const version = current && Number(current.version) || 1;
+  if (version >= DATA_SCHEMA_VERSION) return false;
+  const hadData = DB.cols.some(c => DB.all(c).length > 0);
+  const settings = DB.get("meta", "settings");
+  if (settings) { let changed = false; if (!settings.favSubj) { settings.favSubj = "math"; changed = true; } if (settings.dark === undefined) { settings.dark = false; changed = true; } if (!settings.homeView) { settings.homeView = "home"; changed = true; } if (!settings.fontScale) { settings.fontScale = 1; changed = true; } if (changed) DB.put("meta", settings); }
+  const history = current && Array.isArray(current.history) ? current.history.slice(-20) : [];
+  history.push({ from: version, to: DATA_SCHEMA_VERSION, at: Date.now() });
+  DB.put("meta", { id: "schema", version: DATA_SCHEMA_VERSION, history, updatedAt: Date.now() });
+  return hadData;
+}
+function goalItems() { const doc = DB.get("meta", "goals"); return doc && Array.isArray(doc.items) ? doc.items : []; }
+function saveGoalItems(items) { DB.put("meta", { id: "goals", items }); }
+function goalSummary() { const items = goalItems(); const done = items.filter(x => x.done).length; return { total: items.length, done, rate: items.length ? Math.round(done / items.length * 100) : 0 }; }
+function targetCard() {
+  const s = S(); const left = Math.max(0, daysBetween(today(), s.examDate)); const g = goalSummary();
+  const targetTotal = SK.reduce((a, k) => a + (+s.targets[k] || 0), 0); const pred = SK.reduce((a, k) => a + predict(k).score, 0);
+  const ready = Math.round(readiness() * 100);
+  return '<div class="card"><div class="card-head"><h2>目标进度</h2><span class="small muted">' + esc(s.school || "未设置院校") + (s.major ? " · " + esc(s.major) : "") + '</span></div>' +
+    '<div class="row small" style="gap:14px"><span>距初试 <b class="num" style="color:var(--b)">' + left + '</b> 天</span><span>目标总分 <b class="num">' + targetTotal + '</b></span><span>预估 <b class="num">' + Math.round(pred) + '</b></span><span>准备度 <b class="num">' + ready + '%</b></span></div>' +
+    '<div class="bar" style="margin:8px 0"><i style="width:' + Math.min(100, Math.max(0, ready)) + '%;background:var(--b)"></i></div>' +
+    '<div class="small muted">阶段目标 ' + g.done + " / " + g.total + "（" + g.rate + "%）</div>" +
+    '<div class="row"><button class="btn sm" data-act="go" data-v="school">查看目标与阶段目标</button><button class="btn sm" data-act="go" data-v="plan">查看规划</button></div></div>';
+}
+function autoCfg() { const d = DB.get("meta", "autoCfg") || {}; return Object.assign({ id: "autoCfg", enabled: false, reminderTime: "20:00", autoReview: true, weekly: true, monthly: true, overdueReminder: true, dailyPlan: true }, d); }
+function saveAutoCfg(cfg) { DB.put("meta", { ...autoCfg(), ...cfg, id: "autoCfg" }); }
+function notifItems() { const d = DB.get("meta", "notifications"); return d && Array.isArray(d.items) ? d.items : []; }
+function saveNotifItems(items) { DB.put("meta", { id: "notifications", items: items.slice(-100) }); }
+function addNotification(type, title, text, key) {
+  const items = notifItems(); if (key && items.some(n => n.key === key)) return false;
+  items.push({ id: "nt" + uid(), type, title, text, key: key || "", date: today(), read: false, createdAt: Date.now() }); saveNotifItems(items); return true;
+}
+function recordActivity(type, detail) {
+  const doc = DB.get("meta", "activityLog"); const items = doc && Array.isArray(doc.items) ? doc.items : [];
+  items.push({ at: Date.now(), type, detail: String(detail || "").slice(0, 200) }); DB.put("meta", { id: "activityLog", items: items.slice(-200) });
+}
+function autoTimeReached(time) { const [h, m] = String(time || "20:00").split(":").map(Number); const now = new Date(); return now.getHours() * 60 + now.getMinutes() >= (h || 0) * 60 + (m || 0); }
+function autoReviewTodos() {
+  const cfg = autoCfg(); if (!cfg.enabled || !cfg.autoReview) return 0; let created = 0;
+  for (const d of dueItems().slice(0, 20)) {
+    const key = "review:" + d.type + ":" + d.id;
+    if (DB.all("todos").some(x => x.sourceKey === key && !x.done)) continue;
+    DB.put("todos", { title: "复习：" + d.title, subj: d.subj, date: today(), done: false, pomos: 0, estimateMin: 15, priority: 1, auto: true, autoKind: "review", sourceKey: key });
+    created++;
+  }
+  return created;
+}
+function autoCheckReminders() {
+  const cfg = autoCfg(); if (!cfg.enabled) return 0; let n = 0; const t = today();
+  if (!autoTimeReached(cfg.reminderTime)) return 0;
+  const due = dueItems(); const overdue = DB.all("todos").filter(x => !x.done && x.date && x.date < t);
+  if (due.length && addNotification("review", "今日有待复习", due.length + " 项待复习任务，点击“今日”开始复习。", "review:" + t)) n++;
+  if (overdue.length && cfg.overdueReminder && addNotification("overdue", "有任务已逾期", overdue.length + " 条任务超过了计划日期，今天列表里仍会显示。", "overdue:" + t)) n++;
+  if (cfg.dailyPlan && DB.all("todos").some(x => x.date === t && !x.done) && addNotification("today", "今日还有任务", "打开今日待办，继续完成今天的学习安排。", "today:" + t)) n++;
+  const hasData = ["progress", "customKp", "mistakes", "exams", "sessions", "materials", "schools", "todos", "mentor"].some(c => DB.all(c).length > 0) || goalItems().length > 0 || noteItems().length > 0; const bs = DB.get("meta", "backupState");
+  if (hasData && (!bs || Date.now() - (bs.lastExportAt || 0) > 7 * 864e5) && addNotification("backup", "建议导出备份", "距离上次导出备份已超过 7 天，建议把学习记录和照片保存一份副本。", "backup:" + t)) n++;
+  const dow = new Date().getDay(); if (cfg.weekly && dow === 1 && addNotification("weekly", "上周学习总结已生成", "打开“报告”查看上周学习总结。", "weekly:" + addDays(weekStart(), -7))) n++;
+  const prevMonth = new Date(new Date().getFullYear(), new Date().getMonth() - 1, 1).toISOString().slice(0, 7);
+  if (cfg.monthly && new Date().getDate() === 1 && addNotification("monthly", "上月学习报告已生成", "打开“报告”查看上月学习报告。", "monthly:" + prevMonth)) n++;
+  return n;
+}
+function autoRun() { const cfg = autoCfg(); if (!cfg.enabled) return { created: 0, notices: 0 }; const created = autoReviewTodos(); const notices = autoCheckReminders(); return { created, notices }; }
+function autoPlanCard() {
+  const cfg = autoCfg(); const due = dueItems().length; const overdue = DB.all("todos").filter(x => !x.done && x.date && x.date < today()).length;
+  return '<div class="card"><div class="card-head"><h2>今日自动安排</h2><span class="small muted">' + (cfg.enabled ? "自动功能已开启" : "自动功能已关闭") + '</span></div>' +
+    '<div class="small">待复习 ' + due + " 项 · 逾期任务 " + overdue + " 条 · 今日未完成任务 " + todayTodos({ state: "open" }).length + " 条</div>" +
+    '<div class="row"><button class="btn sm" data-act="autoRunNow">生成待复习任务</button><button class="btn sm" data-act="go" data-v="setup">自动化设置</button><button class="btn sm" data-act="go" data-v="notices">通知中心</button></div></div>';
+}
+function autoCardHTML() {
+  const c = autoCfg();
+  return '<div class="card"><div class="card-head"><h2>自动化与提醒</h2><span class="small muted">默认关闭；开启后可随时在设置里关闭</span></div><div class="form">' +
+    '<label class="row small" style="gap:8px"><input type="checkbox" id="autoEnabled"' + (c.enabled ? " checked" : "") + '> 开启自动学习安排与提醒</label>' +
+    '<div class="grid g2" style="gap:10px"><label class="f"><span>每日提醒时间</span><input type="time" id="autoTime" value="' + esc(c.reminderTime) + '"></label><label class="row small" style="gap:8px;align-items:center"><input type="checkbox" id="autoReview"' + (c.autoReview ? " checked" : "") + '> 自动生成待复习任务</label><label class="row small" style="gap:8px;align-items:center"><input type="checkbox" id="autoOverdue"' + (c.overdueReminder ? " checked" : "") + '> 逾期任务提醒</label><label class="row small" style="gap:8px;align-items:center"><input type="checkbox" id="autoDailyPlan"' + (c.dailyPlan ? " checked" : "") + '> 每日任务提醒</label><label class="row small" style="gap:8px;align-items:center"><input type="checkbox" id="autoWeekly"' + (c.weekly ? " checked" : "") + '> 每周学习总结提醒</label><label class="row small" style="gap:8px;align-items:center"><input type="checkbox" id="autoMonthly"' + (c.monthly ? " checked" : "") + '> 每月学习报告提醒</label></div>' +
+    '<div class="row"><button class="btn pri" data-act="saveAutoCfg">保存自动化设置</button><button class="btn" data-act="autoRunNow">立即生成待复习任务</button></div><p class="small muted" style="margin:0">自动生成的任务标题带“复习：”，可以编辑、删除或完成；相同来源未完成时不会重复生成。</p></div></div>';
+}
 function timerState() { return DB.get("meta", "timer"); }
 
 /* ====================== 计算 ====================== */
@@ -1178,24 +1352,27 @@ function quickTasks(s) {
   return out.concat(fixed).slice(0, 6);
 }
 function vToday() {
-  const due = dueItems(); const t = today(); const tds = todayTodos(); const done = tds.filter(x => x.done).length; const qs = ui.qaSubj || "math";
+  const due = dueItems(); const t = today(); const tds = todayTodos(); const done = tds.filter(x => x.done).length; const qs = ui.qaSubj || S().favSubj || "math";
+  const tf = ui.taskFilter || (ui.taskFilter = { state: "all", subj: "all" });
   const md = minutesByDay(); const wd = "日一二三四五六"[new Date().getDay()];
   return '<div class="page-head"><div><h1>今天</h1><div class="row small muted" style="margin-top:4px;gap:10px"><span>' + (+t.slice(5, 7)) + " 月 " + (+t.slice(8)) + " 日 周" + wd + '</span><span class="chip">待办 ' + done + "/" + tds.length + '</span><span class="chip">复习 ' + due.length + '</span><span class="chip">专注 ' + ((md[t] || 0) / 60).toFixed(1) + " h</span></div></div></div>" +
     (phaseNotice() ? '<div class="note-banner" style="color:var(--fg)"><b style="color:var(--b)">' + phaseNotice().txt + "</b> · " + esc(phaseNotice().sub) + "</div>" : "") + checkCard() +
     '<div class="grid g2" style="align-items:start">' + mentorNoteCard() +
-    '<div class="card"><div class="card-head"><h2>待办</h2><button class="btn sm" data-act="go" data-v="plan">本周安排 ›</button></div>' + todoList(0, true) +
+    '<div class="card"><div class="card-head"><h2>待办</h2><button class="btn sm" data-act="go" data-v="plan">本周安排 ›</button></div>' +
+      '<div class="row" style="margin-bottom:8px"><div class="seg">' + [["all","全部"],["open","未完成"],["done","已完成"]].map(([k, n]) => '<button class="' + (tf.state === k ? "on" : "") + '" data-act="taskFilter" data-k="state" data-v="' + k + '">' + n + "</button>").join("") + '</div><div class="seg">' + [["all","全部科目"]].concat(SK.map(s => [s, SUBJ[s].name])).map(([k, n]) => '<button class="' + (tf.subj === k ? "on" : "") + '" data-act="taskFilter" data-k="subj" data-v="' + k + '">' + n + "</button>").join("") + "</div></div>" +
+      todoList(0, true, tf) +
       '<div class="qa"><div class="qa-subj">' + SK.map(s => '<button class="c-' + s + (qs === s ? " on" : "") + '" data-act="qaSubj" data-s="' + s + '">' + SUBJ[s].name + "</button>").join("") + '</div><div class="chips">' + quickTasks(qs).map(x => '<button data-act="qaAdd" data-t="' + esc(x) + '">+ ' + esc(x) + "</button>").join("") + '</div><div class="todo-add"><input type="text" id="todoText" placeholder="或者自己写一条"><button class="btn pri" data-act="todoAdd">添加</button></div></div></div>' +
     '<div class="card"><div class="card-head"><h2>复习 <span class="muted num" style="font-family:var(--f-num)">' + due.length + "</span></h2>" + (due.length > 1 ? '<button class="btn sm" data-act="rvAll">全部记得</button>' : "") + "</div>" +
-      (due.length ? '<div class="rv">' + due.map(d => '<div class="rv-item swipe" data-sid="' + esc(d.id) + '" data-sk="rv" data-st="' + d.type + '">' + (d.photo ? '<button class="rv-th" data-photo="' + esc(d.photo) + '" data-act="mSheet" data-id="' + d.id + '" aria-label="看题"></button>' : sdot(d.subj)) + '<div class="grow"' + (d.type === "mistake" ? ' data-act="mSheet" data-id="' + d.id + '" style="cursor:pointer"' : "") + '><div class="t">' + (d.type === "mistake" ? '<span class="tagm">' + d.label + "</span>" : "") + esc(d.title) + '</div><div class="small muted">' + (d.type === "mistake" ? stars(d.imp) + " · 第 " + Math.min(d.stage + 1, d.rounds) + "/" + d.rounds + " 轮" : "第 " + (d.stage + 1) + " 轮") + (d.next < t ? ' · <span class="warn">晚了 ' + daysBetween(d.next, t) + " 天</span>" : "") + '</div></div><button class="rb no" data-act="rvForgot" data-t="' + d.type + '" data-id="' + esc(d.id) + '" aria-label="忘了">' + ico("x", 2.4) + '</button><button class="rb yes" data-act="rvOk" data-t="' + d.type + '" data-id="' + esc(d.id) + '" aria-label="记得">' + ico("check", 2.6) + "</button></div>").join("") + '</div><p class="small muted" style="margin:10px 0 0">✓ 记得 / 错题做对了：按遗忘曲线隔更久再推　✕ 忘了 / 做错了：明天重来</p>' : '<div class="empty">今天的复习做完了 ✓</div>') + "</div></div>" +
+      (due.length ? '<div class="rv">' + due.map(d => '<div class="rv-item swipe" data-sid="' + esc(d.id) + '" data-sk="rv" data-st="' + esc(d.type) + '">' + (d.photo ? '<button class="rv-th" data-photo="' + esc(d.photo) + '" data-act="mSheet" data-id="' + esc(d.id) + '" aria-label="看题"></button>' : sdot(d.subj)) + '<div class="grow"' + (d.type === "mistake" ? ' data-act="mSheet" data-id="' + esc(d.id) + '" style="cursor:pointer"' : "") + '><div class="t">' + (d.type === "mistake" ? '<span class="tagm">' + esc(d.label) + "</span>" : "") + esc(d.title) + '</div><div class="small muted">' + (d.type === "mistake" ? stars(d.imp) + " · 第 " + Math.min(d.stage + 1, d.rounds) + "/" + d.rounds + " 轮" : "第 " + (d.stage + 1) + " 轮") + (d.next < t ? ' · <span class="warn">晚了 ' + daysBetween(d.next, t) + " 天</span>" : "") + '</div></div><button class="rb no" data-act="rvForgot" data-t="' + esc(d.type) + '" data-id="' + esc(d.id) + '" aria-label="忘了">' + ico("x", 2.4) + '</button><button class="rb yes" data-act="rvOk" data-t="' + esc(d.type) + '" data-id="' + esc(d.id) + '" aria-label="记得">' + ico("check", 2.6) + "</button></div>").join("") + '</div><p class="small muted" style="margin:10px 0 0">✓ 记得 / 错题做对了：按遗忘曲线隔更久再推　✕ 忘了 / 做错了：明天重来</p>' : '<div class="empty">今天的复习做完了 ✓</div>') + "</div></div>" +
     '<details class="card fold"><summary><h2 style="display:inline">补录专注时间</h2></summary><div class="form" style="margin-top:12px"><div class="qa-subj" id="manSubjPick">' + SK.map(s => '<button class="c-' + s + ((ui.manSubj || "math") === s ? " on" : "") + '" data-act="manSubj" data-s="' + s + '">' + SUBJ[s].name + "</button>").join("") + '</div><div class="chips">' + [30, 45, 60, 90, 120].map(m => '<button data-act="manQuick" data-m="' + m + '">' + (m < 60 ? m + " 分钟" : m / 60 + " 小时") + "</button>").join("") + "</div></div></details>";
 }
 
 /* ====================== 状态与路由 ====================== */
 const VIEWS = [
-  ["home","总览"],["focus","专注"],["today","今日"],["progress","进度"],["kb","知识库"],["mistakes","错题本"],["report","周报"],["stats","统计"],["plan","规划"],["exams","套卷"],["materials","资料"],["graph","图谱"],["school","院校"],["summary","总结"],["setup","设置"],
+  ["home","总览"],["focus","专注"],["today","今日"],["progress","进度"],["kb","知识库"],["mistakes","错题本"],["report","周报"],["stats","统计"],["plan","规划"],["exams","套卷"],["materials","资料"],["graph","图谱"],["school","院校"],["summary","总结"],["setup","设置"],["notices","通知"],
 ];
 const VIEW_KEYS = VIEWS.map(v => v[0]);
-const ui = { view: "home", kbSubj: "math", kbFilter: "all", kbQuery: "", open: new Set(), mf: { subj: "all", state: "open", reason: "all" }, examSubj: "math", draft: null, sheet: null, confirm: null };
+const ui = { view: "home", kbSubj: "math", kbFilter: "all", kbQuery: "", open: new Set(), mf: { subj: "all", state: "open", reason: "all", chapter: "all", kp: "all", mastery: "all" }, examSubj: "math", draft: null, sheet: null, confirm: null, taskFilter: { state: "all", subj: "all" }, matTab: "materials", noteQuery: "", notifFilter: "all", reportPeriod: "week", repDay: "", repMonth: "" };
 const ALIAS = { todo: "today", review: "today" };
 function go(v) { v = ALIAS[v] || v; if (!VIEW_KEYS.includes(v) && v !== "more") v = "home"; ui.view = v; try { if (location.hash !== "#" + v) history.replaceState(null, "", "#" + v); } catch (e) {} render(); window.scrollTo(0, 0); }
 window.addEventListener("hashchange", () => { let h = location.hash.slice(1); h = ALIAS[h] || h; if (h && h !== ui.view) { ui.view = VIEW_KEYS.includes(h) || h === "more" ? h : "home"; render(); window.scrollTo(0, 0); } });
@@ -1212,6 +1389,8 @@ const THEMES = {
   sjtu:  { name: "上海交通大学", short: "交大", t1: "#a71e32", t2: "#5f0f1b", t3: "#f3cd77", motto: "饮水思源 爱国荣校", en: "SHANGHAI JIAO TONG UNIVERSITY" },
   dlut:  { name: "大连理工大学", short: "大工", t1: "#005bac", t2: "#003363", t3: "#a9e1f0", motto: "团结 进取 求实 创新", en: "DALIAN UNIVERSITY OF TECHNOLOGY" },
   neu:   { name: "东北大学", short: "东大", t1: "#0b4c94", t2: "#062b56", t3: "#cfe2f8", motto: "自强不息 知行合一", en: "NORTHEASTERN UNIVERSITY" },
+  zju:   { name: "浙江大学", short: "浙大", t1: "#003c7e", t2: "#00234d", t3: "#f0c96b", motto: "求是创新", en: "ZHEJIANG UNIVERSITY" },
+  ustc:  { name: "中国科学技术大学", short: "中科大", t1: "#1f4e79", t2: "#122e49", t3: "#f1c76c", motto: "红专并进 理实交融", en: "USTC" },
   shore: { name: "上岸", short: "岸", t1: "#0f5e6b", t2: "#07343c", t3: "#f6bd68", motto: "乘风破浪 终会上岸", en: "ASHORE · 11408" },
 };
 const THEME_KEYS = Object.keys(THEMES);
@@ -1226,7 +1405,9 @@ let heroPhoto = null;
 function mixHex(h, p, base) { const c = x => [1, 3, 5].map(i => parseInt(x.slice(i, i + 2), 16)); const a = c(h), b = c(base || "#ffffff"); return "rgb(" + a.map((v, i) => Math.round(v * p + b[i] * (1 - p))).join(",") + ")"; }
 function applyTheme() {
   const t = theme(), r = document.documentElement.style;
-  r.setProperty("--bs", mixHex(t.t1, .07)); r.setProperty("--bs2", mixHex(t.t1, .14)); r.setProperty("--bg", mixHex(t.t1, .03, "#f7f6f4"));
+  const dark = !!S().dark; document.documentElement.classList.toggle("dark", dark);
+  const scale = Math.max(.9, Math.min(1.3, +S().fontScale || 1)); document.documentElement.style.fontSize = (16 * scale) + "px"; if (document.body) document.body.style.fontSize = (15 * scale) + "px";
+  r.setProperty("--bs", mixHex(t.t1, dark ? .12 : .07, dark ? "#1c1d25" : "#ffffff")); r.setProperty("--bs2", mixHex(t.t1, dark ? .2 : .14, dark ? "#1c1d25" : "#ffffff")); r.setProperty("--bg", dark ? "#1c1d25" : mixHex(t.t1, .03, "#f7f6f4"));
   r.setProperty("--b", t.t1); r.setProperty("--b2", t.t2); r.setProperty("--t3", t.t3);
   const m = document.querySelector('meta[name="theme-color"]'); if (m) m.content = t.t1;
 }
@@ -1266,6 +1447,31 @@ function renderNav() {
 
 /* ====================== 总览：一屏入口 ====================== */
 function weekStart(d) { d = d || today(); const dw = (new Date(d + "T00:00:00").getDay() + 6) % 7; return addDays(d, -dw); }
+const HOME_MODULES = [["auto", "今日自动安排"], ["focus", "今日重点任务"], ["review", "今日待复习"], ["goal", "目标进度"]];
+function homeCfg() {
+  const doc = DB.get("meta", "homeCfg"); const order = doc && Array.isArray(doc.order) ? doc.order.filter(k => HOME_MODULES.some(m => m[0] === k)) : [];
+  for (const [k] of HOME_MODULES) if (!order.includes(k)) order.push(k);
+  return { order, hidden: new Set(doc && Array.isArray(doc.hidden) ? doc.hidden : []) };
+}
+function saveHomeCfg(cfg) { DB.put("meta", { id: "homeCfg", order: cfg.order, hidden: [...cfg.hidden] }); }
+function homeFocusCard() {
+  const tasks = todayTodos().filter(x => !x.done).slice(0, 4);
+  return '<div class="card"><div class="card-head"><h2>今日重点任务</h2><button class="btn sm" data-act="go" data-v="today">全部任务</button></div>' +
+    (tasks.length ? '<div class="list">' + tasks.map(x => '<div class="li"><span class="pill s' + ((+x.priority || 0) >= 2 ? "2" : (+x.priority || 0) === 1 ? "1" : "0") + '">' + ((+x.priority || 0) >= 2 ? "紧急" : (+x.priority || 0) === 1 ? "重要" : "任务") + '</span><div class="grow" data-act="wtEdit" data-id="' + esc(x.id) + '" style="cursor:pointer"><div class="t">' + esc(x.title) + '</div><div class="small muted">' + SUBJ[x.subj].name + (x.estimateMin ? " · 预计 " + fmtMin(x.estimateMin) : "") + '</div></div></div>').join("") + "</div>" : '<div class="empty">今天没有未完成任务。</div>') + "</div>";
+}
+function homeReviewCard() {
+  const due = dueItems().slice(0, 5);
+  return '<div class="card"><div class="card-head"><h2>今日待复习</h2><button class="btn sm" data-act="go" data-v="today">去复习</button></div>' +
+    (due.length ? '<div class="list">' + due.map(d => '<div class="li">' + sdot(d.subj) + '<div class="grow"><div class="t">' + esc(d.title) + '</div><div class="small muted">' + esc(d.sub || "") + '</div></div><button class="btn sm" data-act="' + (d.type === "kp" ? "kpSheet" : "mSheet") + '" data-id="' + esc(d.id) + '">查看</button></div>').join("") + "</div>" : '<div class="empty">今天没有到期复习。</div>') + "</div>";
+}
+function homeCustomHTML() {
+  const cfg = homeCfg(); const cards = { auto: autoPlanCard(), focus: homeFocusCard(), review: homeReviewCard(), goal: targetCard() };
+  return '<div class="home-modules">' + cfg.order.filter(k => !cfg.hidden.has(k)).map(k => cards[k]).join("") + "</div>";
+}
+function homeCfgCard() {
+  const cfg = homeCfg();
+  return '<div class="card"><div class="card-head"><h2>首页模块</h2><span class="small muted">勾选显示，按钮调整顺序</span></div>' + cfg.order.map((k, i) => { const def = HOME_MODULES.find(m => m[0] === k); return '<div class="row" style="justify-content:space-between"><label class="row small" style="gap:6px"><input type="checkbox" data-act="homeCfgToggle" data-k="' + k + '"' + (cfg.hidden.has(k) ? "" : " checked") + "> " + def[1] + '</label><div class="row"><button class="btn sm" data-act="homeCfgMove" data-k="' + k + '" data-d="-1"' + (i === 0 ? " disabled" : "") + '>上移</button><button class="btn sm" data-act="homeCfgMove" data-k="' + k + '" data-d="1"' + (i === cfg.order.length - 1 ? " disabled" : "") + ">下移</button></div></div>"; }).join("") + "</div>";
+}
 function vHome() {
   const s = S(); const th = theme(); const left = Math.max(0, daysBetween(today(), s.examDate)); const ph = curPhase();
   const md = minutesByDay(); const tMin = md[today()] || 0; const goal = s.dailyGoalMin || 480;
@@ -1281,10 +1487,10 @@ function vHome() {
   const tile = (v, cls, icon, title, val, sub, extra, go) => '<button class="tile' + (cls ? " " + cls : "") + '" data-act="go" data-v="' + v + '"><span class="tt"><b>' + title + '</b><span class="ic">' + ico(icon) + "</span></span>" + (val ? '<span class="tv num">' + val + "</span>" : "") + (extra || "") + (sub ? '<span class="ts">' + sub + "</span>" : "") + '<span class="go">' + go + " →</span></button>";
   const mini = '<div class="mini-subj">' + SK.map(k => { const p = predict(k).score, t = +s.targets[k] || 1; return sdot(k) + '<div class="minibar"><i class="bg-' + k + '" style="width:' + Math.max(2, Math.min(100, p / t * 100)) + '%"></i></div><span>' + p + "</span>"; }).join("") + "</div>";
   return '<div class="home-wrap">' +
-    '<section class="hero"><div class="ph" style="background-image:' + photoCSS(tk(), 1) + '"></div>' + markW() + '<div class="stamp">' + (th.name === "上岸" ? "必上岸" : esc(th.short) + "<br>见") + '<small>' + s.examDate.slice(0, 4) + "</small></div>" +
+    '<section class="hero"><div class="ph" style="background-image:' + photoCSS(tk(), 1) + '"></div>' + markW() + '<div class="stamp">' + (th.name === "上岸" ? "必上岸" : esc(th.short) + "<br>见") + '<small>' + esc(s.examDate.slice(0, 4)) + "</small></div>" +
       '<div class="hero-top">' + emblem() + '<div><div class="hero-name">' + esc(th.name === "上岸" ? (s.school || "上岸") : th.name) + '</div><div class="hero-en">' + esc(th.en) + "</div></div></div>" +
       '<div class="hero-motto">' + esc(th.motto) + "</div>" +
-      '<div class="hero-count"><div class="lab">距离 ' + s.examDate.slice(0, 4) + " 考研初试 · " + (+s.examDate.slice(5, 7)) + " 月 " + (+s.examDate.slice(8)) + ' 日</div><div class="big num">' + left + "<small>天</small></div></div>" +
+      '<div class="hero-count"><div class="lab">距离 ' + esc(s.examDate.slice(0, 4)) + " 考研初试 · " + (+s.examDate.slice(5, 7)) + " 月 " + (+s.examDate.slice(8)) + ' 日</div><div class="big num">' + left + "<small>天</small></div></div>" +
       '<div><div class="row" style="justify-content:space-between;font-size:.84rem;margin-bottom:6px"><b>' + ph.name + '阶段<span class="ph-goal"> · ' + esc(ph.goal) + '</span></b><span class="num" style="opacity:.8">还剩 ' + Math.max(0, daysBetween(today(), ph.to)) + ' 天</span></div><div class="phase-line"><i style="width:' + (phF * 100) + '%"></i></div></div>' +
       (phaseNotice() ? '<div class="htag" style="align-self:flex-start;background:rgba(255,255,255,.22)">⏰ ' + phaseNotice().txt + "</div>" : "") + '<div class="hero-foot"><button class="htag solid" data-act="themeSheet">换学校</button><button class="htag" data-act="go" data-v="plan">看规划</button><button class="htag" data-act="quote">今日一句</button>' + "</div>" +
     "</section>" +
@@ -1295,7 +1501,7 @@ function vHome() {
       tile("mistakes", "", "cam", "错题本", openM + "<small>道未弄懂</small>", (mDue ? "今天要刷 " + mDue + " 道 · " : "") + "本周新增 " + newM + " 道", "", "拍一道") +
       tile("report", "", "doc", "本周周报", (wMin / 60).toFixed(1) + "<small>小时</small>", ws.slice(5).replace("-", ".") + " — " + addDays(ws, 6).slice(5).replace("-", ".") + " · 可导出给学长", "", "生成周报") +
       tile("kb", "", "kb", "知识库", kbL + "<small>/ " + kbN + " 学过</small>", "点一下就能标记掌握程度", "", "去标记") +
-    "</section></div></div>";
+    "</section></div></div>" + homeCustomHTML();
 }
 
 /* ====================== 今日待办（单独一页） ====================== */
@@ -1303,7 +1509,7 @@ function vTodo() {
   const todayS = DB.all("sessions").filter(x => x.date === today()).sort((a, b) => b.createdAt - a.createdAt);
   return '<div class="page-head"><div><div class="eyebrow">Today</div><h1>今日待办</h1><p>点 ▶ 用番茄钟开始这一项，完成的番茄会记在这一项下面。</p></div><button class="btn pri" data-act="go" data-v="focus">开始专注</button></div>' +
     '<div class="grid g64"><div class="card"><div class="card-head"><h2>' + today().slice(5).replace("-", " 月 ") + ' 日</h2><span class="small muted">没做完的会自动顺延到明天</span></div>' + todoList() + "</div>" +
-    '<div class="card"><div class="card-head"><h2>今天的专注记录</h2><span class="small muted num">共 ' + fmtMin(todayS.reduce((a, x) => a + x.minutes, 0)) + "</span></div>" + (todayS.length ? '<div class="list">' + todayS.map(x => '<div class="li">' + sdot(x.subj) + '<div class="grow"><div class="t">' + SUBJ[x.subj].name + (x.note ? " · " + esc(x.note) : "") + '</div><div class="small muted">' + (x.from ? x.from + " 开始" : "补录") + '</div></div><span class="num">' + fmtMin(x.minutes) + '</span><button class="btn sm" data-act="delSession" data-id="' + x.id + '">删除</button></div>').join("") + "</div>" : '<div class="empty">今天还没有记录。</div>') +
+    '<div class="card"><div class="card-head"><h2>今天的专注记录</h2><span class="small muted num">共 ' + fmtMin(todayS.reduce((a, x) => a + x.minutes, 0)) + "</span></div>" + (todayS.length ? '<div class="list">' + todayS.map(x => '<div class="li">' + sdot(x.subj) + '<div class="grow"><div class="t">' + SUBJ[x.subj].name + (x.note ? " · " + esc(x.note) : "") + '</div><div class="small muted">' + (x.from ? esc(x.from) + " 开始" : "补录") + '</div></div><span class="num">' + fmtMin(x.minutes) + '</span><button class="btn sm" data-act="delSession" data-id="' + esc(x.id) + '">删除</button></div>').join("") + "</div>" : '<div class="empty">今天还没有记录。</div>') +
     '<div class="card-head" style="margin-top:18px"><h2>补录一段时间</h2></div><div class="form"><div class="grid g2" style="gap:10px"><label class="f"><span>科目</span><select id="manSubj">' + SK.map(s => '<option value="' + s + '">' + SUBJ[s].name + "</option>").join("") + '</select></label><label class="f"><span>日期</span><input type="date" id="manDate" value="' + today() + '"></label></div><div class="grid g2" style="gap:10px"><label class="f"><span>时长（分钟）</span><input type="number" id="manMin" min="1" max="900" placeholder="例如 90"></label><label class="f"><span>内容（可选）</span><input type="text" id="manNote" placeholder="例如 王道 OS 第 3 章"></label></div><button class="btn pri" data-act="manAdd">保存</button></div></div></div>';
 }
 
@@ -1367,18 +1573,36 @@ function reportBody(d, forFile) {
       '<div class="rep-kpis"><div><b class="num">' + h1f(d.tot) + '<span class="delta">' + deltaTxt(d.tot, d.prev) + '</span></b><span>本周学习小时</span></div><div><b class="num">' + d.studyDays + '/7</b><span>学习天数</span></div><div><b class="num">' + (d.studyDays ? h1f(d.tot / d.studyDays) : "0.0") + '</b><span>日均小时</span></div><div><b class="num">' + d.pomos + '</b><span>番茄数</span></div><div><b class="num">' + Math.max(0, daysBetween(d.we, s.examDate)) + '</b><span>周末距初试天数</span></div></div></div></div>' +
     '<div class="grid g2">' + sec("每天学了多久", bars + '<div class="legend" style="margin-top:10px">' + SK.map(k => '<span><i class="bg-' + k + '"></i>' + SUBJ[k].name + "</span>").join("") + "</div>") + sec("各科时间和进度", '<div class="tbl-wrap">' + subjT + "</div>") + "</div>" +
     '<div class="grid g2">' + sec("本周推进的知识点", '<div class="small"><div style="margin-bottom:6px"><span class="pill s3">新掌握 ' + d.kp.mastered.length + '</span> <span class="pill s1">新学 ' + d.kp.learned.length + '</span> <span class="pill s2">标为薄弱 ' + d.kp.weak.length + "</span></div>" + (d.kp.mastered.length ? '<div class="muted" style="margin-top:8px">新掌握</div>' + kpL(d.kp.mastered, "") : "") + '<div class="muted" style="margin-top:8px">新学</div>' + kpL(d.kp.learned, "本周没有新标记的知识点") + (d.kp.weak.length ? '<div class="muted" style="margin-top:8px">薄弱</div>' + kpL(d.kp.weak, "") : "") + "</div>") +
-      (d.plan.length ? sec("学长规划完成情况", planRep(d)) : "") + sec("错题与真题", '<div class="small"><p style="margin:0 0 6px">新增错题 <b class="num">' + d.newM.length + '</b> 道，弄懂 <b class="num">' + d.fixedM.length + "</b> 道" + (Object.keys(d.reasons).length ? "。错因：" + Object.entries(d.reasons).sort((a, b) => b[1] - a[1]).map(([r, n]) => r + " " + n).join("、") : "") + "。</p>" +
-        (d.exams.length ? '<table><thead><tr><th>日期</th><th>科目</th><th>试卷</th><th>得分</th></tr></thead><tbody>' + d.exams.map(e => '<tr><td class="n">' + e.date.slice(5) + "</td><td>" + SUBJ[e.subj].name + "</td><td>" + esc(e.year) + '</td><td class="n"><b>' + e.score + "</b> / " + SUBJ[e.subj].full + "</td></tr>").join("") + "</tbody></table>" : '<p class="muted" style="margin:0">本周没有做整套真题。</p>') +
+      (d.plan.length ? sec("学长规划完成情况", planRep(d)) : "") + sec("错题与真题", '<div class="small"><p style="margin:0 0 6px">新增错题 <b class="num">' + d.newM.length + '</b> 道，弄懂 <b class="num">' + d.fixedM.length + "</b> 道" + (Object.keys(d.reasons).length ? "。错因：" + Object.entries(d.reasons).sort((a, b) => b[1] - a[1]).map(([r, n]) => esc(r) + " " + n).join("、") : "") + "。</p>" +
+        (d.exams.length ? '<table><thead><tr><th>日期</th><th>科目</th><th>试卷</th><th>得分</th></tr></thead><tbody>' + d.exams.map(e => '<tr><td class="n">' + esc(e.date.slice(5)) + "</td><td>" + SUBJ[e.subj].name + "</td><td>" + esc(e.year) + '</td><td class="n"><b>' + esc(e.score) + "</b> / " + SUBJ[e.subj].full + "</td></tr>").join("") + "</tbody></table>" : '<p class="muted" style="margin:0">本周没有做整套真题。</p>') +
         (d.todos.length ? '<p style="margin:10px 0 4px" class="muted">完成的待办（' + d.todos.length + "）</p><div>" + d.todos.map(x => "✓ " + esc(x.title)).join("<br>") + "</div>" : "") + "</div>") + "</div>" +
-    sec("下周建议优先处理", d.gaps.length ? '<div class="list">' + d.gaps.map((g, i) => '<div class="li"><span class="rank' + (i === 0 ? " r1" : "") + '">' + (i + 1) + '</span><div class="grow"><div class="t">' + SUBJ[g.k.subj].name + " · " + esc(g.k.name) + '</div><div class="small muted">' + esc(g.why.join("，")) + "；建议：" + g.action + "</div></div></div>").join("") + "</div>" : '<div class="muted small">暂时没有明显的漏洞。</div>') +
+    sec("下周建议优先处理", d.gaps.length ? '<div class="list">' + d.gaps.map((g, i) => '<div class="li"><span class="rank' + (i === 0 ? " r1" : "") + '">' + (i + 1) + '</span><div class="grow"><div class="t">' + SUBJ[g.k.subj].name + " · " + esc(g.k.name) + '</div><div class="small muted">' + esc(g.why.join("，")) + "；建议：" + esc(g.action) + "</div></div></div>").join("") + "</div>" : '<div class="muted small">暂时没有明显的漏洞。</div>') +
     noteHTML;
 }
 function vReport() {
-  const ws = ui.repWeek || weekStart(); const d = weekData(ws); const isCur = ws === weekStart();
-  return '<div class="page-head"><div><div class="eyebrow">Weekly report</div><h1>学习周报</h1><p>每周一份，导出后发给督学学长。数字都从你的计时、知识点和错题记录里自动统计。</p></div>' +
-    '<div class="row"><button class="btn sm" data-act="wkPrev">上一周</button>' + (isCur ? "" : '<button class="btn sm" data-act="wkNext">下一周</button>') + "</div></div>" +
-    '<div class="card no-print"><div class="card-head" style="margin-bottom:8px"><h2>导出</h2><span class="small muted">PDF 适合直接发给学长；文字版可以直接粘贴到微信</span></div><div class="export-bar"><button class="btn pri" data-act="repPdf">导出 PDF</button><button class="btn" data-act="repHtml">导出网页文件</button><button class="btn" data-act="repText">复制文字版</button><button class="btn" data-act="mentor">学长视图</button></div><div id="repOut"></div></div>' +
-    mentorHistory() + '<div id="repDoc" class="wrap" style="gap:16px">' + reportBody(d, false) + "</div>";
+  const period = ui.reportPeriod || "week";
+  const tabs = '<div class="seg" style="margin-bottom:12px">' + [["day", "日报"], ["week", "周报"], ["month", "月报"], ["stage", "阶段总结"]].map(([k, n]) => '<button class="' + (period === k ? "on" : "") + '" data-act="reportPeriod" data-v="' + k + '">' + n + "</button>").join("") + "</div>";
+  let controls = "", content = "", exportBar = "";
+  if (period === "week") {
+    const ws = ui.repWeek || weekStart(); const d = weekData(ws); const isCur = ws === weekStart();
+    controls = '<button class="btn sm" data-act="wkPrev">上一周</button>' + (isCur ? "" : '<button class="btn sm" data-act="wkNext">下一周</button>');
+    exportBar = '<button class="btn pri" data-act="repPdf">导出 PDF</button><button class="btn" data-act="repHtml">导出网页文件</button><button class="btn" data-act="repText">复制文字版</button><button class="btn" data-act="mentor">学长视图</button>';
+    content = mentorHistory() + '<div id="repDoc" class="wrap" style="gap:16px">' + reportBody(d, false) + "</div>";
+  } else if (period === "day") {
+    const d = ui.repDay || today(); controls = '<button class="btn sm" data-act="periodPrev">前一天</button><b class="num">' + esc(d) + '</b><button class="btn sm" data-act="periodNext">后一天</button>';
+    exportBar = '<button class="btn pri" data-act="periodPdf">导出 PDF</button><button class="btn" data-act="periodHtml">导出网页文件</button>';
+    content = '<div id="repDoc" class="wrap" style="gap:16px">' + dayReportBody(dayReportData(d)) + "</div>";
+  } else if (period === "month") {
+    const m = ui.repMonth || today().slice(0, 7); controls = '<button class="btn sm" data-act="periodPrev">上个月</button><b class="num">' + esc(m) + '</b><button class="btn sm" data-act="periodNext">下个月</button>';
+    exportBar = '<button class="btn pri" data-act="periodPdf">导出 PDF</button><button class="btn" data-act="periodHtml">导出网页文件</button>';
+    content = '<div id="repDoc" class="wrap" style="gap:16px">' + monthReportBody(monthReportData(m)) + "</div>";
+  } else {
+    exportBar = '<button class="btn pri" data-act="periodPdf">导出 PDF</button><button class="btn" data-act="periodHtml">导出网页文件</button>';
+    content = '<div id="repDoc" class="wrap" style="gap:16px">' + stageReportBody(stageReportData()) + "</div>";
+  }
+  return '<div class="page-head"><div><div class="eyebrow">REPORTS</div><h1>学习报告</h1><p>日、周、月、阶段报告都从本机真实记录生成，不补造数据。</p></div><div class="row">' + controls + "</div></div>" +
+    tabs +
+    '<div class="card no-print"><div class="card-head" style="margin-bottom:8px"><h2>导出</h2><span class="small muted">PDF 适合打印，HTML 适合归档；报告不包含同步密码和 AI 密钥</span></div><div class="export-bar">' + exportBar + '</div><div id="repOut"></div></div>' + content;
 }
 function reportText(d) {
   const th = theme(); const L = [];
@@ -1409,6 +1633,69 @@ function reportFileHTML(d) {
   const r = document.documentElement.style;
   return '<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>学习周报 ' + d.ws + "</title><style>" + css + ":root{--b:" + r.getPropertyValue("--b") + ";--b2:" + r.getPropertyValue("--b2") + ";--t3:" + r.getPropertyValue("--t3") + "}body{margin:0;padding:24px;background:#fff}.wrap{max-width:900px;margin:0 auto}.mark{display:none}</style></head><body><div class=\"wrap\" style=\"gap:16px\">" + reportBody(d, true) + '<p class="small muted" style="text-align:center">由考研工作台生成 · ' + today() + "</p></div></body></html>";
 }
+function reportCard(title, body) { return '<div class="card"><div class="card-head"><h2>' + title + "</h2></div>" + body + "</div>"; }
+function dayReportData(d) {
+  const sessions = DB.all("sessions").filter(x => x.date === d); const todos = DB.all("todos").filter(x => x.date === d); const byS = {}; let mins = 0;
+  for (const s of sessions) { const m = +s.minutes || 0; mins += m; byS[s.subj] = (byS[s.subj] || 0) + m; }
+  const newM = DB.all("mistakes").filter(m => ymd(m.createdAt || 0) === d); const reviewed = [];
+  for (const p of DB.all("progress")) for (const log of p.log || []) if (log.d === d) { const k = kpById(p.id); reviewed.push({ title: k ? k.name : p.id, ok: log.ok }); }
+  for (const m of DB.all("mistakes")) for (const log of m.log || []) if (log.d === d) reviewed.push({ title: m.title || "错题", ok: log.ok });
+  return { d, sessions, todos, byS, mins, newM, reviewed };
+}
+function dayReportBody(x) {
+  const done = x.todos.filter(t => t.done).length;
+  return '<div class="card"><div class="card-head"><h2>' + esc(x.d) + ' 学习日报</h2><span class="small muted">由本机记录生成</span></div><div class="rep-kpis"><div><b class="num">' + h1f(x.mins) + '</b><span>学习小时</span></div><div><b class="num">' + x.todos.length + '</b><span>任务</span></div><div><b class="num">' + done + '</b><span>已完成</span></div><div><b class="num">' + x.newM.length + '</b><span>新增错题</span></div></div></div>' +
+    reportCard("各科时间", x.mins ? '<div class="list">' + SK.map(s => '<div class="li">' + sdot(s) + '<div class="grow">' + SUBJ[s].name + '</div><span class="num">' + fmtMin(x.byS[s] || 0) + "</span></div>").join("") + "</div>" : '<div class="empty">当天没有专注记录。</div>') +
+    reportCard("任务", x.todos.length ? '<div class="list">' + x.todos.map(t => '<div class="li">' + (t.done ? "✓" : "○") + '<div class="grow">' + esc(t.title) + "</div></div>").join("") + "</div>" : '<div class="empty">当天没有任务记录。</div>') +
+    reportCard("错题与复习", (x.newM.length || x.reviewed.length) ? '<div class="list">' + x.newM.map(m => '<div class="li">错题 · ' + esc(m.title || "未命名") + "</div>").join("") + x.reviewed.map(r => '<div class="li">' + esc(r.title) + " · " + (r.ok ? "记得" : "忘了") + "</div>").join("") + "</div>" : '<div class="empty">当天没有错题或复习记录。</div>');
+}
+function monthReportData(m) {
+  const sessions = DB.all("sessions").filter(x => (x.date || "").startsWith(m)); const todos = DB.all("todos").filter(x => (x.date || "").startsWith(m)); const byS = {}; const days = new Set(); let mins = 0;
+  for (const s of sessions) { const v = +s.minutes || 0; mins += v; byS[s.subj] = (byS[s.subj] || 0) + v; if (v > 0) days.add(s.date); }
+  const newM = DB.all("mistakes").filter(x => ymd(x.createdAt || 0).startsWith(m)); const fixed = DB.all("mistakes").filter(x => x.mastered && ymd(x.updatedAt || 0).startsWith(m)); const exams = DB.all("exams").filter(x => (x.date || "").startsWith(m));
+  return { m, mins, days: days.size, byS, tasks: taskCompletion(m + "-01", m + "-31"), newM, fixed, exams };
+}
+function monthReportBody(x) {
+  return '<div class="card"><div class="card-head"><h2>' + esc(x.m) + ' 学习月报</h2><span class="small muted">由本机记录生成</span></div><div class="rep-kpis"><div><b class="num">' + h1f(x.mins) + '</b><span>学习小时</span></div><div><b class="num">' + x.days + '</b><span>学习天数</span></div><div><b class="num">' + x.tasks.rate + '%</b><span>任务完成率</span></div><div><b class="num">' + x.newM.length + '</b><span>新增错题</span></div><div><b class="num">' + x.fixed.length + '</b><span>弄懂错题</span></div></div></div>' +
+    reportCard("各科时间", '<div class="list">' + SK.map(s => '<div class="li">' + sdot(s) + '<div class="grow">' + SUBJ[s].name + '<div class="bar" style="margin-top:5px"><i class="bg-' + s + '" style="width:' + (x.mins ? (x.byS[s] || 0) / x.mins * 100 : 0) + '%"></i></div></div><span class="num">' + h1f(x.byS[s] || 0) + "h</span></div>").join("") + "</div>") +
+    reportCard("任务与套卷", '<div class="small">任务完成 ' + x.tasks.done + " / " + x.tasks.total + " 条；套卷 " + x.exams.length + " 套。</div>") +
+    reportCard("目标完成情况", '<div class="small">阶段目标完成 ' + goalSummary().done + " / " + goalSummary().total + "（" + goalSummary().rate + "%）。</div>");
+}
+function stageReportData() {
+  const cp = curPhase(); const ps = phaseDates(); const p = ps.find(x => x.key === cp.key) || ps[0];
+  const sessions = DB.all("sessions").filter(x => x.date >= p.from && x.date <= p.to); const todos = DB.all("todos").filter(x => x.date >= p.from && x.date <= p.to); const byS = {}; let mins = 0;
+  for (const s of sessions) { const v = +s.minutes || 0; mins += v; byS[s.subj] = (byS[s.subj] || 0) + v; }
+  return { p, mins, byS, tasks: taskCompletion(p.from, p.to), mistakes: DB.all("mistakes").filter(m => ymd(m.createdAt || 0) >= p.from && ymd(m.createdAt || 0) <= p.to), goals: goalSummary(), mastered: allKps().filter(k => prog(k.id).status === 3).length, totalKp: allKps().length };
+}
+function stageReportBody(x) {
+  return '<div class="card"><div class="card-head"><h2>' + esc(x.p.name) + '阶段学习总结</h2><span class="small muted">' + esc(x.p.from) + " — " + esc(x.p.to) + '</span></div><div class="rep-kpis"><div><b class="num">' + h1f(x.mins) + '</b><span>学习小时</span></div><div><b class="num">' + x.tasks.rate + '%</b><span>任务完成率</span></div><div><b class="num">' + x.mistakes.length + '</b><span>新增错题</span></div><div><b class="num">' + x.mastered + ' / ' + x.totalKp + '</b><span>掌握知识点</span></div><div><b class="num">' + x.goals.rate + '%</b><span>阶段目标</span></div></div></div>' +
+    reportCard("各科时间", '<div class="list">' + SK.map(s => '<div class="li">' + sdot(s) + '<div class="grow">' + SUBJ[s].name + '</div><span class="num">' + h1f(x.byS[s] || 0) + "h</span></div>").join("") + "</div>");
+}
+function periodReportContent() {
+  const period = ui.reportPeriod || "week";
+  if (period === "day") { const d = ui.repDay || today(); return { title: "学习日报-" + d, body: dayReportBody(dayReportData(d)) }; }
+  if (period === "month") { const m = ui.repMonth || today().slice(0, 7); return { title: "学习月报-" + m, body: monthReportBody(monthReportData(m)) }; }
+  if (period === "stage") { const x = stageReportData(); return { title: "阶段总结-" + x.p.name, body: stageReportBody(x) }; }
+  return null;
+}
+function reportShell(title, bodyHtml) {
+  const css = [...document.querySelectorAll("style")].map(x => x.textContent).join("\n"); const r = document.documentElement.style;
+  return '<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>' + esc(title) + "</title><style>" + css + ":root{--b:" + r.getPropertyValue("--b") + ";--b2:" + r.getPropertyValue("--b2") + ";--t3:" + r.getPropertyValue("--t3") + "}body{margin:0;padding:24px;background:#fff}.wrap{max-width:900px;margin:0 auto}.mark{display:none}</style></head><body><div class=\"wrap\" style=\"gap:16px\">" + bodyHtml + '<p class="small muted" style="text-align:center">由考研工作台生成 · ' + today() + "</p></div></body></html>";
+}
+async function exportPeriodReport(kind) {
+  const info = periodReportContent(); if (!info) return exportReport(kind);
+  const out = $("#repOut"); if (out) out.innerHTML = "";
+  if (kind === "html") { const r = await saveBlob(info.title + ".html", new Blob([reportShell(info.title, info.body)], { type: "text/html" })); toast(r === "ok" ? "已导出 HTML，可打印为 PDF" : r === "declined" ? "已取消" : "这里不能下载"); return; }
+  toast("正在生成 PDF…");
+  try {
+    await loadScript("lib/html2canvas.min.js"); await loadScript("lib/jspdf.umd.min.js");
+    const box = document.createElement("div"); box.style.cssText = "position:fixed;left:-10000px;top:0;width:820px;background:#fff;padding:28px;display:flex;flex-direction:column;gap:16px"; box.className = "pdfbox"; box.innerHTML = info.body; document.body.appendChild(box);
+    box.querySelectorAll(".grid.g2").forEach(g => g.style.gridTemplateColumns = "minmax(0,1fr)"); await new Promise(r => setTimeout(r, 120));
+    const els = [...box.children].flatMap(c => c.classList.contains("grid") ? [...c.children] : [c]); const pdf = new window.jspdf.jsPDF({ unit: "pt", format: "a4" }); const W = pdf.internal.pageSize.getWidth(), H = pdf.internal.pageSize.getHeight(), M = 28, CW = W - 2 * M; let y = M;
+    for (const el of els) { const c = await window.html2canvas(el, { scale: 2, backgroundColor: "#ffffff" }); let h = c.height / c.width * CW, w = CW; if (h > H - 2 * M) { const f = (H - 2 * M) / h; h *= f; w *= f; } if (y + h > H - M) { pdf.addPage(); y = M; } pdf.addImage(c.toDataURL("image/jpeg", .92), "JPEG", M + (CW - w) / 2, y, w, h); y += h + 10; }
+    box.remove(); const r = await saveBlob(info.title + ".pdf", pdf.output("blob")); toast(r === "ok" ? "PDF 已导出" : r === "declined" ? "已取消" : "这里不能下载");
+  } catch (e) { const r = await saveBlob(info.title + ".html", new Blob([reportShell(info.title, info.body)], { type: "text/html" })); toast(r === "ok" ? "PDF 组件没加载上，已导出 HTML" : "导出失败"); }
+}
 /* ---- 学长回复：学长页生成一段回复（以后走云端直接同步），这里收下 ---- */
 function parseReply(text) { const m = (text || "").match(/#KY1:([A-Za-z0-9+\/=]+)/); if (!m) return null; try { return JSON.parse(decodeURIComponent(escape(atob(m[1])))); } catch (e) { return null; } }
 function receiveReply(r) {
@@ -1427,7 +1714,7 @@ function sheetReply() {
 function mentorMsgs() { return DB.all("mentor").sort((a, b) => (b.at || "").localeCompare(a.at || "")); }
 function mentorNoteCard() {
   const m = mentorMsgs().find(x => !x.read && x.advice); if (!m) return "";
-  return '<div class="card mnote"><div class="card-head"><h2>学长说</h2><span class="small muted">' + esc(new Date(m.at).toLocaleDateString("zh-CN", { month: "numeric", day: "numeric" })) + '</span></div><p class="hand mnote-t">' + esc(m.advice).replace(/\n/g, "<br>") + '</p><div class="row"><button class="btn sm pri" data-act="mnRead" data-id="' + m.id + '">知道了</button><button class="btn sm" data-act="go" data-v="report">看全部留言</button></div></div>';
+  return '<div class="card mnote"><div class="card-head"><h2>学长说</h2><span class="small muted">' + esc(new Date(m.at).toLocaleDateString("zh-CN", { month: "numeric", day: "numeric" })) + '</span></div><p class="hand mnote-t">' + esc(m.advice).replace(/\n/g, "<br>") + '</p><div class="row"><button class="btn sm pri" data-act="mnRead" data-id="' + esc(m.id) + '">知道了</button><button class="btn sm" data-act="go" data-v="report">看全部留言</button></div></div>';
 }
 function mentorHistory() {
   const ms = mentorMsgs(); if (!ms.length) return "";
@@ -1522,12 +1809,20 @@ async function exportReport(kind) {
 /* ====================== 更多（手机） ====================== */
 function vMore() {
   const due = dueItems().length;
-  const items = [["today","今天","待办和复习"],["report","周报","本周学了什么，导出给学长"],["kb","知识库","标记每个知识点的状态"],["mistakes","错题本","未弄懂 " + DB.all("mistakes").filter(m => !m.mastered).length + " 道"],["stats","统计","专注日历、时段、科目分布"],["plan","规划","导入学长的周规划，分到每天"],["exams","套卷","真题和模拟题分数曲线"],["summary","年度总结","这一年一共学了多少，存成图片"],["materials","资料","每科用什么书"],["graph","图谱","掌握情况一览"],["school","院校","分数线与时间点"],["setup","设置与学校","换学校、导出导入"]];
+  const items = [["today","今天","待办和复习"],["report","报告","日/周/月学习报告与导出"],["kb","知识库","标记每个知识点的状态"],["mistakes","错题本","未弄懂 " + DB.all("mistakes").filter(m => !m.mastered).length + " 道"],["stats","统计","专注日历、时段、科目分布"],["plan","规划","导入学长的周规划，分到每天"],["exams","套卷","真题和模拟题分数曲线"],["summary","年度总结","这一年一共学了多少，存成图片"],["materials","资料与笔记","资料、笔记与关联"],["graph","图谱","掌握情况一览"],["school","院校","分数线与时间点"],["notices","通知中心","提醒、报告和同步状态"],["setup","设置与学校","换学校、导出导入"]];
   return '<div class="page-head"><div><div class="eyebrow">More</div><h1>更多</h1></div></div><div class="more-grid">' + items.map(([k, n, d]) => '<button data-act="go" data-v="' + k + '"><b>' + n + '</b><span class="small muted">' + d + "</span></button>").join("") + "</div>";
+}
+function notifTypeName(type) { return ({ today: "今日", review: "复习", overdue: "逾期", sync: "同步", weekly: "周报", monthly: "月报", report: "报告", backup: "备份" })[type] || "提醒"; }
+function vNotices() {
+  const filter = ui.notifFilter || "all"; const all = notifItems().slice().sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
+  const list = filter === "all" ? all : all.filter(n => n.type === filter || (filter === "report" && ["weekly", "monthly"].includes(n.type)));
+  return '<div class="page-head"><div><div class="eyebrow">NOTIFICATIONS · 通知</div><h1>通知中心</h1><p class="muted small">提醒、报告和同步状态集中在这里；不需要的提醒可以在自动化设置里关闭。</p></div><div class="row"><button class="btn sm" data-act="notifReadAll">全部标为已读</button><button class="btn sm" data-act="notifClear">清理通知</button></div></div>' +
+    '<div class="seg" style="margin-bottom:10px">' + [["all", "全部"], ["today", "今日"], ["review", "复习"], ["overdue", "逾期"], ["sync", "同步"], ["report", "报告"], ["backup", "备份"]].map(([k, n]) => '<button class="' + (filter === k ? "on" : "") + '" data-act="notifFilter" data-v="' + k + '">' + n + "</button>").join("") + '</div>' +
+    (list.length ? list.map(n => '<div class="card' + (n.read ? "" : " unread") + '"><div class="card-head"><h2>' + esc(n.title) + '</h2><span class="small muted">' + esc(notifTypeName(n.type)) + " · " + esc(n.date || "") + '</span></div><div class="small">' + esc(n.text) + '</div><div class="row"><button class="btn sm" data-act="notifRead" data-id="' + esc(n.id) + '">' + (n.read ? "已读" : "标为已读") + '</button><button class="btn sm" data-act="notifDel" data-id="' + esc(n.id) + '">删除</button></div></div>').join("") : '<div class="card empty">暂时没有通知。开启自动化提醒后，待复习、逾期和报告提醒会出现在这里。</div>');
 }
 
 /* ====================== 组件 ====================== */
-const sdot = s => '<span class="dot bg-' + s + '"></span>';
+const sdot = s => '<span class="dot bg-' + esc(s) + '"></span>';
 const pill = (st, id) => '<button class="pill s' + st + '" data-act="cycle" data-id="' + esc(id) + '" title="点一下切换状态">' + STATUS[st] + "</button>";
 function progBar(st) { const n = st.n || 1; return '<div class="bar"><i style="width:' + (st.c[3]/n*100) + '%;background:var(--st3)"></i><i style="width:' + (st.c[1]/n*100) + '%;background:var(--st1)"></i><i style="width:' + (st.c[2]/n*100) + '%;background:var(--st2)"></i></div>'; }
 const legend = '<div class="legend"><span><i style="background:var(--st3)"></i>掌握</span><span><i style="background:var(--st1)"></i>学过</span><span><i style="background:var(--st2)"></i>薄弱</span><span><i style="background:var(--st0)"></i>未学</span></div>';
@@ -1541,9 +1836,10 @@ function ring(s) {
 }
 function weekBars() {
   let html = '<div class="week">'; const wd = "一二三四五六日";
+  const pd = plannedMinutesByDay();
   let max = 60; const days = []; for (let i = 6; i >= 0; i--) { const d = addDays(today(), -i); const m = minutesBySubjDay(d); const tot = SK.reduce((a,s) => a + (m[s]||0), 0); max = Math.max(max, tot); days.push([d, m, tot]); }
   for (const [d, m, tot] of days) { const dw = (new Date(d + "T00:00:00").getDay() + 6) % 7;
-    html += '<div><div class="col" title="' + d + " · " + fmtMin(tot) + '">' + SK.slice().reverse().map(s => m[s] ? '<i class="bg-' + s + '" style="display:block;height:' + (m[s]/max*100) + '%"></i>' : "").join("") + '</div><div class="lab">' + (d === today() ? "<b>今天</b>" : "周" + wd[dw]) + '<br><span class="num">' + (tot ? (tot/60).toFixed(1) + "h" : "–") + "</span></div></div>"; }
+    html += '<div><div class="col" title="' + d + " · 实际 " + fmtMin(tot) + " · 计划 " + fmtMin(pd[d] || 0) + '">' + SK.slice().reverse().map(s => m[s] ? '<i class="bg-' + s + '" style="display:block;height:' + (m[s]/max*100) + '%"></i>' : "").join("") + '</div><div class="lab">' + (d === today() ? "<b>今天</b>" : "周" + wd[dw]) + '<br><span class="num">' + (tot ? (tot/60).toFixed(1) + "h" : "–") + "</span></div></div>"; }
   return html + '</div><div class="legend" style="margin-top:10px">' + SK.map(s => '<span><i class="bg-' + s + '"></i>' + SUBJ[s].name + "</span>").join("") + "</div>";
 }
 function gapChart() {
@@ -1570,11 +1866,25 @@ function voyage() {
 }
 
 /* ====================== 待办 ====================== */
-function todayTodos() { const t = today(); return DB.all("todos").filter(x => x.date === t || (!x.done && x.date < t)).sort((a, b) => (a.done - b.done) || (a.createdAt - b.createdAt)); }
-function todoList(limit, noAdd) {
-  const list = todayTodos(); const shown = limit ? list.slice(0, limit) : list;
-  return '<div class="todo">' + (shown.length ? shown.map(x => '<div class="todo-item swipe' + (x.done ? " done" : "") + '" data-sid="' + x.id + '" data-sk="todo"><span class="bar-l bg-' + x.subj + '"></span><button class="chk' + (x.done ? " on" : "") + '" data-act="todoDone" data-id="' + x.id + '" aria-label="完成">' + (x.done ? '<svg viewBox="0 0 24 24" width="14" fill="none" stroke="#fff" stroke-width="3">' + ICONS.check + "</svg>" : "") + '</button><div class="grow"><div class="t">' + esc(x.title) + '</div><div class="small muted">' + SUBJ[x.subj].name + (x.date < today() ? " · 昨天顺延" : "") + ' · <span class="tomatoes">' + "●".repeat(Math.min(x.pomos || 0, 8)) + (x.pomos ? " " : "") + (x.pomos || 0) + " 个番茄</span></div></div>" +
-    (x.done ? '<button class="btn sm" data-act="todoDel" data-id="' + x.id + '">删除</button>' : '<button class="play" data-act="todoPlay" data-id="' + x.id + '" aria-label="开始专注">' + ico("play") + "</button>") + "</div>").join("") : '<div class="empty">今天还没有待办。写下第一件要做的事。</div>') +
+function taskSpentMin(id) { let total = 0; for (const s of DB.all("sessions")) if (s.todoId === id) total += +s.minutes || 0; return total; }
+function sessionMinutesByTodo() { const out = {}; for (const s of DB.all("sessions")) if (s.todoId) out[s.todoId] = (out[s.todoId] || 0) + (+s.minutes || 0); return out; }
+function plannedMinutesByDay() { const out = {}; for (const x of DB.all("todos")) { const m = +x.estimateMin || 0; if (m > 0) out[x.date] = (out[x.date] || 0) + m; } return out; }
+function taskCompletion(from, to) { const list = DB.all("todos").filter(x => x.date >= from && x.date <= to); const done = list.filter(x => x.done).length; return { total: list.length, done, rate: list.length ? Math.round(done / list.length * 100) : 0 }; }
+function todayTodos(filter) {
+  const t = today(); let list = DB.all("todos").filter(x => x.date === t || (!x.done && x.date < t));
+  if (filter) {
+    if (filter.state === "open") list = list.filter(x => !x.done);
+    else if (filter.state === "done") list = list.filter(x => x.done);
+    if (filter.subj && filter.subj !== "all") list = list.filter(x => x.subj === filter.subj);
+  }
+  return list.sort((a, b) => (a.done - b.done) || ((+b.priority || 0) - (+a.priority || 0)) || (a.date || "").localeCompare(b.date || "") || (a.createdAt - b.createdAt));
+}
+function todoList(limit, noAdd, filter) {
+  const list = todayTodos(filter); const shown = limit ? list.slice(0, limit) : list;
+  const spentMap = sessionMinutesByTodo();
+  const priorityLabel = p => p >= 2 ? '<span class="pill s2">紧急</span>' : p === 1 ? '<span class="pill s1">重要</span>' : "";
+  return '<div class="todo">' + (shown.length ? shown.map(x => { const p = +x.priority || 0; const spent = spentMap[x.id] || 0; const meta = SUBJ[x.subj].name + (x.date < today() ? " · " + esc(x.date.slice(5)) + " 顺延" : "") + (x.estimateMin ? " · 预计 " + fmtMin(x.estimateMin) : "") + (spent ? " · 已专注 " + fmtMin(spent) : ""); return '<div class="todo-item swipe' + (x.done ? " done" : "") + (p > 0 ? " important" : "") + '" data-sid="' + esc(x.id) + '" data-sk="todo"><span class="bar-l bg-' + esc(x.subj) + '"></span><button class="chk' + (x.done ? " on" : "") + '" data-act="todoDone" data-id="' + esc(x.id) + '" aria-label="完成">' + (x.done ? '<svg viewBox="0 0 24 24" width="14" fill="none" stroke="#fff" stroke-width="3">' + ICONS.check + "</svg>" : "") + '</button><div class="grow" data-act="wtEdit" data-id="' + esc(x.id) + '" title="点击编辑"><div class="t">' + priorityLabel(p) + esc(x.title) + '</div><div class="small muted">' + meta + (x.pomos ? ' · <span class="tomatoes">' + "●".repeat(Math.min(x.pomos || 0, 8)) + " " + x.pomos + " 个番茄</span>" : "") + "</div></div>" +
+    (x.done ? '<button class="btn sm" data-act="todoDel" data-id="' + esc(x.id) + '">删除</button>' : '<button class="play" data-act="todoPlay" data-id="' + esc(x.id) + '" aria-label="开始专注">' + ico("play") + "</button>") + "</div>"; }).join("") : '<div class="empty">今天还没有待办。写下第一件要做的事。</div>') +
     (limit && list.length > limit ? '<button class="btn sm" data-act="go" data-v="today" style="align-self:flex-start">还有 ' + (list.length - limit) + " 项</button>" : "") +
     (noAdd ? '</div>' : '<div class="todo-add"><select id="todoSubj" style="max-width:96px">' + SK.map(s => '<option value="' + s + '">' + SUBJ[s].name + "</option>").join("") + '</select><input type="text" id="todoText" placeholder="添加待办，如：王道 OS 第 3 章习题"><button class="btn pri" data-act="todoAdd">添加</button></div></div>');
 }
@@ -1584,19 +1894,86 @@ function kpis() {
   const md = minutesByDay(); const t = today(); let w = 0, m = 0, all = 0; const mon = t.slice(0, 7);
   for (let i = 0; i < 7; i++) w += md[addDays(t, -i)] || 0;
   for (const [d, v] of Object.entries(md)) { all += v; if (d.startsWith(mon)) m += v; }
+  const pd = plannedMinutesByDay(); let wPlan = 0, monPlan = 0; for (let i = 0; i < 7; i++) wPlan += pd[addDays(t, -i)] || 0;
+  for (const [d, v] of Object.entries(pd)) if (d.startsWith(mon)) monPlan += v;
   const pomos = DB.all("sessions").filter(x => x.date === t && x.minutes >= 25).length;
   let streak = 0, si = (md[t] || 0) > 0 ? 0 : 1; while ((md[addDays(t, -si)] || 0) > 0 && si < 800) { streak++; si++; }
   const k = (a, v, u) => '<div class="kpi"><div class="k">' + a + '</div><div class="v">' + v + "<small>" + u + "</small></div></div>";
-  return '<div class="kpis">' + k("今日专注", ((md[t]||0)/60).toFixed(1), "小时 · " + pomos + " 个番茄") + k("本周", (w/60).toFixed(1), "小时") + k("本月", (m/60).toFixed(0), "小时") + k("连续打卡", streak, "天 · 累计 " + (all/60).toFixed(0) + " 小时") + "</div>";
+  return '<div class="kpis">' + k("今日专注", ((md[t]||0)/60).toFixed(1), "小时 · 计划 " + ((pd[t]||0)/60).toFixed(1) + " 小时 · " + pomos + " 个番茄") +
+    k("本周", (w/60).toFixed(1), "小时 · 计划 " + (wPlan/60).toFixed(1) + " 小时") +
+    k("本月", (m/60).toFixed(0), "小时 · 计划 " + (monPlan/60).toFixed(0) + " 小时") +
+    k("连续打卡", streak, "天 · 累计 " + (all/60).toFixed(0) + " 小时") + "</div>";
+}
+function taskStatsCard() {
+  const t = today(), ws = weekStart(), mon = t.slice(0, 7);
+  const rows = [["今天", taskCompletion(t, t)], ["本周", taskCompletion(ws, addDays(ws, 6))], ["本月", taskCompletion(mon + "-01", mon + "-31")]];
+  return '<div class="card"><div class="card-head"><h2>任务完成率</h2><span class="small muted">按任务日期统计</span></div><div class="grid g3">' +
+    rows.map(([label, s]) => '<div class="stat"><div class="k">' + label + '</div><div class="v">' + s.rate + '%</div><div class="small muted">' + s.done + " / " + s.total + " 条</div></div>").join("") + "</div></div>";
+}
+function monthTrend() {
+  const now = new Date(); const list = [];
+  for (let i = 5; i >= 0; i--) {
+    const d = new Date(now.getFullYear(), now.getMonth() - i, 1); const key = d.getFullYear() + "-" + pad(d.getMonth() + 1);
+    let actual = 0, planned = 0;
+    for (const s of DB.all("sessions")) if ((s.date || "").startsWith(key)) actual += +s.minutes || 0;
+    for (const x of DB.all("todos")) if ((x.date || "").startsWith(key)) planned += +x.estimateMin || 0;
+    list.push({ label: (d.getMonth() + 1) + "月", actual, planned });
+  }
+  const max = Math.max(60, ...list.flatMap(x => [x.actual, x.planned]));
+  return '<div class="list">' + list.map(x => '<div class="li"><div class="grow"><div class="t">' + x.label + '</div><div class="bar" title="实际学习"><i style="width:' + (x.actual / max * 100) + '%;background:var(--b)"></i></div><div class="bar" title="计划时长" style="margin-top:3px"><i style="width:' + (x.planned / max * 100) + '%;background:var(--st0)"></i></div></div><span class="num">' + (x.actual / 60).toFixed(1) + "h</span></div>").join("") +
+    '</div><div class="legend" style="margin-top:8px"><span><i style="background:var(--b)"></i>实际</span><span><i style="background:var(--st0)"></i>计划</span></div>';
+}
+function analysisData() {
+  const t = today(); const allM = DB.all("mistakes");
+  const longTasks = DB.all("todos").filter(x => !x.done && x.date && x.date <= addDays(t, -3)).sort((a, b) => (a.date || "").localeCompare(b.date || ""));
+  const byKp = {}; allM.forEach(m => { if (m.kpId) byKp[m.kpId] = (byKp[m.kpId] || 0) + 1; });
+  const kpErrors = Object.entries(byKp).map(([id, n]) => ({ k: kpById(id), n })).filter(x => x.k).sort((a, b) => b.n - a.n).slice(0, 5);
+  const stale = allM.filter(m => !m.mastered && (!m.nextReview || m.nextReview < t || (m.lastReview && m.lastReview < addDays(t, -14)))).sort((a, b) => (a.nextReview || "").localeCompare(b.nextReview || ""));
+  const subjectRows = SK.map(s => { const st = subjStats(s), pred = predict(s), target = +S().targets[s] || 0; return { s, learned: Math.round(st.learned * 100), target, pred: Math.round(pred.score), gap: Math.round(pred.score - target) }; });
+  const weak = subjectRows.slice().sort((a, b) => a.gap - b.gap)[0];
+  const md = minutesByDay(), pd = plannedMinutesByDay(); let wActual = 0, wPlan = 0; for (let i = 0; i < 7; i++) { const d = addDays(t, -i); wActual += md[d] || 0; wPlan += pd[d] || 0; }
+  const gaps = gapList().slice(0, 3); const suggestions = [];
+  if (longTasks.length) suggestions.push({ title: "先清理逾期任务", detail: "有 " + longTasks.length + " 条任务超过 3 天未完成", evidence: longTasks.slice(0, 3).map(x => (x.title || "未命名任务") + "（" + x.date + "）") });
+  if (kpErrors.length && kpErrors[0].n > 0) suggestions.push({ title: "优先复习高频错题知识点", detail: kpErrors[0].k.name + " 关联 " + kpErrors[0].n + " 道错题", evidence: kpErrors.slice(0, 3).map(x => x.k.name + "：" + x.n + " 道") });
+  if (stale.length) suggestions.push({ title: "安排长期未复习的错题", detail: "有 " + stale.length + " 道错题超过 14 天未复习或已逾期", evidence: stale.slice(0, 3).map(m => m.title || m.id) });
+  if (weak && weak.gap < 0) suggestions.push({ title: "关注预估分低于目标的科目", detail: SUBJ[weak.s].name + " 预估 " + weak.pred + "，目标 " + weak.target + "，差 " + Math.abs(weak.gap) + " 分", evidence: subjectRows.map(r => SUBJ[r.s].name + "：预估 " + r.pred + " / 目标 " + r.target) });
+  if (wPlan > 0 && wActual < wPlan * 0.7) suggestions.push({ title: "计划与实际差距较大", detail: "最近 7 天计划 " + (wPlan / 60).toFixed(1) + " 小时，实际 " + (wActual / 60).toFixed(1) + " 小时", evidence: ["计划来源：任务预计时长", "实际来源：专注记录"] });
+  if (gaps.length) suggestions.push({ title: "下一阶段优先处理", detail: gaps[0].k.name + "：" + gaps[0].why.join("、"), evidence: gaps.map(g => g.k.name + "：" + g.why.join("、")) });
+  if (!suggestions.length) suggestions.push({ title: "暂时没有明显异常", detail: "继续记录任务、错题和专注时间，系统会在数据积累后给出更具体的建议", evidence: ["当前记录数量不足，未生成推断"] });
+  return { longTasks, kpErrors, stale, subjectRows, weak, wActual, wPlan, gaps, suggestions };
+}
+function analysisHTML() {
+  const a = analysisData();
+  return '<div class="card"><div class="card-head"><h2>学习分析与建议</h2><span class="small muted">基于本机真实记录生成</span></div>' +
+    a.suggestions.map(s => '<div class="note-banner" style="margin-bottom:8px"><b>' + esc(s.title) + '</b><div class="small">' + esc(s.detail) + '</div><details class="small"><summary>查看依据</summary><ul>' + (s.evidence || []).map(x => "<li>" + esc(x) + "</li>").join("") + "</ul></details></div>").join("") +
+    '<div class="small muted">本次分析：' + a.subjectRows.length + " 个科目、" + a.kpErrors.length + " 个高频错题知识点、" + a.longTasks.length + " 条逾期任务、" + a.stale.length + " 道待复习错题。</div></div>";
 }
 function calTitle() { const m = ui.calMonth || today().slice(0, 7); return (+m.slice(0, 4)) + " 年 " + (+m.slice(5)) + " 月"; }
+function reviewsOnDate(d) {
+  const out = [];
+  for (const p of DB.all("progress")) if (p.nextReview === d && p.status !== 0) { const k = kpById(p.id); if (k) out.push({ type: "kp", id: p.id, title: k.name }); }
+  for (const m of DB.all("mistakes")) if (m.nextReview === d && !m.mastered) out.push({ type: "mistake", id: m.id, title: m.title || "错题" });
+  return out;
+}
+function daySummary(d) { const todos = DB.all("todos").filter(x => x.date === d); return { total: todos.length, done: todos.filter(x => x.done).length, minutes: minutesByDay()[d] || 0, reviews: reviewsOnDate(d) }; }
 function calendar(nav) {
   const m = ui.calMonth || today().slice(0, 7); const md = minutesByDay(); const first = m + "-01"; const dow = (new Date(first + "T00:00:00").getDay() + 6) % 7;
   const days = new Date(+m.slice(0, 4), +m.slice(5), 0).getDate(); let max = 240; for (let i = 1; i <= days; i++) max = Math.max(max, md[m + "-" + pad(i)] || 0);
   let h = "一二三四五六日".split("").map(x => '<div class="wd">' + x + "</div>").join("");
   for (let i = 0; i < dow; i++) h += '<div class="d out"></div>';
-  for (let i = 1; i <= days; i++) { const d = m + "-" + pad(i); const v = md[d] || 0; h += '<div class="d' + (d === today() ? " today" : "") + '" title="' + d + " · " + fmtMin(v) + '"><i class="c" style="--o:' + (v ? (.25 + .75 * v / max).toFixed(2) : 0) + ";transform:scale(" + (v ? (.45 + .55 * v / max).toFixed(2) : 0) + ')"></i><span>' + i + "</span></div>"; }
+  for (let i = 1; i <= days; i++) {
+    const d = m + "-" + pad(i); const v = md[d] || 0; const ds = daySummary(d); const meta = ds.reviews.length ? "复" + ds.reviews.length : (ds.total ? ds.done + "/" + ds.total : "");
+    h += '<div class="d' + (d === today() ? " today" : "") + '" data-act="calDay" data-d="' + d + '" title="' + d + " · " + fmtMin(v) + (ds.total ? " · 任务 " + ds.done + "/" + ds.total : "") + (ds.reviews.length ? " · 复习 " + ds.reviews.length : "") + '" style="cursor:pointer"><i class="c" style="--o:' + (v ? (.25 + .75 * v / max).toFixed(2) : 0) + ";transform:scale(" + (v ? (.45 + .55 * v / max).toFixed(2) : 0) + ')"></i><span>' + i + "</span>" + (meta ? '<small class="cal-meta">' + esc(meta) + "</small>" : "") + "</div>";
+  }
   return (nav ? '<div class="row" style="justify-content:space-between;margin-bottom:10px"><button class="btn sm" data-act="calPrev">上个月</button><b class="num">' + calTitle() + '</b><button class="btn sm" data-act="calNext">下个月</button></div>' : "") + '<div class="cal">' + h + '</div><p class="small muted" style="margin:10px 0 0">圆点越大，当天学得越久。</p>';
+}
+function sheetDay(d) {
+  const tasks = DB.all("todos").filter(x => x.date === d).sort((a, b) => (a.done - b.done) || ((+b.priority || 0) - (+a.priority || 0)) || (a.createdAt - b.createdAt));
+  const sessions = DB.all("sessions").filter(x => x.date === d); const reviews = reviewsOnDate(d); const done = tasks.filter(x => x.done).length; const minutes = sessions.reduce((a, x) => a + (+x.minutes || 0), 0);
+  openSheet(sheetHead(esc(d) + " · 学习日历") + '<div class="row"><button class="btn sm pri" data-act="wtAdd" data-d="' + d + '">加任务</button><button class="btn sm" data-act="go" data-v="stats">看统计</button></div>' +
+    '<div class="card"><div class="card-head"><h2>任务 ' + done + " / " + tasks.length + '</h2></div>' + (tasks.length ? '<div class="list">' + tasks.map(x => '<div class="li"><button class="chk' + (x.done ? " on" : "") + '" data-act="todoDone" data-id="' + esc(x.id) + '">' + (x.done ? "✓" : "") + '</button><div class="grow" data-act="wtEdit" data-id="' + esc(x.id) + '" style="cursor:pointer"><div class="t">' + esc(x.title) + '</div><div class="small muted">' + SUBJ[x.subj].name + (x.estimateMin ? " · 预计 " + fmtMin(x.estimateMin) : "") + '</div></div></div>').join("") + "</div>" : '<div class="empty">这一天没有任务。</div>') + "</div>" +
+    '<div class="card"><div class="card-head"><h2>学习时长 ' + fmtMin(minutes) + '</h2></div>' + (sessions.length ? '<div class="list">' + sessions.map(x => '<div class="li">' + sdot(x.subj) + '<div class="grow">' + SUBJ[x.subj].name + (x.note ? " · " + esc(x.note) : "") + '</div><span class="num">' + fmtMin(x.minutes) + "</span></div>").join("") + "</div>" : '<div class="empty">这一天没有专注记录。</div>') + "</div>" +
+    '<div class="card"><div class="card-head"><h2>复习安排 ' + reviews.length + '</h2></div>' + (reviews.length ? '<div class="list">' + reviews.map(r => '<div class="li"><div class="grow">' + esc(r.title) + '</div><button class="btn sm" data-act="' + (r.type === "kp" ? "kpSheet" : "mSheet") + '" data-id="' + esc(r.id) + '">查看</button></div>').join("") + "</div>" : '<div class="empty">这一天没有安排复习。</div>') + "</div>");
 }
 function hourDist() {
   const hs = new Array(24).fill(0); for (const s of DB.all("sessions")) { if (!s.from) continue; const h = +s.from.slice(0, 2); hs[h] += s.minutes; }
@@ -1611,7 +1988,8 @@ function subjDonut() {
   return '<div class="donut-wrap"><svg viewBox="0 0 150 150" role="img" aria-label="最近 30 天各科时长占比">' + arcs + '<text x="75" y="80" text-anchor="middle" style="fill:var(--fg);font-size:18px;font-weight:700">' + (tot/60).toFixed(0) + 'h</text></svg><div class="list" style="flex:1;min-width:160px">' + SK.map(s => '<div class="li">' + sdot(s) + '<div class="grow">' + SUBJ[s].name + '</div><span class="num">' + ((m[s]||0)/60).toFixed(1) + 'h</span><span class="muted num small" style="width:3em;text-align:right">' + Math.round((m[s]||0)/tot*100) + "%</span></div>").join("") + "</div></div>";
 }
 function vStats() {
-  return '<div class="page-head"><div><div class="eyebrow">Statistics</div><h1>专注统计</h1><p>每一次计时都会记在这里。</p></div><button class="btn pri" data-act="go" data-v="focus">开始专注</button></div>' + kpis() + yearHeat() +
+  return '<div class="page-head"><div><div class="eyebrow">Statistics</div><h1>专注统计</h1><p>每一次计时都会记在这里。</p></div><button class="btn pri" data-act="go" data-v="focus">开始专注</button></div>' + kpis() +
+    '<div class="grid g2">' + taskStatsCard() + '<div class="card"><div class="card-head"><h2>近 6 个月趋势</h2><span class="small muted">实际与计划</span></div>' + monthTrend() + "</div></div>" + analysisHTML() + yearHeat() +
     '<div class="grid g2"><div class="card"><div class="card-head"><h2>专注日历</h2></div>' + calendar(true) + '</div><div class="card"><div class="card-head"><h2>最近 7 天</h2></div>' + weekBars() + "</div></div>" +
     '<div class="grid g2"><div class="card"><div class="card-head"><h2>科目分布</h2><span class="small muted">最近 30 天</span></div>' + subjDonut() + '</div><div class="card"><div class="card-head"><h2>专注时段</h2><span class="small muted">你通常在什么时候学习</span></div>' + hourDist() + "</div></div>";
 }
@@ -1644,7 +2022,10 @@ function vFocus() {
 }
 function saveSession(t, minutes) {
   const st = new Date(t.startedAt || Date.now());
-  DB.put("sessions", { subj: t.subj, date: ymd(st), minutes, from: pad(st.getHours()) + ":" + pad(st.getMinutes()), todoId: t.todoId || "" });
+  const rec = { subj: t.subj, date: ymd(st), minutes, from: pad(st.getHours()) + ":" + pad(st.getMinutes()), todoId: t.todoId || "", startedAt: t.startedAt || "" };
+  const duplicate = rec.startedAt && DB.all("sessions").some(s => s.startedAt === rec.startedAt);
+  if (duplicate) return;
+  DB.put("sessions", rec);
   if (t.todoId && minutes >= 20) { const td = DB.get("todos", t.todoId); if (td) { td.pomos = (td.pomos || 0) + 1; DB.put("todos", td); } }
 }
 let AC = null;
@@ -1698,6 +2079,10 @@ const impOf = m => m.imp ?? 1; const redoOf = m => m.redo || 2;
 // 艾宾浩斯：越重要，间隔越密、轮数越多（每一轮距上一轮的天数）
 const MI = [[3, 10, 30], [2, 5, 12, 30], [1, 3, 7, 15, 30]];
 const MI_TXT = ["一般：3 轮（3、10、30 天后）", "重要：4 轮（2、5、12、30 天后）", "极其重要：5 轮（1、3、7、15、30 天后）"];
+const MASTERY = ["未掌握", "复习中", "已掌握"];
+function masteryOf(m) { if (m.mastered) return 2; const logs = m.log || []; return (m.stage || 0) > 0 || logs.length > 0 || m.lastReview ? 1 : 0; }
+function reviewCountOf(m) { return (m.log || []).length; }
+function lastReviewOf(m) { const logs = m.log || []; return m.lastReview || (logs.length ? logs[logs.length - 1].d : ""); }
 const mLog = m => m.log || [];
 // 第几刷：连续做对的次数还没达到“要刷几遍”之前，每次都算一刷；达到之后的轮次是“回顾”
 const streakOf = m => { let k = 0; for (const x of mLog(m).slice().reverse()) { if (!x.ok) break; k++; } return k; };
@@ -1716,48 +2101,62 @@ function mpList() {
     .sort((a, b) => a.subj.localeCompare(b.subj) || (impOf(b) - impOf(a)) || a.createdAt - b.createdAt);
 }
 function vMistakes() {
-  const f = ui.mf; let list = DB.all("mistakes").sort((a,b) => b.createdAt - a.createdAt);
+  const f = ui.mf; const all = DB.all("mistakes"); let list = all.slice().sort((a,b) => b.createdAt - a.createdAt);
   if (f.subj !== "all") list = list.filter(m => m.subj === f.subj);
   if (f.state === "open") list = list.filter(m => !m.mastered); else if (f.state === "done") list = list.filter(m => m.mastered);
   if (f.reason !== "all") list = list.filter(m => m.reason === f.reason);
   if (f.imp && f.imp !== "all") list = list.filter(m => impOf(m) === +f.imp);
-  const all = DB.all("mistakes"); const byReason = {}; all.forEach(m => byReason[m.reason || "未填"] = (byReason[m.reason || "未填"]||0) + 1);
+  if (f.mastery && f.mastery !== "all") list = list.filter(m => String(masteryOf(m)) === f.mastery);
+  if (f.chapter && f.chapter !== "all") list = list.filter(m => { const k = m.kpId ? kpById(m.kpId) : null; return k && k.chapter === f.chapter; });
+  if (f.kp && f.kp !== "all") list = list.filter(m => m.kpId === f.kp);
+  const byReason = {}; all.forEach(m => byReason[m.reason || "未填"] = (byReason[m.reason || "未填"]||0) + 1);
   const maxR = Math.max(1, ...Object.values(byReason)); const p = ui.mp || (ui.mp = { range: "week", subj: "all", imp: "0", state: "open" }); const pl = mpList();
+  const kpPairs = all.filter(m => m.kpId).map(m => kpById(m.kpId)).filter(Boolean);
+  const chapters = [...new Set(kpPairs.map(k => k.chapter))].sort();
+  const kps = [...new Map(kpPairs.filter(k => f.chapter === "all" || k.chapter === f.chapter).map(k => [k.id, k])).values()].sort((a, b) => a.name.localeCompare(b.name));
+  const dueM = all.filter(m => !m.mastered && m.nextReview && m.nextReview <= today()).sort((a, b) => (a.nextReview || "").localeCompare(b.nextReview || ""));
   const segP = (k, opts) => '<div class="seg">' + opts.map(([v, n]) => '<button class="' + (String(p[k]) === v ? "on" : "") + '" data-act="mp" data-k="' + k + '" data-v="' + v + '">' + n + "</button>").join("") + "</div>";
+  const chapterSel = '<select id="mfChapter" style="max-width:160px"><option value="all">全部章节</option>' + chapters.map(c => '<option value="' + esc(c) + '"' + (f.chapter === c ? " selected" : "") + '>' + esc(c) + "</option>").join("") + "</select>";
+  const kpSel = '<select id="mfKp" style="max-width:190px"><option value="all">全部知识点</option>' + kps.map(k => '<option value="' + esc(k.id) + '"' + (f.kp === k.id ? " selected" : "") + '>' + esc(k.name) + "</option>").join("") + "</select>";
+  const dueCard = '<div class="card"><div class="card-head"><h2>待复习错题 <span class="num">' + dueM.length + '</span></h2><button class="btn sm" data-act="go" data-v="today">去今日复习</button></div>' +
+    (dueM.length ? '<div class="list">' + dueM.slice(0, 5).map(m => '<div class="li">' + sdot(m.subj) + '<div class="grow"><div class="t">' + esc(m.title || "未命名错题") + '</div><div class="small muted">' + esc(SUBJ[m.subj].name) + " · 应复习 " + esc(m.nextReview) + '</div></div><button class="btn sm" data-act="mSheet" data-id="' + esc(m.id) + '">看题</button></div>').join("") + "</div>" + (dueM.length > 5 ? '<p class="small muted" style="margin:8px 0 0">还有 ' + (dueM.length - 5) + " 道，去“今日”页查看全部。</p>" : "") : '<div class="empty">今天没有到期的错题。</div>') + "</div>";
   return '<div class="page-head"><div><div class="eyebrow">Mistakes</div><h1>错题本</h1><p>拍照录入，标好重要程度和要刷几遍。每周导出一份可以打印的错题本，题目下面留重做区，旁边留二刷、三刷和错因框。</p></div><button class="btn pri lg" data-act="newMistake">' + ico("cam") + " 拍一道错题</button></div>" +
+    dueCard +
     '<div class="card"><div class="card-head"><h2>打印错题本</h2><span class="small muted">选好范围，导出 A4 的 PDF</span></div><div class="row" style="gap:10px">' +
       segP("range", [["week","本周"],["last","上周"],["30","最近 30 天"],["all","全部"]]) + segP("subj", [["all","全部科目"]].concat(SK.map(s => [s, SUBJ[s].name]))) + segP("imp", [["0","全部"],["1","重要以上"],["2","只要极其重要"]]) + segP("state", [["open","未弄懂"],["all","含已弄懂"]]) +
     '</div><div class="row" style="margin-top:12px;justify-content:space-between"><span class="small">选中 <b class="num" style="color:var(--b);font-size:1.1rem">' + pl.length + '</b> 道 · ' + SK.filter(s => pl.some(m => m.subj === s)).map(s => SUBJ[s].name + " " + pl.filter(m => m.subj === s).length).join("、") + '</span><div class="row"><button class="btn pri" data-act="mPdf"' + (pl.length ? "" : " disabled") + '>导出 PDF</button><button class="btn" data-act="mHtml"' + (pl.length ? "" : " disabled") + ">导出网页文件</button></div></div><div id=\"mpOut\"></div></div>" +
-    '<div class="row"><div class="seg">' + [["all","全部科目"]].concat(SK.map(s => [s, SUBJ[s].name])).map(([k, n]) => '<button class="' + (f.subj === k ? "on" : "") + '" data-act="mf" data-k="subj" data-v="' + k + '">' + n + "</button>").join("") + '</div><div class="seg">' + [["open","未弄懂"],["done","已弄懂"],["all","全部"]].map(([k, n]) => '<button class="' + (f.state === k ? "on" : "") + '" data-act="mf" data-k="state" data-v="' + k + '">' + n + "</button>").join("") + '</div><div class="seg">' + [["all","全部"],["2","极其重要"],["1","重要"],["0","一般"]].map(([k, n]) => '<button class="' + ((f.imp || "all") === k ? "on" : "") + '" data-act="mf" data-k="imp" data-v="' + k + '">' + n + "</button>").join("") + '</div><select id="mfReason" style="max-width:150px"><option value="all">全部错因</option>' + REASONS.map(r => "<option" + (f.reason === r ? " selected" : "") + ">" + r + "</option>").join("") + "</select></div>" +
-    (list.length ? '<div class="mgrid">' + list.map(m => { const k = m.kpId ? kpById(m.kpId) : null; return '<button class="mcard" data-act="mSheet" data-id="' + m.id + '"><div class="ph" data-photo="' + (m.photoId || "") + '">' + (m.photoId ? "加载中" : "无图片") + '</div><div class="meta"><div class="row" style="gap:6px">' + sdot(m.subj) + '<span class="small muted">' + SUBJ[m.subj].name + '</span><span class="small" style="color:var(--b);letter-spacing:1px">' + stars(impOf(m)) + "</span>" + (m.mastered ? '<span class="pill s3">已懂</span>' : "") + '</div><div class="t">' + esc(m.title || (k ? k.name : "未关联知识点")) + '</div><div class="small muted">' + (m.mastered ? "刷完了" : m.nextReview ? (+m.nextReview.slice(5, 7)) + "." + (+m.nextReview.slice(8)) + " " + nextLabel(m) : "") + (m.reason ? " · " + esc(m.reason) : "") + " · " + ymd(m.createdAt).slice(5) + "</div></div></button>"; }).join("") + "</div>" : '<div class="card empty">这里还没有错题。点“拍一道错题”，手机上可以直接拍照。</div>') +
+    '<div class="row"><div class="seg">' + [["all","全部科目"]].concat(SK.map(s => [s, SUBJ[s].name])).map(([k, n]) => '<button class="' + (f.subj === k ? "on" : "") + '" data-act="mf" data-k="subj" data-v="' + k + '">' + n + "</button>").join("") + '</div><div class="seg">' + [["open","未弄懂"],["done","已弄懂"],["all","全部"]].map(([k, n]) => '<button class="' + (f.state === k ? "on" : "") + '" data-act="mf" data-k="state" data-v="' + k + '">' + n + "</button>").join("") + '</div><div class="seg">' + [["all","全部状态"],["0","未掌握"],["1","复习中"],["2","已掌握"]].map(([k, n]) => '<button class="' + ((f.mastery || "all") === k ? "on" : "") + '" data-act="mf" data-k="mastery" data-v="' + k + '">' + n + "</button>").join("") + '</div><div class="seg">' + [["all","全部"],["2","极其重要"],["1","重要"],["0","一般"]].map(([k, n]) => '<button class="' + ((f.imp || "all") === k ? "on" : "") + '" data-act="mf" data-k="imp" data-v="' + k + '">' + n + "</button>").join("") + '</div><select id="mfReason" style="max-width:150px"><option value="all">全部错因</option>' + REASONS.map(r => "<option" + (f.reason === r ? " selected" : "") + ">" + r + "</option>").join("") + "</select>" + chapterSel + kpSel + "</div>" +
+    (list.length ? '<div class="mgrid">' + list.map(m => { const k = m.kpId ? kpById(m.kpId) : null; const mastery = masteryOf(m); return '<button class="mcard" data-act="mSheet" data-id="' + esc(m.id) + '"><div class="ph" data-photo="' + esc(m.photoId || "") + '">' + (m.photoId ? "加载中" : "无图片") + '</div><div class="meta"><div class="row" style="gap:6px">' + sdot(m.subj) + '<span class="small muted">' + SUBJ[m.subj].name + '</span><span class="small" style="color:var(--b);letter-spacing:1px">' + stars(impOf(m)) + '</span><span class="pill s' + (mastery === 2 ? "3" : mastery === 1 ? "1" : "0") + '">' + MASTERY[mastery] + '</span></div><div class="t">' + esc(m.title || (k ? k.name : "未关联知识点")) + '</div><div class="small muted">' + (m.mastered ? "刷完了" : m.nextReview ? (+m.nextReview.slice(5, 7)) + "." + (+m.nextReview.slice(8)) + " " + nextLabel(m) : "") + (m.reason ? " · " + esc(m.reason) : "") + ' · 复习 ' + reviewCountOf(m) + ' 次' + (lastReviewOf(m) ? ' · 最近 ' + esc(lastReviewOf(m).slice(5)) : "") + " · " + ymd(m.createdAt).slice(5) + "</div></div></button>"; }).join("") + "</div>" : '<div class="card empty">没有符合条件的错题。点“拍一道错题”开始积累，或换一个筛选条件。</div>') +
     mistakeDist();
 }
 function kpSuggest(subj, sel) { const ks = allKps(subj); const recent = DB.all("mistakes").filter(m => m.subj === subj && m.kpId).sort((a, b) => b.createdAt - a.createdAt).map(m => m.kpId); const act = DB.all("progress").filter(p => p.id.startsWith(subj + ":") && (p.status === 1 || p.status === 2)).sort((a, b) => b.updatedAt - a.updatedAt).map(p => p.id); const ids = [...new Set([sel, ...recent, ...act].filter(Boolean))].slice(0, 6); return ids.map(id => ks.find(k => k.id === id)).filter(Boolean); }
 function sheetMistake() {
   const d = ui.draft; d.imp ??= 1; d.redo ||= 2;
-  openSheet(sheetHead("拍一道错题") + '<div class="form">' +
+  const editing = !!d.editId;
+  openSheet(sheetHead(editing ? "编辑错题" : "拍一道错题") + '<div class="form">' +
     (d.photo && isSafePhotoData(d.photo) ? '<img class="photo-prev" src="' + d.photo + '" alt="题目照片预览"><div class="row"><button class="btn sm" data-act="pickPhoto" data-cap="1">重拍</button><button class="btn sm" data-act="pickPhoto">换一张</button></div>' : '<div class="row"><button class="btn pri lg" data-act="pickPhoto" data-cap="1">拍照</button><button class="btn lg" data-act="pickPhoto">从相册选</button></div><p class="small muted" style="margin:0">拍第一遍做错的样子就好。也可以不拍照，只写文字。</p>') +
     '<div class="subj-pick">' + SK.map(s => '<button class="c-' + s + (d.subj === s ? " on" : "") + '" data-act="dSubj" data-s="' + s + '">' + SUBJ[s].name + "</button>").join("") + "</div>" +
     '<div class="f"><span class="small muted" style="font-weight:650">范围（知识点）</span><div class="chips">' + kpSuggest(d.subj, d.kpId).map(k => '<button class="' + (d.kpId === k.id ? "on" : "") + '" data-act="dKpPick" data-id="' + esc(k.id) + '">' + esc(k.name) + "</button>").join("") + '</div><select id="dKp" style="margin-top:6px">' + kpOptions(d.subj, d.kpId) + "</select></div>" +
     '<div class="grid g2" style="gap:12px"><div class="f"><span class="small muted" style="font-weight:650">重要程度</span><div class="chips">' + IMP.map((n, i) => '<button class="' + (d.imp === i ? "on" : "") + '" data-act="dImp" data-v="' + i + '">' + stars(i) + " " + n + "</button>").join("") + '</div><span class="small muted">按遗忘曲线推送 ' + MI_TXT[d.imp ?? 1].split("：")[1] + '</span></div><div class="f"><span class="small muted" style="font-weight:650">要刷几遍</span><div class="chips">' + REDO.map(([v, n]) => '<button class="' + (String(d.redo) === v ? "on" : "") + '" data-act="dRedo" data-v="' + v + '">' + n + "</button>").join("") + "</div></div></div>" +
     '<div class="f"><span class="small muted" style="font-weight:650">错因（可以先不选，打印出来再手写）</span><div class="chips">' + REASONS.map(r => '<button class="' + (d.reason === r ? "on" : "") + '" data-act="dReason" data-r="' + r + '">' + r + "</button>").join("") + "</div></div>" +
     '<details class="fold"' + (d.title || d.note ? " open" : "") + '><summary class="small muted">加标题或备注（可选）</summary><div class="form" style="margin-top:8px"><input type="text" id="dTitle" value="' + esc(d.title || "") + '" placeholder="标题，例如 2019 真题第 17 题"><textarea id="dNote" placeholder="备注：正确思路或易错点">' + esc(d.note || "") + "</textarea></div></details>" +
-    '<button class="btn pri lg" data-act="saveMistake">保存到错题本</button></div>');
+    '<button class="btn pri lg" data-act="saveMistake">' + (editing ? "保存修改" : "保存到错题本") + "</button></div>");
 }
 async function sheetMistakeView(id) {
   const m = DB.get("mistakes", id); if (!m) return; const k = m.kpId ? kpById(m.kpId) : null;
+  const mastery = masteryOf(m);
   openSheet(sheetHead(esc(m.title || (k ? k.name : "错题"))) + '<div id="mPhoto">' + (m.photoId ? '<div class="empty">加载图片…</div>' : "") + "</div>" +
-    '<div class="row">' + sdot(m.subj) + "<span>" + SUBJ[m.subj].name + "</span>" + (k ? '<span class="chip">' + esc(k.name) + "</span>" : "") + (m.reason ? '<span class="chip">' + esc(m.reason) + "</span>" : "") + '<span class="small muted">' + ymd(m.createdAt) + "</span></div>" +
-    '<div class="row"><div class="chips">' + IMP.map((n, i) => '<button class="' + (impOf(m) === i ? "on" : "") + '" data-act="mImp" data-id="' + m.id + '" data-v="' + i + '">' + n + "</button>").join("") + '</div><div class="chips">' + REDO.map(([v, n]) => '<button class="' + (String(redoOf(m)) === v ? "on" : "") + '" data-act="mRedo" data-id="' + m.id + '" data-v="' + v + '">' + n + "</button>").join("") + "</div></div>" +
+    '<div class="row">' + sdot(m.subj) + "<span>" + SUBJ[m.subj].name + "</span>" + (k ? '<span class="chip">' + esc(k.name) + "</span>" : "") + (m.reason ? '<span class="chip">' + esc(m.reason) + "</span>" : "") + '<span class="pill s' + (mastery === 2 ? "3" : mastery === 1 ? "1" : "0") + '">' + MASTERY[mastery] + '</span><span class="small muted">' + ymd(m.createdAt) + "</span></div>" +
+    '<div class="row"><div class="chips">' + IMP.map((n, i) => '<button class="' + (impOf(m) === i ? "on" : "") + '" data-act="mImp" data-id="' + esc(m.id) + '" data-v="' + i + '">' + n + "</button>").join("") + '</div><div class="chips">' + REDO.map(([v, n]) => '<button class="' + (String(redoOf(m)) === v ? "on" : "") + '" data-act="mRedo" data-id="' + esc(m.id) + '" data-v="' + v + '">' + n + "</button>").join("") + "</div></div>" +
     (m.note ? '<div class="note-banner" style="color:var(--fg);white-space:pre-wrap">' + esc(m.note) + "</div>" : "") +
-    '<div class="small muted">' + mPlanTxt(m) + (mLog(m).length ? "　已刷 " + mLog(m).length + " 次：" + mLog(m).map(x => x.l + (x.ok ? "✓" : "✗")).join(" ") : "") + '<br>' + MI_TXT[impOf(m)] + "</div>" +
-    '<div class="row"><button class="btn ' + (m.mastered ? "" : "pri") + '" data-act="mToggle" data-id="' + m.id + '">' + (m.mastered ? "标记为未弄懂" : "标记为已弄懂") + '</button><button class="btn danger" data-act="mDelAsk" data-id="' + m.id + '">删除</button></div><div id="mConfirm"></div>');
+    '<div class="small muted">' + mPlanTxt(m) + (mLog(m).length ? "　已刷 " + mLog(m).length + " 次：" + mLog(m).map(x => x.l + (x.ok ? "✓" : "✗")).join(" ") : "") + (lastReviewOf(m) ? "　最近复习 " + esc(lastReviewOf(m)) : "") + '<br>' + MI_TXT[impOf(m)] + "</div>" +
+    '<div class="row"><button class="btn ' + (m.mastered ? "" : "pri") + '" data-act="mToggle" data-id="' + esc(m.id) + '">' + (m.mastered ? "标记为未掌握" : "标记为已掌握") + '</button><button class="btn" data-act="editMistake" data-id="' + esc(m.id) + '">编辑</button><button class="btn danger" data-act="mDelAsk" data-id="' + esc(m.id) + '">删除</button></div><div id="mConfirm"></div>');
   if (m.photoId) {
     const d = await DB.photoGet(m.photoId); const el = $("#mPhoto");
     if (el && el.isConnected) {
       if (isSafePhotoData(d)) {
         const img = document.createElement("img");
-        img.className = "photo-full"; img.alt = "题目照片"; img.src = d;
+        img.className = "photo-full"; img.alt = "题目照片"; img.src = d; img.loading = "lazy"; img.decoding = "async";
         el.replaceChildren(img);
       } else {
         const empty = document.createElement("div");
@@ -1822,7 +2221,15 @@ async function exportMistakes(kind) {
 }
 
 async function fillPhotos() {
-  for (const el of document.querySelectorAll("[data-photo]")) { const id = el.dataset.photo; if (!id) continue; const d = await DB.photoGet(id); if (isSafePhotoData(d) && el.isConnected) { el.replaceChildren(); const img = document.createElement("img"); img.src = d; img.alt = "题目照片"; el.appendChild(img); } else if (el.isConnected) el.textContent = "图片不可用"; }
+  await Promise.all([...document.querySelectorAll("[data-photo]")].map(async el => {
+    const id = el.dataset.photo; if (!id) return;
+    const d = await DB.photoGet(id);
+    if (isSafePhotoData(d) && el.isConnected) {
+      el.replaceChildren();
+      const img = document.createElement("img"); img.src = d; img.alt = "题目照片"; img.loading = "lazy"; img.decoding = "async";
+      el.appendChild(img);
+    } else if (el.isConnected) el.textContent = "图片不可用";
+  }));
 }
 
 /* ====================== 页面：复习 ====================== */
@@ -1832,15 +2239,16 @@ function vReview() {
   const mx = Math.max(1, ...upcoming.map(u => u[1]));
   return '<div class="page-head"><div><div class="eyebrow">REVIEW · 复习</div><h1>今日复习</h1><p class="muted small">按遗忘曲线安排：记得就进入下一个间隔（1→2→4→7→15→30 天），忘了就从 1 天重新开始。</p></div></div>' +
   '<div class="card"><div class="card-head"><h2>待复习 ' + due.length + ' 项</h2></div>' + (due.length ? '<div class="list">' + due.map(d => '<div class="li">' + sdot(d.subj) + '<div class="grow"><div class="t">' + (d.type === "mistake" ? '<span class="chip" style="margin-right:6px">错题</span>' : "") + esc(d.title) + '</div><div class="small muted">' + esc(d.sub) + " · 第 " + (d.stage + 1) + " 轮" + (d.next < t ? ' · <span class="warn">逾期 ' + daysBetween(d.next, t) + " 天</span>" : "") + "</div></div>" +
-    (d.type === "mistake" ? '<button class="btn sm" data-act="mSheet" data-id="' + d.id + '">看题</button>' : "") + '<button class="btn sm" data-act="rvForgot" data-t="' + d.type + '" data-id="' + esc(d.id) + '">忘了</button><button class="btn sm pri" data-act="rvOk" data-t="' + d.type + '" data-id="' + esc(d.id) + '">记得</button></div>').join("") + "</div>" : '<div class="empty">今天的复习都完成了。</div>') + "</div>" +
+    (d.type === "mistake" ? '<button class="btn sm" data-act="mSheet" data-id="' + esc(d.id) + '">看题</button>' : "") + '<button class="btn sm" data-act="rvForgot" data-t="' + esc(d.type) + '" data-id="' + esc(d.id) + '">忘了</button><button class="btn sm pri" data-act="rvOk" data-t="' + esc(d.type) + '" data-id="' + esc(d.id) + '">记得</button></div>').join("") + "</div>" : '<div class="empty">今天的复习都完成了。</div>') + "</div>" +
   '<div class="card"><div class="card-head"><h2>未来 7 天</h2></div><div class="week" style="height:120px">' + upcoming.map(([d, n]) => '<div><div class="col" style="height:90px"><i style="display:block;height:' + (n/mx*100) + '%;background:var(--accent)"></i></div><div class="lab">' + d.slice(5) + '<br><span class="num">' + n + "</span></div></div>").join("") + "</div></div>";
 }
 function reviewStep(type, id, ok) {
   const col = type === "kp" ? "progress" : "mistakes"; const x = DB.get(col, id); if (!x) return;
-  if (type === "mistake") { const iv = MI[impOf(x)]; const lab = nextLabel(x); (x.log ||= []).push({ d: today(), ok, l: lab });
+  if (type === "mistake") { const iv = MI[impOf(x)]; const lab = nextLabel(x); (x.log ||= []).push({ d: today(), ok, l: lab }); 
     if (ok) { const st = (x.stage || 0) + 1; x.stage = st; if (st >= iv.length) { x.mastered = true; delete x.nextReview; toast("这道题按曲线刷完了，标为弄懂 🎉"); } else { x.nextReview = addDays(today(), iv[st]); toast(lab + "做对了，" + iv[st] + " 天后" + nextLabel(x)); } }
     else { x.stage = 0; x.nextReview = addDays(today(), 1); toast(lab + "做错了，明天重新刷，曲线从头开始"); }
     x.lastReview = today(); DB.put(col, x); return; }
+  (x.log ||= []).push({ d: today(), ok, l: "第" + ((x.stage || 0) + 1) + "轮" });
   const stage = ok ? (x.stage || 0) + 1 : 0;
   if (ok && stage >= INTERVALS.length) { x.stage = stage; delete x.nextReview; if (type === "kp" && x.status !== 3) x.status = 3; if (type === "mistake") x.mastered = true; toast("这一项已经稳定掌握"); }
   else { x.stage = stage; x.nextReview = addDays(today(), INTERVALS[Math.min(stage, INTERVALS.length - 1)]); if (!ok && type === "kp" && x.status === 3) x.status = 2; }
@@ -1966,14 +2374,15 @@ function wkDays(days, list, t) {
   return '<div class="wk-days">' + days.map((d, i) => { const ts = list.filter(x => x.date === d).sort((a, b) => (a.done - b.done) || SK.indexOf(a.subj) - SK.indexOf(b.subj)); const past = d < t; const left = ts.filter(x => !x.done).length;
     return '<div class="wday' + (d === t ? " now" : past ? " past" : "") + (past && !ts.length ? " slim" : "") + '"><div class="wd-head"><b>周' + WD[i] + '</b><span class="small muted num">' + (+d.slice(5, 7)) + "." + (+d.slice(8)) + "</span>" + (ts.length ? '<span class="small num muted">' + (ts.length - left) + "/" + ts.length + "</span>" : "") + '<span class="grow"></span>' +
       (left && d >= t ? '<button class="btn sm ghost" data-act="dayBusy" data-d="' + d + '">这天有事</button>' : "") + '<button class="btn sm" data-act="wtAdd" data-d="' + d + '" aria-label="加一条">＋</button></div>' +
-      (ts.length ? ts.map(x => '<div class="wt' + (x.done ? " done" : "") + '"><span class="bar-l bg-' + x.subj + '"></span><button class="chk' + (x.done ? " on" : "") + '" data-act="todoDone" data-id="' + x.id + '" aria-label="完成">' + (x.done ? '<svg viewBox="0 0 24 24" width="12" fill="none" stroke="#fff" stroke-width="3">' + ICONS.check + "</svg>" : "") + '</button><button class="wt-t" data-act="wtEdit" data-id="' + x.id + '">' + esc(x.title) + (past && !x.done ? ' <span class="muted small">· 顺延到今天</span>' : "") + "</button></div>").join("") : '<div class="small muted wd-empty">' + (i === 6 ? "机动 / 休息" : "—") + "</div>") + "</div>"; }).join("") + "</div>";
+      (ts.length ? ts.map(x => '<div class="wt' + (x.done ? " done" : "") + '"><span class="bar-l bg-' + esc(x.subj) + '"></span><button class="chk' + (x.done ? " on" : "") + '" data-act="todoDone" data-id="' + esc(x.id) + '" aria-label="完成">' + (x.done ? '<svg viewBox="0 0 24 24" width="12" fill="none" stroke="#fff" stroke-width="3">' + ICONS.check + "</svg>" : "") + '</button><button class="wt-t" data-act="wtEdit" data-id="' + esc(x.id) + '">' + esc(x.title) + (past && !x.done ? ' <span class="muted small">· 顺延到今天</span>' : "") + "</button></div>").join("") : '<div class="small muted wd-empty">' + (i === 6 ? "机动 / 休息" : "—") + "</div>") + "</div>"; }).join("") + "</div>";
 }
 function sheetTask(x, isNew) {
   const ws = weekStart(x.date); ui.wt = x;
   openSheet(sheetHead(isNew ? "加一条" : "改一下") + '<input id="wtTitle" value="' + esc(x.title || "") + '" placeholder="做什么，比如：1800 第 3 章">' +
     '<div class="qa-subj">' + SK.map(s => '<button class="c-' + s + (x.subj === s ? " on" : "") + '" data-act="wtSubj" data-s="' + s + '">' + SUBJ[s].name + "</button>").join("") + "</div>" +
     '<div class="small muted">放在哪天</div><div class="daypick">' + Array.from({ length: 7 }, (_, i) => { const d = addDays(ws, i); return '<button class="' + (x.date === d ? "on" : "") + (d === today() ? " today" : "") + '" data-act="wtDay" data-d="' + d + '">周' + WD[i] + "<small>" + (+d.slice(8)) + "</small></button>"; }).join("") + "</div>" +
-    '<div class="row"><button class="btn pri grow" data-act="wtSave">保存</button>' + (isNew ? "" : '<button class="btn danger" data-act="wtDel">删除</button>') + "</div>");
+    '<div class="grid g2" style="gap:10px"><label class="f"><span>预计时长（分钟）</span><input type="number" id="wtEstimate" min="0" max="1440" inputmode="numeric" value="' + esc(x.estimateMin || "") + '" placeholder="例如 45"></label><label class="f"><span>优先级</span><select id="wtPriority">' + [[0, "普通"], [1, "重要"], [2, "紧急"]].map(([v, n]) => '<option value="' + v + '"' + ((+x.priority || 0) === v ? " selected" : "") + ">" + n + "</option>").join("") + "</select></label></div>" +
+    '<div class="row"><button class="btn pri grow" data-act="wtSave">保存</button>' + (isNew ? "" : (!x.done ? '<button class="btn" data-act="todoDefer">顺延一天</button>' : "") + '<button class="btn danger" data-act="wtDel">删除</button>') + "</div>");
 }
 function busyDay(d) {
   const t = today(); const ws = weekStart(d); const ts = DB.all("todos").filter(x => x.date === d && !x.done); if (!ts.length) return null;
@@ -1994,9 +2403,9 @@ function sheetImport() {
   }
   const bad = d.items.filter(x => !x.subj).length; const old = planTodos(d.wk).filter(x => x.plan && !x.done).length;
   const total = d.items.filter(x => x.subj).reduce((a, x) => a + expandItem(x, d).length, 0);
-  const desc = x => x.kind === "block" ? (x.def ? '<span class="tagd">默认节奏</span>每周约 ' + x.per + " 个知识点，" : "") + "对应知识库 " + x.kps.length + " 个知识点，拆成 " + expandItem(x, d).length + " 天学，做完自动标“学过”" : x.kind === "skip" ? "这段时间不排这科" : x.kind === "units" ? "共 " + x.units.length + " " + x.unit + "，拆成 " + expandItem(x, d).length + " 天" : x.auto ? "自动排一天" : "";
+  const desc = x => x.kind === "block" ? (x.def ? '<span class="tagd">默认节奏</span>每周约 ' + x.per + " 个知识点，" : "") + "对应知识库 " + x.kps.length + " 个知识点，拆成 " + expandItem(x, d).length + " 天学，做完自动标“学过”" : x.kind === "skip" ? "这段时间不排这科" : x.kind === "units" ? "共 " + x.units.length + " " + esc(x.unit) + "，拆成 " + expandItem(x, d).length + " 天" : x.auto ? "自动排一天" : "";
   openSheet(sheetHead(d.from ? "学长排的规划" : "确认一下") + '<p class="small muted" style="margin:0">' + wkLabel(d.wk) + (d.span > 1 ? " 起 " + d.span + " 周" : "") + "，认出 " + d.items.length + " 块内容" + (bad ? '，<span class="warn">' + bad + " 条没认出科目，点红框选</span>" : "") + "。下面的“一二三…”是安排在周几学。</p>" +
-    '<div class="wp-list">' + d.items.map(x => '<div class="wp-row' + (!x.subj ? " bad" : "") + '"><button class="wp-s ' + (x.subj ? "c-" + x.subj : "") + '" data-act="wpS" data-k="' + x.k + '">' + (x.subj ? SUBJ[x.subj].name : "选科目") + '</button><input class="wp-t" data-k="' + x.k + '" value="' + esc(x.title) + '"' + (x.kind === "task" ? "" : " readonly") + '><button class="wp-x" data-act="wpX" data-k="' + x.k + '" aria-label="去掉">×</button>' +
+    '<div class="wp-list">' + d.items.map(x => '<div class="wp-row' + (!x.subj ? " bad" : "") + '"><button class="wp-s ' + (x.subj ? "c-" + esc(x.subj) : "") + '" data-act="wpS" data-k="' + x.k + '">' + (x.subj ? SUBJ[x.subj].name : "选科目") + '</button><input class="wp-t" data-k="' + x.k + '" value="' + esc(x.title) + '"' + (x.kind === "task" ? "" : " readonly") + '><button class="wp-x" data-act="wpX" data-k="' + x.k + '" aria-label="去掉">×</button>' +
       (desc(x) ? '<div class="small muted wp-d">' + desc(x) + "</div>" : "") +
       '<div class="daypick sm">' + [0, 1, 2, 3, 4, 5, 6].map(i => '<button class="' + (x.days.includes(i) ? "on" : "") + '" data-act="wpD" data-k="' + x.k + '" data-i="' + i + '">' + WD[i] + "</button>").join("") + "</div></div>").join("") + "</div>" +
     (old ? '<button class="pillbtn' + (d.replace ? " on" : "") + '" data-act="wpRep">替换这周之前导入、还没做的 ' + old + " 条</button>" : "") +
@@ -2025,7 +2434,7 @@ function vPhase() {
   '<div class="stations">' + ps.map((p, i) => '<div class="station' + (i === ci ? " now" : i < ci ? " past" : "") + '"><span class="no">' + (i + 1) + "</span><b>" + p.name + '</b><span class="small num muted">' + p.from.slice(2).replace(/-/g, ".") + " — " + p.to.slice(2).replace(/-/g, ".") + '</span><span class="small">' + p.goal + "</span>" + (i === ci ? '<span class="chip acc" style="align-self:flex-start">进行中 · 还剩 ' + Math.max(0, daysBetween(t, p.to)) + " 天</span>" : "") + "</div>").join("") + "</div>" +
   '<div class="card"><div class="card-head"><h2>进度是否跟上</h2><span class="small muted">虚线 = 今天应达到的位置</span></div><div class="tbl-wrap"><table><thead><tr><th>科目</th><th>学过 / 应达</th><th>掌握 实际 / 应达</th><th>状态</th><th>本阶段每周需完成</th></tr></thead><tbody>' + rows + "</tbody></table></div></div>" +
   '<div class="card"><div class="card-head"><h2>分数预估与目标差距</h2><span class="small muted">有真题成绩后参考最近 3 套</span></div>' + gapChart() + "</div>" +
-  '<div class="card"><div class="card-head"><h2>查漏补缺：建议优先处理</h2><span class="small muted">综合薄弱标记、错题、高频未学、复习逾期</span></div>' + (gaps.length ? '<div class="gap-cards">' + gaps.map((g, i) => '<div class="gap-card"><div class="row" style="justify-content:space-between"><span class="row" style="gap:8px"><span class="rank' + (i === 0 ? " r1" : "") + '">' + (i + 1) + "</span>" + sdot(g.k.subj) + '<b>' + esc(g.k.name) + "</b></span>" + pill(g.p.status || 0, g.k.id) + '</div><div class="heat-meter">' + [1,2,3,4,5].map(x => '<i class="' + (g.score >= x * 1.6 ? "on" : "") + '"></i>').join("") + '</div><div class="small muted">' + esc(g.k.chapter) + " · " + esc(g.why.join("；")) + '</div><div class="small"><b>建议：</b>' + g.action + "</div></div>").join("") + "</div>" : '<div class="empty">目前没有需要优先补的点。</div>') + "</div>";
+  '<div class="card"><div class="card-head"><h2>查漏补缺：建议优先处理</h2><span class="small muted">综合薄弱标记、错题、高频未学、复习逾期</span></div>' + (gaps.length ? '<div class="gap-cards">' + gaps.map((g, i) => '<div class="gap-card"><div class="row" style="justify-content:space-between"><span class="row" style="gap:8px"><span class="rank' + (i === 0 ? " r1" : "") + '">' + (i + 1) + "</span>" + sdot(g.k.subj) + '<b>' + esc(g.k.name) + "</b></span>" + pill(g.p.status || 0, g.k.id) + '</div><div class="heat-meter">' + [1,2,3,4,5].map(x => '<i class="' + (g.score >= x * 1.6 ? "on" : "") + '"></i>').join("") + '</div><div class="small muted">' + esc(g.k.chapter) + " · " + esc(g.why.join("；")) + '</div><div class="small"><b>建议：</b>' + esc(g.action) + "</div></div>").join("") + "</div>" : '<div class="empty">目前没有需要优先补的点。</div>') + "</div>";
 }
 
 /* ====================== 页面：真题 ====================== */
@@ -2045,7 +2454,7 @@ function vExams() {
     const pts = list.map((e, i) => x(i) + "," + y(+e.score||0)).join(" ");
     g += '<polyline points="' + pts + '" fill="none" stroke="var(--' + s + ')" stroke-width="2.5" stroke-linejoin="round"/>';
     const step = Math.ceil(n / 8);
-    list.forEach((e, i) => { const mock = etype(e) === "模拟"; g += '<circle cx="' + x(i) + '" cy="' + y(+e.score||0) + '" r="5" fill="' + (mock ? "#fff" : "var(--" + s + ")") + '" stroke="var(--' + s + ')" stroke-width="2.2"><title>' + esc(e.year) + " · " + e.score + "</title></circle>";
+    list.forEach((e, i) => { const mock = etype(e) === "模拟"; g += '<circle cx="' + x(i) + '" cy="' + y(+e.score||0) + '" r="5" fill="' + (mock ? "#fff" : "var(--" + s + ")") + '" stroke="var(--' + s + ')" stroke-width="2.2"><title>' + esc(e.year) + " · " + esc(e.score) + "</title></circle>";
       if (i % step === 0 || i === n - 1) g += '<text x="' + x(i) + '" y="' + (H-12) + '" text-anchor="middle">' + esc((e.date || "").slice(5).replace("-", ".")) + "</text>";
       if (i === n-1) g += '<text x="' + x(i) + '" y="' + (y(+e.score||0)-11) + '" text-anchor="middle" style="fill:var(--fg);font-weight:700;font-size:13px">' + esc(String(e.score)) + "</text>"; });
     chart = '<div class="tbl-wrap"><svg viewBox="0 0 ' + W + " " + H + '" style="width:100%;height:auto;min-width:420px" role="img" aria-label="分数曲线">' + g + '</svg></div><div class="legend" style="margin-top:6px"><span><i style="background:var(--' + s + ');border-radius:50%"></i>真题</span><span><i style="background:#fff;border:2px solid var(--' + s + ');border-radius:50%"></i>模拟题</span><span><i style="background:var(--b);height:2px"></i>目标分</span></div>';
@@ -2057,7 +2466,7 @@ function vExams() {
     '<div class="row"><div class="seg">' + SK.map(k2 => '<button class="' + (s === k2 ? "on" : "") + '" data-act="examSubj" data-s="' + k2 + '">' + SUBJ[k2].name + "</button>").join("") + '</div><div class="seg">' + [["all","全部"],["真题","真题"],["模拟","模拟"]].map(([v, n]) => '<button class="' + (tf === v ? "on" : "") + '" data-act="examType" data-v="' + v + '">' + n + "</button>").join("") + "</div></div>" +
     '<div class="kpis">' + k("最近 3 套平均", avg(last3), "/ " + full) + k("真题平均", avg(real), real.length + " 套") + k("模拟平均", avg(mock), mock.length + " 套") + k("目标", tg, all.length && avg(last3) >= tg ? "已达到" : "分") + "</div>" +
     '<div class="card"><div class="card-head"><h2>' + SUBJ[s].name + ' 分数曲线</h2><span class="small muted">满分 ' + full + "</span></div>" + chart + "</div>" +
-    '<div class="card"><div class="tbl-wrap"><table><thead><tr><th>日期</th><th>类型</th><th>试卷</th><th>得分</th><th>用时</th><th></th></tr></thead><tbody>' + (list.slice().reverse().map(e => '<tr><td class="n">' + esc((e.date || "").slice(5)) + '</td><td><span class="pill ' + (etype(e) === "模拟" ? "s1" : "s3") + '">' + etype(e) + "</span></td><td>" + esc(e.year) + (e.note ? '<div class="small muted">' + esc(e.note) + "</div>" : "") + '</td><td class="n"><b>' + esc(e.score) + "</b> / " + full + '</td><td class="n">' + (e.minutes ? fmtMin(e.minutes) : "–") + '</td><td style="white-space:nowrap">' + (e.photoId ? '<button class="btn sm" data-act="viewPhoto" data-id="' + e.photoId + '">看图</button> ' : "") + '<button class="btn sm" data-act="delExam" data-id="' + e.id + '">删除</button></td></tr>').join("") || '<tr><td colspan="6" class="empty">还没有记录。</td></tr>') + "</tbody></table></div></div>";
+    '<div class="card"><div class="tbl-wrap"><table><thead><tr><th>日期</th><th>类型</th><th>试卷</th><th>得分</th><th>用时</th><th></th></tr></thead><tbody>' + (list.slice().reverse().map(e => '<tr><td class="n">' + esc((e.date || "").slice(5)) + '</td><td><span class="pill ' + (etype(e) === "模拟" ? "s1" : "s3") + '">' + esc(etype(e)) + "</span></td><td>" + esc(e.year) + (e.note ? '<div class="small muted">' + esc(e.note) + "</div>" : "") + '</td><td class="n"><b>' + esc(e.score) + "</b> / " + full + '</td><td class="n">' + (e.minutes ? fmtMin(e.minutes) : "–") + '</td><td style="white-space:nowrap">' + (e.photoId ? '<button class="btn sm" data-act="viewPhoto" data-id="' + esc(e.photoId) + '">看图</button> ' : "") + '<button class="btn sm" data-act="delExam" data-id="' + esc(e.id) + '">删除</button></td></tr>').join("") || '<tr><td colspan="6" class="empty">还没有记录。</td></tr>') + "</tbody></table></div></div>";
 }
 function sheetExam() {
   ui.draft = ui.draft || { subj: ui.examSubj }; const d = ui.draft; d.type ||= "真题";
@@ -2144,7 +2553,7 @@ function summaryBody(d) {
     '<div class="grid g2">' + sec("每个月学了多久", '<div class="sm-months">' + (ms.length ? ms.map(m => '<div><i style="height:' + (d.months[m] / mmx * 100) + '%"></i><span class="num">' + (+m.slice(5)) + "月</span><b class=\"num\">" + (d.months[m] / 60).toFixed(0) + "</b></div>").join("") : '<div class="empty">还没有记录</div>') + "</div>" + (d.topDay ? '<p class="small muted" style="margin:10px 0 0">学得最久的一天：' + d.topDay[0].replace(/-/g, ".") + "，" + fmtMin(d.topDay[1]) + "</p>" : "")) +
       sec("时间花在哪", '<div class="list">' + SK.map(s => '<div class="li">' + sdot(s) + '<div class="grow">' + SUBJ[s].name + '<div class="bar" style="margin-top:6px"><i class="bg-' + s + '" style="width:' + (d.tot ? (d.byS[s] || 0) / d.tot * 100 : 0) + '%"></i></div></div><span class="num"><b>' + ((d.byS[s] || 0) / 60).toFixed(0) + "</b> h</span></div>").join("") + "</div>") + "</div>" +
     sec("四个阶段", '<div class="tbl-wrap"><table><thead><tr><th>阶段</th><th>时间</th><th>学习时长</th><th>学习天数</th><th>新掌握</th><th>错题</th><th>套卷</th></tr></thead><tbody>' + d.ps.map(p => "<tr><td><b>" + p.name + '</b></td><td class="n">' + p.from.slice(5).replace("-", ".") + "–" + p.to.slice(5).replace("-", ".") + '</td><td class="n"><b>' + (p.mins / 60).toFixed(0) + ' h</b></td><td class="n">' + p.days + '</td><td class="n">' + p.mast + '</td><td class="n">' + p.mk + '</td><td class="n">' + p.ex + "</td></tr>").join("") + "</tbody></table></div>") +
-    sec("分数的变化", '<div class="list">' + d.scores.map(x => '<div class="li">' + sdot(x.s) + '<div class="grow"><b>' + SUBJ[x.s].name + '</b><div class="small muted">' + (x.n ? x.n + " 套 · 第一套 " + x.first.score + " → 最近 " + x.last.score + " · 最高 " + x.best.score : "还没有套卷记录") + "</div></div>" + spark(x.list, x.s) + "</div>").join("") + "</div>") +
+    sec("分数的变化", '<div class="list">' + d.scores.map(x => '<div class="li">' + sdot(x.s) + '<div class="grow"><b>' + SUBJ[x.s].name + '</b><div class="small muted">' + (x.n ? x.n + " 套 · 第一套 " + esc(x.first.score) + " → 最近 " + esc(x.last.score) + " · 最高 " + esc(x.best.score) : "还没有套卷记录") + "</div></div>" + spark(x.list, x.s) + "</div>").join("") + "</div>") +
     '<div class="grid g2">' + sec("知识点和错题", '<div class="sm-grid sm-grid2">' + big(d.mastered, " / " + d.kpN, "掌握的知识点") + big(d.mistakes, " 道", "拍过的错题") + big(d.fixed, " 道", "弄懂的错题") + big(d.exams, " 套", "做过的套卷") + "</div>") +
       sec("每天的坚持", '<div class="sm-grid sm-grid2">' + big(d.words, " 天", "背单词打卡") + big(d.pol, " 天", "政治打卡") + "</div>") + "</div>";
 }
@@ -2171,14 +2580,33 @@ async function exportSummary(kind) {
 }
 
 /* ====================== 页面：资料 ====================== */
-function vMaterials() {
+function noteItems() { const doc = DB.get("meta", "notes"); return doc && Array.isArray(doc.items) ? doc.items : []; }
+function saveNoteItems(items) { DB.put("meta", { id: "notes", items }); }
+function noteLinks(n) {
+  const m = n.mistakeId ? DB.get("mistakes", n.mistakeId) : null; const t = n.todoId ? DB.get("todos", n.todoId) : null;
+  return (m ? '<span class="chip">错题：' + esc(m.title || m.id) + "</span>" : "") + (t ? '<span class="chip">任务：' + esc(t.title || t.id) + "</span>" : "") + (n.kpId ? '<span class="chip">知识点：' + esc((kpById(n.kpId) || {}).name || n.kpId) + "</span>" : "");
+}
+function notesPanel() {
+  const q = (ui.noteQuery || "").trim().toLowerCase(); const notes = noteItems().slice().sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0));
+  const list = q ? notes.filter(n => [n.title, n.body, n.subj, n.kpId, n.mistakeId, n.todoId, (kpById(n.kpId) || {}).name].filter(Boolean).join(" ").toLowerCase().includes(q)) : notes;
+  return '<div class="row" style="margin-bottom:10px"><input id="noteSearch" type="search" placeholder="搜索笔记标题、内容、知识点" value="' + esc(ui.noteQuery || "") + '" style="max-width:320px"><button class="btn pri" data-act="addNote">新建笔记</button></div>' +
+    (list.length ? list.map(n => '<div class="card"><div class="card-head"><h2>' + esc(n.title || "无标题笔记") + '</h2><button class="btn sm" data-act="editNote" data-id="' + esc(n.id) + '">编辑</button></div><div class="row small muted" style="gap:6px;margin-bottom:6px">' + sdot(n.subj || "math") + '<span>' + esc(SUBJ[n.subj] ? SUBJ[n.subj].name : "未分类") + "</span>" + noteLinks(n) + "</div><div class=\"small\" style=\"white-space:pre-wrap\">" + esc((n.body || "").slice(0, 300)) + ((n.body || "").length > 300 ? "…" : "") + "</div></div>").join("") : '<div class="card empty">没有找到匹配的笔记。笔记会随学习记录一起备份。</div>');
+}
+function materialsPanel() {
   const st = {}; DB.all("materials").forEach(m => st[m.id] = m);
   const builtin = MATERIALS.map((m, i) => ({ id: "b" + i, subj: m[0], phase: m[1], name: m[2], builtin: true }));
   const custom = DB.all("materials").filter(m => !m.id.startsWith("b"));
   const all = builtin.concat(custom); const STS = ["未开始", "在用", "已完成"];
-  return '<div class="page-head"><div><div class="eyebrow">MATERIALS · 资料</div><h1>资料</h1><p class="muted small">常用资料清单，按科目和阶段排列。点状态切换，也可以加你自己的。</p></div><button class="btn" data-act="addMat">添加资料</button></div>' +
+  const recent = custom.slice().sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0)).slice(0, 5);
+  return (recent.length ? '<div class="card"><div class="card-head"><h2>最近更新的资料</h2></div><div class="list">' + recent.map(m => '<div class="li"><span class="chip">' + esc(m.phase) + '</span><div class="grow"><div class="t">' + esc(m.name) + '</div></div><button class="pill s' + [0,1,3][(st[m.id] && st[m.id].status) || 0] + '" data-act="matCycle" data-id="' + esc(m.id) + '">' + STS[(st[m.id] && st[m.id].status) || 0] + "</button></div>").join("") + "</div></div>" : "") +
     SK.map(s => '<div class="card"><div class="card-head"><h2>' + sdot(s) + " " + SUBJ[s].name + '</h2></div><div class="list">' + all.filter(m => m.subj === s).map(m => { const v = (st[m.id] && st[m.id].status) || 0; return '<div class="li"><span class="chip">' + esc(m.phase) + '</span><div class="grow"><div class="t">' + esc(m.name) + "</div></div>" + '<button class="pill s' + [0,1,3][v] + '" data-act="matCycle" data-id="' + esc(m.id) + '">' + STS[v] + "</button>" + (m.builtin ? "" : '<button class="btn sm" data-act="delMat" data-id="' + esc(m.id) + '">删除</button>') + "</div>"; }).join("") + "</div></div>").join("") +
     '<p class="small muted">资料清单是常见选择，不代表唯一路线；以你所报院校和老师的建议为准。</p>';
+}
+function vMaterials() {
+  const tab = ui.matTab || "materials";
+  return '<div class="page-head"><div><div class="eyebrow">MATERIALS · 资料与笔记</div><h1>资料与笔记</h1><p class="muted small">资料按科目整理；笔记可关联知识点、错题和任务，减少重复整理。</p></div><div class="row"><button class="btn" data-act="addMat">添加资料</button><button class="btn" data-act="addNote">新建笔记</button></div></div>' +
+    '<div class="seg" style="margin-bottom:12px">' + [["materials","资料"],["notes","笔记"]].map(([k, n]) => '<button class="' + (tab === k ? "on" : "") + '" data-act="matTab" data-v="' + k + '">' + n + "</button>").join("") + "</div>" +
+    (tab === "notes" ? notesPanel() : materialsPanel());
 }
 
 /* ====================== 页面：知识图谱（简版） ====================== */
@@ -2200,14 +2628,22 @@ function vGraph() {
 }
 
 /* ====================== 页面：院校 ====================== */
+function goalCardHTML() {
+  const items = goalItems(); const summary = goalSummary();
+  return '<div class="card"><div class="card-head"><h2>阶段目标</h2><span class="small muted">完成率 ' + summary.rate + "%</span></div>" +
+    (items.length ? '<div class="list">' + items.map(g => '<div class="li"><button class="chk' + (g.done ? " on" : "") + '" data-act="goalDone" data-id="' + esc(g.id) + '" aria-label="完成">' + (g.done ? '<svg viewBox="0 0 24 24" width="14" fill="none" stroke="#fff" stroke-width="3">' + ICONS.check + "</svg>" : "") + '</button><div class="grow"><div class="t">' + esc(g.title) + '</div><div class="small muted">' + esc(g.date || "无截止日期") + (g.note ? " · " + esc(g.note) : "") + '</div></div><button class="btn sm" data-act="goalDel" data-id="' + esc(g.id) + '">删除</button></div>').join("") + "</div>" : '<div class="empty">还没有阶段目标。可以先加一个两周内能完成的小目标。</div>') +
+    '<div class="row" style="margin-top:10px"><input id="goalTitle" placeholder="例如 高数基础过完"><input id="goalDate" type="date" value="' + addDays(today(), 14) + '" style="max-width:150px"><button class="btn pri" data-act="goalAdd">添加目标</button></div>' +
+    '<p class="small muted" style="margin:8px 0 0">完成率按已完成 / 全部阶段目标统计；阶段目标只保存在本机记录和备份中。</p></div>';
+}
 function vSchool() {
   const s = S(); const y = +s.examDate.slice(0,4); const lines = DB.all("schools").sort((a,b) => String(b.year).localeCompare(String(a.year)));
-  const dates = [["预报名", y + "-09-24", "约 9 月下旬"],["正式报名", y + "-10-10", "约 10 月上中旬"],["网上确认", y + "-11-05", "约 11 月上旬"],["打印准考证", y + "-12-15", "约 12 月中旬"],["初试", s.examDate, "以官方公告为准"],["查成绩", (y+1) + "-02-24", "约次年 2 月下旬"],["国家线", (y+1) + "-03-12", "约次年 3 月中旬"],["复试", (y+1) + "-03-25", "约次年 3–4 月"]];
+  const dates = [["预报名", y + "-09-24", "约 9 月下旬"],["正式报名", y + "-10-10", "约 10 月上中旬"],["网上确认", y + "-11-05", "约 11 月上旬"],["打印准考证", y + "-12-15", "约 12 月中旬"],["初试", esc(s.examDate), "以官方公告为准"],["查成绩", (y+1) + "-02-24", "约次年 2 月下旬"],["国家线", (y+1) + "-03-12", "约次年 3 月中旬"],["复试", (y+1) + "-03-25", "约次年 3–4 月"]];
   return '<div class="page-head"><div><div class="eyebrow">SCHOOL · 院校</div><h1>院校信息</h1><p class="muted small">填写目标院校，记录历年分数线，和你的预估分对比。</p></div></div>' +
   '<div class="grid g2"><div class="card"><div class="card-head"><h2>目标</h2></div><div class="form"><label class="f"><span>目标院校</span><input type="text" id="schName" value="' + esc(s.school) + '" placeholder="例如 某某大学 计算机学院"></label><label class="f"><span>专业</span><input type="text" id="schMajor" value="' + esc(s.major) + '"></label><button class="btn pri" data-act="saveSchool">保存</button></div></div>' +
   '<div class="card"><div class="card-head"><h2>关键时间点</h2><span class="small muted">日期为往年惯例，仅供参考</span></div><div class="list">' + dates.map(([n, d, h]) => { const left = daysBetween(today(), d); return '<div class="li"><div class="grow"><div class="t">' + n + '</div><div class="small muted">' + h + '</div></div><span class="num small">' + d + '</span><span class="chip num">' + (left >= 0 ? left + " 天后" : "已过") + "</span></div>"; }).join("") + "</div></div></div>" +
+  goalCardHTML() +
   '<div class="card"><div class="card-head"><h2>历年复试线</h2><button class="btn sm" data-act="addLine">添加一年</button></div><div class="tbl-wrap"><table><thead><tr><th>年份</th><th>院校 / 专业</th><th>复试线</th><th>报考 / 录取</th><th>和预估比</th><th></th></tr></thead><tbody>' +
-    (lines.map(l => { const tot = SK.reduce((a, k) => a + predict(k).score, 0); const d = tot - (+l.line||0); return '<tr><td class="n">' + esc(l.year) + "</td><td>" + esc(l.name) + '</td><td class="n">' + esc(l.line) + '</td><td class="n">' + esc(l.apply || "–") + " / " + esc(l.admit || "–") + '</td><td class="n ' + (d >= 0 ? "ok" : "warn") + '">' + (d >= 0 ? "+" : "") + d + '</td><td><button class="btn sm" data-act="delLine" data-id="' + l.id + '">删除</button></td></tr>'; }).join("") || '<tr><td colspan="6" class="empty">还没有填写。可在院校研究生院官网查到往年复试线。</td></tr>') + "</tbody></table></div></div>";
+    (lines.map(l => { const tot = SK.reduce((a, k) => a + predict(k).score, 0); const d = tot - (+l.line||0); return '<tr><td class="n">' + esc(l.year) + "</td><td>" + esc(l.name) + '</td><td class="n">' + esc(l.line) + '</td><td class="n">' + esc(l.apply || "–") + " / " + esc(l.admit || "–") + '</td><td class="n ' + (d >= 0 ? "ok" : "warn") + '">' + (d >= 0 ? "+" : "") + d + '</td><td><button class="btn sm" data-act="delLine" data-id="' + esc(l.id) + '">删除</button></td></tr>'; }).join("") || '<tr><td colspan="6" class="empty">还没有填写。可在院校研究生院官网查到往年复试线。</td></tr>') + "</tbody></table></div></div>";
 }
 
 /* ====================== 页面：设置与备份 ====================== */
@@ -2220,16 +2656,23 @@ function creditsHTML() { if (!CREDITS.length) return ""; return '<details style=
 const CREDITS = [];
 function vSetup() {
   const s = S();
-  return '<div class="page-head"><div><div class="eyebrow">SETTINGS · 设置</div><h1>设置与备份</h1><p class="muted small">请按实际情况设置考试日期和目标分。 · <a href="LICENSE" target="_blank" rel="noopener">MIT 许可</a> · <a href="THIRD_PARTY_NOTICES.txt" target="_blank" rel="noopener">第三方声明</a></p></div></div>' +
+  return '<div class="page-head"><div><div class="eyebrow">SETTINGS · 设置</div><h1>设置与备份</h1><p class="muted small">请按实际情况设置考试日期和目标分。 · <a href="LICENSE" target="_blank" rel="noopener">MIT 许可</a> · <a href="THIRD_PARTY_NOTICES.txt" target="_blank" rel="noopener">第三方声明</a></p><div class="small muted">应用版本 ' + APP_VERSION + ' · 数据版本 ' + DATA_SCHEMA_VERSION + '</div></div></div>' +
   '<div class="card"><div class="card-head"><h2>主题</h2><span class="small muted">选一所院校或“上岸”风格，全站配色跟着变</span></div>' + themeGrid() + "</div>" +
-  '<div class="grid g2"><div class="card"><div class="card-head"><h2>考试与目标</h2></div><div class="form"><div class="grid g2" style="gap:10px"><label class="f"><span>初试日期</span><input type="date" id="setExam" value="' + s.examDate + '"></label><label class="f"><span>开始备考日期</span><input type="date" id="setStart" value="' + s.startDate + '"></label></div>' +
+  homeCfgCard() +
+  autoCardHTML() +
+  '<div class="grid g2"><div class="card"><div class="card-head"><h2>考试与目标</h2></div><div class="form"><div class="grid g2" style="gap:10px"><label class="f"><span>初试日期</span><input type="date" id="setExam" value="' + esc(s.examDate) + '"></label><label class="f"><span>开始备考日期</span><input type="date" id="setStart" value="' + esc(s.startDate) + '"></label></div>' +
     '<div class="grid g2" style="gap:10px">' + SK.map(k => '<label class="f"><span>' + SUBJ[k].name + " 目标分（满分 " + SUBJ[k].full + '）</span><input type="number" id="tg_' + k + '" min="0" max="' + SUBJ[k].full + '" value="' + (s.targets[k] ?? "") + '"></label>').join("") + "</div>" +
-    '<label class="f"><span>每日目标学习时长（分钟）</span><input type="number" id="setDaily" min="30" max="900" value="' + (s.dailyGoalMin || 480) + '"></label><button class="btn pri" data-act="saveSettings">保存</button></div></div>' +
-  '<div class="card"><div class="card-head"><h2>备份与迁移</h2></div><div class="form"><p class="small muted" style="margin:0">数据保存在浏览器中，启用同步后也会上传到所配置的云环境。换设备或清理浏览器前，请先导出。备份不包含同步配置，但包含学习记录和照片，未加密，请勿公开。</p><div class="row"><button class="btn pri" data-act="export">导出备份</button><button class="btn" data-act="import">导入备份</button></div><p class="small muted" style="margin:0">导入会合并数据：同一条记录保留修改时间更新的那份。</p>' +
-    '<hr style="border:0;border-top:1px dashed var(--line);width:100%"><div class="row"><button class="btn danger" data-act="askClear">清除全部数据</button></div>' +
+    '<label class="f"><span>每日目标学习时长（分钟）</span><input type="number" id="setDaily" min="30" max="900" value="' + (s.dailyGoalMin || 480) + '"></label>' +
+    '<div class="grid g2" style="gap:10px"><label class="f"><span>常用科目</span><select id="setFavSubj">' + SK.map(k => '<option value="' + k + '"' + ((s.favSubj || "math") === k ? " selected" : "") + ">" + SUBJ[k].name + "</option>").join("") + '</select></label><label class="row small" style="gap:8px;align-items:center"><input type="checkbox" id="setDark"' + (s.dark ? " checked" : "") + '> 深色模式</label></div>' +
+    '<label class="f"><span>默认首页</span><select id="setHomeView">' + VIEWS.filter(v => v[0] !== "notices").map(v => '<option value="' + v[0] + '"' + ((s.homeView || "home") === v[0] ? " selected" : "") + ">" + v[1] + "</option>").join("") + '</select></label>' +
+    '<label class="f"><span>字体大小</span><select id="setFontScale">' + [[0.9, "小"], [1, "标准"], [1.15, "大"], [1.3, "特大"]].map(([v, n]) => '<option value="' + v + '"' + (Math.abs((+s.fontScale || 1) - v) < .01 ? " selected" : "") + ">" + n + "</option>").join("") + '</select></label>' +
+    '<button class="btn pri" data-act="saveSettings">保存</button></div></div>' +
+  '<div class="card"><div class="card-head"><h2>备份与迁移</h2></div><div class="form"><p class="small muted" style="margin:0">数据保存在浏览器中，启用同步后也会上传到所配置的云环境。换设备或清理浏览器前，请先导出。备份不包含同步配置，但包含学习记录和照片，未加密，请勿公开。</p><div class="row"><button class="btn pri" data-act="export">导出备份</button><button class="btn" data-act="import">导入备份</button></div><p class="small muted" style="margin:0">导入前会检查格式和图片；只合并修改时间较新的记录，不会删除本机未出现在备份里的记录；旧备份中的明文同步密码会被跳过。</p>' +
+    '<hr style="border:0;border-top:1px dashed var(--line);width:100%"><div class="row"><button class="btn" data-act="storageReport">检查存储占用</button><button class="btn danger" data-act="askClear">清除全部数据</button></div>' +
     (ui.confirm === "clear" ? '<div class="note-banner"><b class="warn">确定清除全部数据？</b> 这一步无法撤销，建议先导出备份。<div class="row" style="margin-top:8px"><button class="btn danger" data-act="doClear">确定清除</button><button class="btn" data-act="cancelConfirm">取消</button></div></div>' : "") +
     '<div id="exportBox"></div></div></div></div>' + syncCardHTML() +
-  '<div class="card"><div class="card-head"><h2>在手机和 iPad 上使用</h2></div><ol class="small" style="margin:0;padding-left:1.2em;display:grid;gap:6px"><li>用手机打开这个页面的链接。iPhone / iPad 建议用 Safari，安卓用 Chrome。</li><li>以后放到自己的网址后，可以点“分享 → 添加到主屏幕”，像 App 一样打开。</li><li>在上面的“多端同步”里登录同一个账号，各台设备的数据会自动合并。没设置同步时，每台设备的数据是分开的，可以用导出 / 导入搬过去。</li></ol></div>';
+  '<div class="card"><div class="card-head"><h2>在手机和 iPad 上使用</h2></div><ol class="small" style="margin:0;padding-left:1.2em;display:grid;gap:6px"><li>用手机打开这个页面的链接。iPhone / iPad 建议用 Safari，安卓用 Chrome。</li><li>以后放到自己的网址后，可以点“分享 → 添加到主屏幕”，像 App 一样打开。</li><li>在上面的“多端同步”里登录同一个账号，各台设备的数据会自动合并。没设置同步时，每台设备的数据是分开的，可以用导出 / 导入搬过去。</li></ol></div>' +
+  '<div class="card"><div class="card-head"><h2>AI 辅助（预留）</h2><span class="small muted">默认关闭</span></div><p class="small muted" style="margin:0">当前版本不调用外部 AI 服务，也不会上传学习记录、错题、笔记或图片。后续接入时必须由用户显式同意并单独配置；本机分析、复习和统计功能不依赖 AI。</p></div>';
 }
 
 /* ====================== 更多（手机） ====================== */
@@ -2244,15 +2687,29 @@ function kpOptions(subj, sel) { return '<option value="">不关联</option>' + K
 function syncDraft() { if (!ui.draft) return; const g = id => { const e = document.getElementById(id); return e ? e.value : undefined; }; ["dKp:kpId","dTitle:title","dNote:note"].forEach(p => { const [a, b] = p.split(":"); const v = g(a); if (v !== undefined) ui.draft[b] = v; }); }
 
 function sheetKp(id) {
-  const k = kpById(id); if (!k) return; const p = prog(id); const ms = DB.all("mistakes").filter(m => m.kpId === id);
+  const k = kpById(id); if (!k) return; const p = prog(id); const ms = DB.all("mistakes").filter(m => m.kpId === id); const logs = p.log || []; const last = logs.length ? logs[logs.length - 1].d : (p.lastReview || "");
   openSheet(sheetHead(esc(k.name)) + '<div class="small muted">' + SUBJ[k.subj].name + " · " + esc(k.part) + " · " + esc(k.chapter) + (k.hf ? ' <span class="hf">高频</span>' : "") + "</div>" +
+    '<div class="small muted">掌握状态：<b>' + STATUS[p.status || 0] + "</b> · 关联错题 " + ms.length + " 道 · 复习 " + logs.length + " 次" + (last ? " · 最近 " + esc(last) : "") + "</div>" +
     '<div class="seg">' + STATUS.map((n, i) => '<button class="' + ((p.status||0) === i ? "on" : "") + '" data-act="setSt" data-id="' + esc(id) + '" data-st="' + i + '">' + n + "</button>").join("") + "</div>" +
     '<div class="small muted">' + (p.nextReview ? "下次复习：" + p.nextReview + "（第 " + ((p.stage||0)+1) + " 轮）" : "未安排复习") + (ms.length ? " · 关联错题 " + ms.length + " 道" : "") + "</div>" +
+    '<div class="row"><label class="f grow"><span>下次复习日期</span><input type="date" id="kpReviewDate" value="' + esc(p.nextReview || "") + '"></label><button class="btn" data-act="kpSetReview" data-id="' + esc(id) + '">调整日期</button></div>' +
+    '<details class="fold"' + (logs.length ? " open" : "") + '><summary class="small muted">历史复习记录（' + logs.length + '）</summary>' + (logs.length ? '<div class="small">' + logs.slice(-20).reverse().map(x => '<div>' + esc(x.d || "") + " · " + esc(x.l || "") + " · " + (x.ok ? "记得" : "忘了") + "</div>").join("") + "</div>" : '<div class="small muted">还没有复习记录</div>') + "</details>" +
     '<label class="f"><span>笔记</span><textarea id="kpNote" rows="5" placeholder="公式、思路、易错点">' + esc(p.note || "") + '</textarea></label><div class="row"><button class="btn pri" data-act="saveKpNote" data-id="' + esc(id) + '">保存笔记</button>' + (k.custom ? '<button class="btn danger" data-act="delKp" data-id="' + esc(id) + '">删除这个自定义知识点</button>' : "") + "</div>");
 }
 function syncExamDraft() { if (!ui.draft) return; const v = id => { const e = document.getElementById(id); return e ? e.value : undefined; }; const d = ui.draft; [["eYear","year"],["eDate","date"],["eScore","score"],["eMin","minutes"],["eNote","note"]].forEach(([a, b]) => { const x = v(a); if (x !== undefined) d[b] = x; }); }
 function sheetSimple(title, fields, act) {
-  openSheet(sheetHead(title) + '<div class="form">' + fields.map(f => f.type === "select" ? '<label class="f"><span>' + f.label + '</span><select id="' + f.id + '">' + f.options.map(o => '<option value="' + esc(o[0]) + '">' + esc(o[1]) + "</option>").join("") + "</select></label>" : '<label class="f"><span>' + f.label + '</span><input type="' + (f.type || "text") + '" id="' + f.id + '" placeholder="' + esc(f.ph || "") + '"></label>').join("") + '<button class="btn pri" data-act="' + act + '">保存</button></div>');
+  openSheet(sheetHead(esc(title)) + '<div class="form">' + fields.map(f => f.type === "select" ? '<label class="f"><span>' + esc(f.label) + '</span><select id="' + esc(f.id) + '">' + f.options.map(o => '<option value="' + esc(o[0]) + '">' + esc(o[1]) + "</option>").join("") + "</select></label>" : '<label class="f"><span>' + esc(f.label) + '</span><input type="' + esc(f.type || "text") + '" id="' + esc(f.id) + '" placeholder="' + esc(f.ph || "") + '"></label>').join("") + '<button class="btn pri" data-act="' + esc(act) + '">保存</button></div>');
+}
+function sheetNote(note) {
+  const n = note || { id: "", title: "", body: "", subj: S().favSubj || "math", kpId: "", mistakeId: "", todoId: "" };
+  const noteSubj = SUBJ[n.subj] ? n.subj : "math"; n.subj = noteSubj;
+  const mistakes = DB.all("mistakes").slice().sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0)).slice(0, 100);
+  const todos = DB.all("todos").slice().sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0)).slice(0, 100);
+  openSheet(sheetHead(n.id ? "编辑笔记" : "新建笔记") + '<div class="form"><input id="ntTitle" value="' + esc(n.title) + '" placeholder="笔记标题"><textarea id="ntBody" rows="8" placeholder="公式、思路、错题总结、课堂记录">' + esc(n.body) + "</textarea>" +
+    '<div class="grid g2" style="gap:10px"><label class="f"><span>科目</span><select id="ntSubj">' + SK.map(s => '<option value="' + s + '"' + (noteSubj === s ? " selected" : "") + ">" + SUBJ[s].name + "</option>").join("") + '</select></label><label class="f"><span>关联知识点（可选）</span><select id="ntKp">' + kpOptions(noteSubj, n.kpId || "") + "</select></label></div>" +
+    '<label class="f"><span>关联错题（可选）</span><select id="ntMistake"><option value="">不关联</option>' + mistakes.map(m => '<option value="' + esc(m.id) + '"' + (n.mistakeId === m.id ? " selected" : "") + ">" + esc(m.title || m.id) + "</option>").join("") + '</select></label>' +
+    '<label class="f"><span>关联学习任务（可选）</span><select id="ntTodo"><option value="">不关联</option>' + todos.map(t => '<option value="' + esc(t.id) + '"' + (n.todoId === t.id ? " selected" : "") + ">" + esc(t.title || t.id) + "</option>").join("") + '</select></label>' +
+    '<div class="row"><button class="btn pri grow" data-act="saveNote" data-id="' + esc(n.id) + '">保存笔记</button>' + (n.id ? '<button class="btn danger" data-act="delNote" data-id="' + esc(n.id) + '">删除</button>' : "") + "</div></div>");
 }
 
 /* ====================== 图片压缩 ====================== */
@@ -2262,7 +2719,7 @@ photoInput.addEventListener("change", async () => {
   const f = photoInput.files && photoInput.files[0]; photoInput.value = "";
   if (f && photoTarget === "bg") { try { const d = await compress(f, 1800); await DB.photoPut("theme-bg", d); saveS({ bgKey: "theme-bg" }); heroPhoto = d; toast("已设置首页背景"); if (ui.sheet) openSheet(sheetHead("选择主题") + themeGrid()); render(); } catch (e) { toast("这张图片读不出来，换一张试试"); } return; }
   if (!f || !ui.draft) return;
-  try { ui.draft.photo = await compress(f); } catch (e) { toast("这张图片读不出来，换一张试试"); return; }
+  try { ui.draft.photo = await compress(f); ui.draft.photoDirty = true; } catch (e) { toast("这张图片读不出来，换一张试试"); return; }
   photoTarget === "exam" ? (syncExamDraft(), sheetExam()) : (syncDraft(), sheetMistake());
 });
 function compress(file, maxSide) {
@@ -2281,11 +2738,11 @@ async function doExport() {
   const docs = {}; DB.cols.forEach(c => docs[c] = DB.raw(c).filter(o => backupAllowed(c, o)));
   const photos = (await DB.photoAll()).filter(p => p && isSafeRecordId(p.id) && isSafePhotoData(p.data));
   const json = JSON.stringify({ app: "kaoyan-desk", version: 1, exportedAt: new Date().toISOString(), docs, photos });
-  const name = "考研工作台备份-" + today() + ".json";
+  const now = new Date(); const name = "考研工作台备份-" + today() + "-" + pad(now.getHours()) + pad(now.getMinutes()) + ".json";
   let saved = false;
   try { const dl = window.claude && window.claude.use ? await Promise.race([window.claude.use("downloads"), new Promise(r => setTimeout(() => r(null), 3000))]) : null;
-    if (dl) { await dl.save({ filename: name, data: new Blob([json], { type: "application/json" }) }); saved = true; toast("已导出备份"); } } catch (e) { if (e && e.code === "declined") { toast("已取消导出"); return; } }
-  if (!saved && window.top === window) { try { const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([json], { type: "application/json" })); a.download = name; document.body.appendChild(a); a.click(); a.remove(); saved = true; toast("已导出备份"); } catch (e) {} }
+    if (dl) { await dl.save({ filename: name, data: new Blob([json], { type: "application/json" }) }); saved = true; DB.put("meta", { id: "backupState", lastExportAt: Date.now() }); recordActivity("backup", "导出备份"); toast("已导出备份"); } } catch (e) { if (e && e.code === "declined") { toast("已取消导出"); return; } }
+  if (!saved && window.top === window) { try { const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([json], { type: "application/json" })); a.download = name; document.body.appendChild(a); a.click(); a.remove(); saved = true; DB.put("meta", { id: "backupState", lastExportAt: Date.now() }); recordActivity("backup", "导出备份"); toast("已导出备份"); } catch (e) {} }
   if (!saved) { const box = $("#exportBox"); if (box) { box.innerHTML = '<p class="small muted">这里不能直接下载。请复制下面的全部内容，保存成一个 .json 文件。</p><textarea id="exportText" rows="6" readonly></textarea><button class="btn sm" data-act="copyExport">复制</button>'; $("#exportText").value = json; } }
 }
 function validateBackup(data) {
@@ -2327,6 +2784,7 @@ async function doImport(text) {
     return;
   }
   toast("已导入 " + records.length + " 条记录" + (parsed.photos.length ? "、" + parsed.photos.length + " 张照片" : ""));
+  recordActivity("import", "导入 " + records.length + " 条记录、" + parsed.photos.length + " 张照片");
   render();
 }
 $("#importFile").addEventListener("change", e => {
@@ -2342,10 +2800,34 @@ $("#importFile").addEventListener("change", e => {
 /* ====================== 多端同步（腾讯云 CloudBase） ======================
    云数据库集合 kaoyan_sync：文档 <uid>_data（全部记录，gzip，可选加密）+ <uid>_p_<照片id>（每张照片一个文档，只传一次）
    合并规则：同一条记录保留修改时间（updatedAt）更新的那份；删除是软删除，所以删除也能同步。 */
+function syncConflictOf(cur, remote, lastPush) {
+  if (!cur || !lastPush || (cur.updatedAt || 0) <= lastPush || (remote.updatedAt || 0) <= lastPush) return null;
+  if (JSON.stringify(cur) === JSON.stringify(remote)) return null;
+  const remoteWins = (remote.updatedAt || 0) > (cur.updatedAt || 0);
+  return { kept: remoteWins ? "remote" : "local", losing: remoteWins ? cur : remote };
+}
+function currentDevice() {
+  let d = DB.get("meta", "device");
+  if (!d || !d.deviceId) d = { deviceId: "dev" + uid(), name: ((navigator.platform || "设备") + (/(Mobile|Android|iPhone|iPad)/.test(navigator.userAgent || "") ? " · 手机" : " · 电脑")), createdAt: Date.now() };
+  d.lastSeen = Date.now(); DB.put("meta", { ...d, id: "device" });
+  return { id: d.deviceId, name: d.name, lastSeen: d.lastSeen };
+}
+const AI = (() => {
+  let apiKey = "";
+  const cfg = () => DB.get("meta", "aiCfg") || { id: "aiCfg", enabled: false, consent: false };
+  function setKey(value) { apiKey = typeof value === "string" ? value : ""; }
+  function enabled() { const c = cfg(); return !!(c.enabled && c.consent); }
+  async function suggest(kind, payload) {
+    if (!enabled()) return { ok: false, fallback: "local-analysis", reason: "AI 未启用，使用本机分析" };
+    return { ok: false, fallback: "local-analysis", reason: "AI 服务接口尚未配置，未发送任何数据" };
+  }
+  return { cfg, setKey, hasKey: () => !!apiKey, enabled, suggest };
+})();
 const SYNC = (() => {
-  const LOCAL_ONLY = { meta: ["syncCfg", "syncState", "timer", "bulkSeen"] };
+  const LOCAL_ONLY = { meta: ["syncCfg", "syncState", "timer", "bulkSeen", "device", "notifications", "activityLog", "backupState"] };
   const COL = "kaoyan_sync";
   let busy = false, timer = null, keyCache = null, app = null, appKey = "", uid = "";
+  let retryCount = 0;
   let cred = { pass: "", secret: "" };
   const cfg = () => DB.get("meta", "syncCfg");
   const st = () => DB.get("meta", "syncState") || { id: "syncState" };
@@ -2442,12 +2924,29 @@ const SYNC = (() => {
     if (busy) return false; busy = true; paint();
     try {
       const col = await connect(c);
+      const device = currentDevice(); const priorState = st(); const lastPush = priorState.lastPush || 0; const knownDevices = Array.isArray(priorState.devices) ? priorState.devices.slice(-10) : [];
       // 1) 拉取云端
       let remote = null; const raw = await getDoc(col, "data");
       if (raw) remote = JSON.parse(dec(await unpack(c, raw)));
+      if (remote && remote.device && typeof remote.device.id === "string") {
+        const entry = { id: remote.device.id, name: String(remote.device.name || "未知设备").slice(0, 80), lastSync: Date.now() };
+        const at = knownDevices.findIndex(d => d.id === entry.id); if (at >= 0) knownDevices[at] = entry; else knownDevices.push(entry);
+      }
       // 2) 合并进本机（同一条记录取修改时间更新的）
-      let pulled = 0; const rIdx = {};
-      if (remote && remote.docs) for (const cn of DB.cols) for (const o of remote.docs[cn] || []) { if (!isSafeImportRecord(cn, o) || !syncable(cn, o)) continue; rIdx[cn + "/" + o.id] = o.updatedAt || 0; const cur = DB.raw(cn).find(x => x.id === o.id); if (!cur || (o.updatedAt || 0) > (cur.updatedAt || 0)) { DB.merge(cn, o); pulled++; } }
+      let pulled = 0, newConflicts = 0; const rIdx = {}; const conflicts = Array.isArray(priorState.conflicts) ? priorState.conflicts.slice(-10) : [];
+      if (remote && remote.docs) for (const cn of DB.cols) for (const o of remote.docs[cn] || []) {
+        if (!isSafeImportRecord(cn, o) || !syncable(cn, o)) continue;
+        rIdx[cn + "/" + o.id] = o.updatedAt || 0;
+        const cur = DB.raw(cn).find(x => x.id === o.id);
+        const conflict = syncConflictOf(cur, o, lastPush);
+        if (conflict) {
+          const serialized = JSON.stringify(conflict.losing);
+          conflicts.push(serialized.length <= 500000 ? { col: cn, id: o.id, at: Date.now(), kept: conflict.kept, losing: JSON.parse(serialized) } : { col: cn, id: o.id, at: Date.now(), kept: conflict.kept, losing: null, note: "记录过大，仅保留冲突元信息" });
+          while (conflicts.length > 10) conflicts.shift();
+          newConflicts++;
+        }
+        if (!cur || (o.updatedAt || 0) > (cur.updatedAt || 0)) { DB.merge(cn, o); pulled++; }
+      }
       // 3) 照片：下载本机缺的，上传云端缺的
       const refs = new Set(); for (const cn of DB.cols) for (const o of DB.all(cn)) if (o.photoId) refs.add(o.photoId);
       const local = new Set((await photoIds()).filter(id => refs.has(id))); const remoteP = new Set(((remote && remote.photos) || []).filter(id => isSafeRecordId(id) && refs.has(id)));
@@ -2459,13 +2958,18 @@ const SYNC = (() => {
       const docs = localDocs();
       const newer = DB.cols.some(cn => docs[cn].some(o => !((cn + "/" + o.id) in rIdx) || (o.updatedAt || 0) > rIdx[cn + "/" + o.id]));
       const needPush = !remote || newer || up > 0 || remoteP.size !== ((remote && remote.photos) || []).length || (!!cred.secret !== !!remote.enc);
-      if (needPush) await putDoc(col, "data", await pack(c, enc(JSON.stringify({ app: "kaoyan-desk", v: 1, at: Date.now(), enc: !!cred.secret, docs, photos: [...uploaded] }))));
-      setSt({ error: "", lastAt: Date.now(), lastPush: maxStamp(docs), info: "收到 " + pulled + " 条、照片 " + down + " 张；传出照片 " + up + " 张" + (needPush ? "，已更新云端" : "") });
+      if (needPush) await putDoc(col, "data", await pack(c, enc(JSON.stringify({ app: "kaoyan-desk", v: 1, at: Date.now(), enc: !!cred.secret, docs, photos: [...uploaded], device: { id: device.id, name: device.name } }))));
+      setSt({ error: "", lastAt: Date.now(), lastPush: maxStamp(docs), conflicts, devices: [...knownDevices.filter(d => d.id !== device.id), { id: device.id, name: device.name, lastSync: Date.now() }].slice(-10), info: "收到 " + pulled + " 条、照片 " + down + " 张；传出照片 " + up + " 张" + (needPush ? "，已更新云端" : "") + (newConflicts ? "；发现 " + newConflicts + " 条冲突" : "") });
       if (pulled || down) { applyTheme(); await loadHeroPhoto(); if (!ui.sheet) render(); }
+      if (newConflicts) toast("发现 " + newConflicts + " 条同步冲突，较早版本已保存在本机");
+      retryCount = 0;
       if (opts.manual) toast("同步完成");
       return true;
     } catch (e) {
-      const m = friendly(e); setSt({ error: m }); if (opts.manual) toast(m); return false;
+      const m = friendly(e); setSt({ error: m }); addNotification("sync", "同步失败", m, "syncfail:" + today() + ":" + m.slice(0, 30)); if (opts.manual) toast(m);
+      const current = cfg();
+      if (!opts.manual && current && current.auto && navigator.onLine !== false) { retryCount = Math.min(retryCount + 1, 5); soon(30000 * retryCount); }
+      return false;
     } finally { busy = false; paint(); }
   }
   function paint() { const box = $("#syncStatus"); if (box) box.innerHTML = statusHTML(); }
@@ -2473,9 +2977,9 @@ const SYNC = (() => {
     const s = st(); const c = cfg();
     if (!c || !c.user) return '<span class="muted">还没有设置</span>';
     if (!cred.pass) return '<span class="warn">需要重新输入同步密码</span>';
-    if (busy) return '<span class="muted">正在同步…</span>';
-    if (s.error) return '<span class="warn">没同步上：' + esc(s.error) + "</span>";
-    if (s.lastAt) { const d = new Date(s.lastAt); return '<span class="muted">上次同步 ' + (ymd(d) === today() ? "今天 " : ymd(d) + " ") + pad(d.getHours()) + ":" + pad(d.getMinutes()) + "，" + esc(s.info || "") + "</span>"; }
+    if (busy) return '<span class="pill s1">同步中</span> <span class="muted">正在连接云端…</span>';
+    if (s.error) return '<span class="pill s2">同步失败</span> <span class="warn">' + esc(s.error) + "</span>";
+    if (s.lastAt) { const d = new Date(s.lastAt); const n = Array.isArray(s.conflicts) ? s.conflicts.length : 0; return '<span class="pill s3">同步成功</span> <span class="muted">上次同步 ' + (ymd(d) === today() ? "今天 " : ymd(d) + " ") + pad(d.getHours()) + ":" + pad(d.getMinutes()) + "，" + esc(s.info || "") + (n ? " · " + n + " 条冲突已保留" : "") + "</span>"; }
     return '<span class="muted">已设置，点“立即同步”试一下</span>';
   }
   // 自动同步：打开时、切回前台时、改动后 20 秒、每 10 分钟；离开页面时把改动推上去
@@ -2485,13 +2989,16 @@ const SYNC = (() => {
     soon(1500);
     setInterval(() => { if (!document.hidden) soon(100); }, 10 * 60 * 1000);
     document.addEventListener("visibilitychange", () => { if (document.hidden) { if (dirty()) run(); } else soon(800); });
+    window.addEventListener("online", () => { const c = cfg(); if (c && c.auto && cred.pass) { retryCount = 0; soon(1200); } else toast("网络已恢复，可以手动同步"); });
+    window.addEventListener("offline", () => toast("网络已断开，学习记录仍保存在本机"));
     const put0 = DB.put; DB.put = function (cn, obj) { const r = put0.apply(this, arguments); if (syncable(cn, obj)) soon(20000); return r; };
     const del0 = DB.del; DB.del = function () { const r = del0.apply(this, arguments); soon(20000); return r; };
   }
-  return { run, start, statusHTML, paint, cfg, canSync, setCred, clearCred, hasCred };
+  return { run, start, statusHTML, paint, cfg, canSync, setCred, clearCred, hasCred, conflicts: () => (st().conflicts || []), clearConflicts: () => setSt({ conflicts: [] }) };
 })();
 function syncCardHTML() {
   const c = SYNC.cfg() || {};
+  const state = DB.get("meta", "syncState") || {}; const devices = Array.isArray(state.devices) ? state.devices.slice().reverse() : [];
   return '<div class="card"><div class="card-head"><h2>多端同步（腾讯云）</h2><span class="small muted">默认仅保存在本机。同步需自备腾讯云 CloudBase 上海环境，使用自己的环境 ID 和应用账号。</span></div><div class="form">' +
     (!SYNC.canSync() ? '<div class="note-banner small">当前是预览页面，不能同步。用云开发给你的网址打开学习台，就能在这里登录同步。</div>' : "") +
     '<div class="grid g2" style="gap:10px"><label class="f"><span>用户名（在云开发后台建的）</span><input id="syUser" autocomplete="username" autocapitalize="off" value="' + esc(c.user || "") + '" placeholder="例如 student01"></label>' +
@@ -2501,7 +3008,16 @@ function syncCardHTML() {
     '<label class="row small" style="gap:8px;align-items:center"><input type="checkbox" id="syAuto"' + (c.auto === true ? " checked" : "") + '> 自动同步（打开、切回来、改动后自动进行）</label>' +
     '<div class="row"><button class="btn pri" data-act="syncSave">保存并同步</button><button class="btn" data-act="syncNow">立即同步</button>' + (c.user ? '<button class="btn danger" data-act="syncOff">退出同步</button>' : "") + '</div>' +
     '<div class="small" id="syncStatus">' + SYNC.statusHTML() + '</div>' +
-    '<p class="small muted" style="margin:0">同步密码和加密口令只保存在当前页面的内存中，不写入本机数据库、备份或浏览器存储；刷新或关闭后需要重新输入。照片上传前会压缩，每张只传一次。</p></div></div>';
+    (SYNC.conflicts().length ? '<div class="row"><button class="btn sm" data-act="syncConflicts">查看冲突记录（' + SYNC.conflicts().length + '）</button></div>' : "") +
+    '<div class="small muted">当前网络：' + (navigator.onLine === false ? "离线，学习记录仍保存在本机" : "在线") + "</div>" +
+    (devices.length ? '<details><summary class="small muted" style="cursor:pointer">最近同步设备（' + devices.length + '）</summary><div class="small">' + devices.map(d => "<div>" + esc(d.name || d.id) + " · " + esc(d.id) + " · 最近 " + esc(new Date(d.lastSync || 0).toLocaleString("zh-CN", { hour12: false })) + "</div>").join("") + "</div></details>" : "") +
+    '<p class="small muted" style="margin:0">同步密码和加密口令只保存在当前页面的内存中，不写入本机数据库、备份或浏览器存储；刷新或关闭后需要重新输入。同步只上传学习记录和照片；设备标识、通知、活动日志和同步凭据不会进入云端。照片上传前会压缩，每张只传一次。</p></div></div>';
+}
+function sheetSyncConflicts() {
+  const list = SYNC.conflicts();
+  const html = list.length ? list.map((c, i) => '<details' + (i === list.length - 1 ? " open" : "") + '><summary>' + esc(c.col) + " / " + esc(c.id) + " · 保留" + (c.kept === "remote" ? "云端版本" : "本机版本") + " · " + esc(new Date(c.at).toLocaleString("zh-CN", { hour12: false })) + '</summary><div class="small muted">另一个版本：</div>' + (c.losing ? '<pre class="small" style="white-space:pre-wrap;overflow:auto;max-height:240px">' + esc(JSON.stringify(c.losing, null, 2)) + "</pre>" : '<div class="small warn">' + esc(c.note || "未保存完整内容") + "</div>") + "</details>").join("") : '<div class="empty">没有冲突记录</div>';
+  openSheet(sheetHead("同步冲突记录") + '<p class="small muted" style="margin:0">两端在最近一次同步后都修改了同一条记录时，会保留较新的版本，并把另一个版本保存在这里，不会静默丢失。</p>' + html +
+    (list.length ? '<div class="row"><button class="btn danger" data-act="syncConflictsClear">清除冲突记录</button></div>' : "") + '<button class="btn" data-act="close" style="width:100%">关闭</button>');
 }
 function scrubLegacySyncSecrets() {
   const c = DB.get("meta", "syncCfg");
@@ -2618,7 +3134,7 @@ function countUp(root) {
 /* ====================== 渲染与事件 ====================== */
 function render() {
   renderNav();
-  const V = { home: vHome, focus: vFocus, today: vToday, todo: vToday, progress: vProgress, report: vReport, summary: vSummary, stats: vStats, kb: vKB, mistakes: vMistakes, review: vToday, plan: vPlan, exams: vExams, materials: vMaterials, graph: vGraph, school: vSchool, setup: vSetup, more: vMore }[ui.view] || vHome;
+  const V = { home: vHome, focus: vFocus, today: vToday, todo: vToday, progress: vProgress, report: vReport, summary: vSummary, stats: vStats, kb: vKB, mistakes: vMistakes, review: vToday, plan: vPlan, exams: vExams, materials: vMaterials, graph: vGraph, school: vSchool, setup: vSetup, notices: vNotices, more: vMore }[ui.view] || vHome;
   const main = $("#main"); const fm = ui.view === "focus"; const entering = ui.view !== render._last; render._last = ui.view;
   main.className = (fm ? "focusmode" : ui.view === "home" ? "home" : "") + (entering ? " enter" : "");
   main.innerHTML = ui.view === "home" ? V() : (fm ? markW() : "") + '<div class="wrap">' + V() + "</div>";
@@ -2669,10 +3185,11 @@ document.addEventListener("click", async e => {
     case "kpSheet": sheetKp(id); break;
     case "setSt": setStatus(id, +el.dataset.st); sheetKp(id); render(); break;
     case "saveKpNote": { const p = { ...prog(id), note: $("#kpNote").value }; DB.put("progress", p); toast("笔记已保存"); closeSheet(); render(); break; }
+    case "kpSetReview": { const p = prog(id); const d = $("#kpReviewDate").value; if (!DATE_STRING.test(d)) { toast("请选择有效日期"); break; } p.nextReview = d; if (!p.status) p.status = 1; DB.put("progress", p); sheetKp(id); render(); toast("已调整复习日期"); break; }
     case "addKp": sheetSimple("添加知识点", [{ id: "nkSubj", label: "科目", type: "select", options: SK.map(s => [s, SUBJ[s].name]) }, { id: "nkCh", label: "章节", ph: "例如 补充专题" }, { id: "nkName", label: "知识点名称" }], "saveKp"); $("#nkSubj").value = ui.kbSubj; break;
     case "saveKp": { const s = $("#nkSubj").value, ch = $("#nkCh").value.trim() || "补充专题", n = $("#nkName").value.trim(); if (!n) { toast("请填写知识点名称"); return; } const kid = s + ":" + n; if (kpById(kid)) { toast("这个知识点已经有了"); return; } DB.put("customKp", { id: kid, subj: s, part: "自定义", chapter: ch, name: n, hf: false }); ui.open.add(s + "|" + ch); closeSheet(); toast("已添加"); render(); break; }
     case "delKp": DB.del("customKp", id); closeSheet(); render(); break;
-    case "newMistake": closeSheet(); ui.draft = { subj: ui.mf.subj !== "all" ? ui.mf.subj : "math", reason: "" }; photoTarget = "mistake"; sheetMistake(); break;
+    case "newMistake": closeSheet(); ui.draft = { subj: ui.mf.subj !== "all" ? ui.mf.subj : (S().favSubj || "math"), reason: "" }; photoTarget = "mistake"; sheetMistake(); break;
     case "pickPhoto": if (ui.draft && ui.draft.year !== undefined || photoTarget === "exam") syncExamDraft(); else syncDraft(); if (el.dataset.cap) photoInput.setAttribute("capture", "environment"); else photoInput.removeAttribute("capture"); photoInput.click(); break;
     case "dSubj": syncDraft(); ui.draft.subj = el.dataset.s; ui.draft.kpId = ""; sheetMistake(); break;
     case "dKpPick": syncDraft(); ui.draft.kpId = ui.draft.kpId === id ? "" : id; sheetMistake(); break;
@@ -2702,6 +3219,11 @@ document.addEventListener("click", async e => {
     case "wkSave": { const ws = ui.repWeek || weekStart(); DB.put("meta", { id: "wk-" + ws, summary: $("#wkSum").value.trim(), next: $("#wkNext").value.trim() }); toast("已保存，导出时会带上"); render(); break; }
     case "repPdf": exportReport("pdf"); break;
     case "repHtml": exportReport("html"); break;
+    case "reportPeriod": ui.reportPeriod = el.dataset.v; render(); break;
+    case "periodPrev": { const p = ui.reportPeriod; if (p === "day") ui.repDay = addDays(ui.repDay || today(), -1); else if (p === "month") { const m = ui.repMonth || today().slice(0, 7); const d = new Date(+m.slice(0, 4), +m.slice(5) - 2, 1); ui.repMonth = d.getFullYear() + "-" + pad(d.getMonth() + 1); } render(); break; }
+    case "periodNext": { const p = ui.reportPeriod; if (p === "day") ui.repDay = addDays(ui.repDay || today(), 1); else if (p === "month") { const m = ui.repMonth || today().slice(0, 7); const d = new Date(+m.slice(0, 4), +m.slice(5), 1); ui.repMonth = d.getFullYear() + "-" + pad(d.getMonth() + 1); } render(); break; }
+    case "periodHtml": exportPeriodReport("html"); break;
+    case "periodPdf": exportPeriodReport("pdf"); break;
     case "mentor": sheetMentor(); break;
     case "reply": sheetReply(); break;
     case "replyGo": { const r = parseReply($("#replyText").value); if (!r) { toast("没找到学长回复，要整段复制，包括最后 #KY1 那一行"); return; } closeSheet(); receiveReply(r); break; }
@@ -2709,14 +3231,29 @@ document.addEventListener("click", async e => {
     case "mentorDl": { const r = await saveBlob("学长视图-" + today() + ".html", new Blob([ui.mentorHtml || mentorHTML(mentorSnapshot())], { type: "text/html" })); toast(r === "ok" ? "已下载，发给学长用浏览器打开就行" : r === "declined" ? "已取消" : "这里不能下载"); break; }
     case "repText": exportReport("text"); break;
     case "dReason": syncDraft(); ui.draft.reason = ui.draft.reason === el.dataset.r ? "" : el.dataset.r; sheetMistake(); break;
-    case "saveMistake": { syncDraft(); const d = ui.draft; if (!d.photo && !d.title && !d.note && !d.kpId) { toast("至少拍一张照片或写一句话"); return; } let photoId = ""; if (d.photo) { photoId = "p" + uid(); await DB.photoPut(photoId, d.photo); }
-      DB.put("mistakes", { imp: d.imp ?? 1, redo: d.redo || 2, subj: d.subj, kpId: d.kpId || "", title: (d.title || "").trim(), reason: d.reason, note: d.note || "", photoId, mastered: false, stage: 0, nextReview: addDays(today(), MI[d.imp ?? 1][0]) });
+    case "saveMistake": {
+      syncDraft(); const d = ui.draft;
+      if (!d.photo && !d.title && !d.note && !d.kpId) { toast("至少拍一张照片或写一句话"); return; }
+      const old = d.editId ? DB.get("mistakes", d.editId) : null;
+      let photoId = old ? (old.photoId || "") : "";
+      if (d.photo && (!old || d.photoDirty || !photoId)) { photoId = "p" + uid(); await DB.photoPut(photoId, d.photo); }
+      const imp = d.imp ?? 1; const rec = old ? { ...old } : { mastered: false, stage: 0 };
+      Object.assign(rec, { imp, redo: d.redo || 2, subj: d.subj, kpId: d.kpId || "", title: (d.title || "").trim(), reason: d.reason, note: d.note || "", photoId });
+      if (!old) rec.nextReview = addDays(today(), MI[imp][0]);
+      else if (old.imp !== imp && !rec.mastered) { const iv = MI[imp]; rec.stage = Math.min(rec.stage || 0, iv.length - 1); const nd = addDays(rec.lastReview || ymd(rec.createdAt), iv[rec.stage]); rec.nextReview = nd < today() ? today() : nd; }
+      DB.put("mistakes", rec);
       if (d.kpId && !(prog(d.kpId).status)) setStatus(d.kpId, 2);
-      closeSheet(); { const g = MI[d.imp ?? 1][0]; toast("已存入错题本，" + (g === 1 ? "明天" : g + " 天后") + "提醒二刷"); } render(); break; }
+      closeSheet();
+      if (old) toast("错题已更新");
+      else { const g = MI[imp][0]; toast("已存入错题本，" + (g === 1 ? "明天" : g + " 天后") + "提醒二刷"); }
+      render(); break;
+    }
     case "mf": ui.mf[el.dataset.k] = el.dataset.v; render(); break;
+    case "taskFilter": ui.taskFilter[el.dataset.k] = el.dataset.v; render(); break;
     case "mSheet": sheetMistakeView(id); break;
+    case "editMistake": { const m = DB.get("mistakes", id); if (!m) break; const photo = m.photoId ? await DB.photoGet(m.photoId) : null; ui.draft = { ...m, photo: isSafePhotoData(photo) ? photo : "", photoDirty: false, editId: m.id }; photoTarget = "mistake"; sheetMistake(); break; }
     case "mToggle": { const m = DB.get("mistakes", id); m.mastered = !m.mastered; if (!m.mastered) { m.stage = 0; m.nextReview = addDays(today(), 1); } DB.put("mistakes", m); sheetMistakeView(id); render(); break; }
-    case "mDelAsk": $("#mConfirm").innerHTML = '<div class="note-banner"><b class="warn">删除这道错题？</b><div class="row" style="margin-top:8px"><button class="btn danger" data-act="mDel" data-id="' + id + '">确定删除</button><button class="btn" data-act="mDelCancel">取消</button></div></div>'; break;
+    case "mDelAsk": $("#mConfirm").innerHTML = '<div class="note-banner"><b class="warn">删除这道错题？</b><div class="row" style="margin-top:8px"><button class="btn danger" data-act="mDel" data-id="' + esc(id) + '">确定删除</button><button class="btn" data-act="mDelCancel">取消</button></div></div>'; break;
     case "mDelCancel": $("#mConfirm").innerHTML = ""; break;
     case "mDel": DB.del("mistakes", id); closeSheet(); toast("已删除"); render(); break;
     case "tmSubj": { const t = tState(); t.subj = el.dataset.s; t.todoId = ""; DB.put("meta", { ...t, id: "timer" }); render(); break; }
@@ -2743,10 +3280,10 @@ document.addEventListener("click", async e => {
     case "wkDef": { const ws = ui.wk || weekStart(); const d = { wk: ws, span: 1, sunRest: true }; const list = planTodos(ws); const its = SK.filter(k => !list.some(x => x.subj === k)).map(k => defaultItem(k, d)).filter(Boolean);
       if (!its.length) { toast("知识点都学过了"); return; } const ids = putItems(its, d); render(); toastUndo("按默认节奏排了 " + ids.length + " 条", () => ids.forEach(i => DB.del("todos", i))); break; }
     case "wtAdd": sheetTask({ title: "", subj: ui.qaSubj || "math", date: el.dataset.d }, true); break;
-    case "wtEdit": sheetTask({ ...DB.get("todos", id) }); break;
+    case "wtEdit": { const x = DB.get("todos", id); if (x) sheetTask({ ...x }); break; }
     case "wtSubj": ui.wt.title = $("#wtTitle").value; ui.wt.subj = el.dataset.s; sheetTask(ui.wt, !ui.wt.id); break;
     case "wtDay": ui.wt.title = $("#wtTitle").value; ui.wt.date = el.dataset.d; sheetTask(ui.wt, !ui.wt.id); break;
-    case "wtSave": { const x = ui.wt; x.title = $("#wtTitle").value.trim(); if (!x.title) { toast("写一下做什么"); return; } if (!x.id) Object.assign(x, { done: false, pomos: 0 }); DB.put("todos", x); closeSheet(); render(); toast("已保存"); break; }
+    case "wtSave": { const x = ui.wt; x.title = $("#wtTitle").value.trim(); if (!x.title) { toast("写一下做什么"); return; } x.estimateMin = Math.max(0, Math.min(1440, +($("#wtEstimate") || {}).value || 0)); x.priority = Math.max(0, Math.min(2, +($("#wtPriority") || {}).value || 0)); if (!x.id) Object.assign(x, { done: false, pomos: 0 }); DB.put("todos", x); closeSheet(); render(); toast("已保存"); break; }
     case "wtDel": { const x = ui.wt; DB.del("todos", x.id); closeSheet(); render(); toastUndo("已删除", () => DB.put("todos", x)); break; }
     case "dayBusy": { const r = busyDay(el.dataset.d); if (r) { render(); toastUndo(r.n + " 条已挪到后面几天", r.undo); } break; }
     case "bkSubj": sheetBulk(el.dataset.s); break;
@@ -2761,10 +3298,12 @@ document.addEventListener("click", async e => {
     case "zen": document.body.classList.toggle("zen"); render(); break;
     case "todoAdd": { const v = $("#todoText").value.trim(); if (!v) { toast("先写下要做的事"); return; } DB.put("todos", { title: v, subj: ($("#todoSubj") || {}).value || ui.qaSubj || "math", date: today(), done: false, pomos: 0 }); render(); const n = $("#todoText"); if (n) n.focus(); break; }
     case "todoDone": { const x = DB.get("todos", id); x.done = !x.done; if (x.done && x.kps && x.kps.length) { let n = 0; x.kps.forEach(k => { if (!(prog(k).status)) { setStatus(k, 1); n++; } }); if (n) setTimeout(() => toast(n + " 个知识点已标为学过"), 900); } if (x.done) { x.date = today(); buzz(); const r = el.getBoundingClientRect(); burst(r.left + r.width / 2, r.top + r.height / 2); } DB.put("todos", x); if (x.done && todayTodos().every(t => t.done)) setTimeout(() => { toast("今天的待办全部完成 🎉"); burst(innerWidth / 2, innerHeight / 3, 30); }, 300); render(); break; }
-    case "todoDel": DB.del("todos", id); render(); break;
+    case "todoDel": { const x = DB.get("todos", id); if (!x) break; DB.del("todos", id); render(); toastUndo("已删除任务", () => { x.deleted = false; DB.put("todos", x); }); break; }
+    case "todoDefer": { const x = ui.wt && ui.wt.id ? DB.get("todos", ui.wt.id) : null; if (!x || x.done) { toast("这条任务不能顺延"); break; } const base = x.date && x.date > today() ? x.date : today(); x.date = addDays(base, 1); DB.put("todos", x); closeSheet(); toast("已顺延到 " + x.date); render(); break; }
     case "todoPlay": { const x = DB.get("todos", id); const t = tState(); if (tElapsed(t) > 0) { toast("先结束当前的计时"); go("focus"); break; } DB.put("meta", { ...t, id: "timer", subj: x.subj, todoId: x.id, running: true, since: Date.now(), startedAt: Date.now(), acc: 0 }); go("focus"); break; }
     case "pgGo": { const p = document.querySelectorAll(".pg")[+el.dataset.i]; if (p) p.scrollIntoView({ behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" }); break; }
     case "calPrev": case "calNext": { const m = ui.calMonth || today().slice(0, 7); const d = new Date(+m.slice(0, 4), +m.slice(5) - 1 + (a === "calNext" ? 1 : -1), 1); ui.calMonth = d.getFullYear() + "-" + pad(d.getMonth() + 1); render(); break; }
+    case "calDay": sheetDay(el.dataset.d); break;
     case "manAdd": { const m = +$("#manMin").value; if (!(m > 0)) { toast("请填写时长"); return; } DB.put("sessions", { subj: $("#manSubj").value, date: $("#manDate").value || today(), minutes: Math.min(m, 900), note: $("#manNote").value.trim() }); toast("已补录 " + fmtMin(m)); render(); break; }
     case "delSession": DB.del("sessions", id); render(); break;
     case "rvOk": case "rvForgot": { const ok = a === "rvOk"; const row = el.closest(".rv-item"); buzz(); if (row && !row.classList.contains("gone-r") && !row.classList.contains("gone-l")) row.classList.add(ok ? "gone-r" : "gone-l"); reviewStep(el.dataset.t, id, ok); if (!ok && el.dataset.t !== "mistake") toast("明天再复习一次"); setTimeout(render, row && motionOK() ? 240 : 0); break; }
@@ -2785,13 +3324,23 @@ document.addEventListener("click", async e => {
     }
     case "matCycle": { const m = DB.get("materials", id) || { id }; m.status = ((m.status || 0) + 1) % 3; if (id.startsWith("b")) { const b = MATERIALS[+id.slice(1)]; m.subj = b[0]; m.phase = b[1]; m.name = b[2]; } DB.put("materials", m); render(); break; }
     case "addMat": sheetSimple("添加资料", [{ id: "nmSubj", label: "科目", type: "select", options: SK.map(s => [s, SUBJ[s].name]) }, { id: "nmPhase", label: "阶段", type: "select", options: PHASES.map(p => [p.name, p.name]) }, { id: "nmName", label: "资料名称" }], "saveMat"); break;
+    case "matTab": ui.matTab = el.dataset.v; render(); break;
+    case "addNote": sheetNote(null); break;
+    case "editNote": { const n = noteItems().find(x => x.id === id); if (n) sheetNote({ ...n }); break; }
+    case "saveNote": { const title = $("#ntTitle").value.trim(); if (!title) { toast("请填写笔记标题"); return; } const items = noteItems(); let n = id ? items.find(x => x.id === id) : null; if (!n) { n = { id: "n" + uid(), createdAt: Date.now() }; items.push(n); } Object.assign(n, { title, body: $("#ntBody").value, subj: $("#ntSubj").value, kpId: $("#ntKp").value, mistakeId: $("#ntMistake").value, todoId: $("#ntTodo").value, updatedAt: Date.now() }); saveNoteItems(items); closeSheet(); ui.matTab = "notes"; toast("笔记已保存"); render(); break; }
+    case "delNote": { const items = noteItems(); const n = items.find(x => x.id === id); if (!n) break; saveNoteItems(items.filter(x => x.id !== id)); closeSheet(); render(); toastUndo("笔记已删除", () => { const cur = noteItems(); cur.push(n); saveNoteItems(cur); render(); }); break; }
     case "saveMat": { const n = $("#nmName").value.trim(); if (!n) { toast("请填写资料名称"); return; } DB.put("materials", { id: "c" + uid(), subj: $("#nmSubj").value, phase: $("#nmPhase").value, name: n, status: 0 }); closeSheet(); render(); break; }
     case "delMat": DB.del("materials", id); render(); break;
     case "saveSchool": saveS({ school: $("#schName").value.trim(), major: $("#schMajor").value.trim() }); toast("已保存"); render(); break;
+    case "goalAdd": { const title = $("#goalTitle").value.trim(); if (!title) { toast("写一个阶段目标"); return; } const items = goalItems(); items.push({ id: "g" + uid(), title, date: $("#goalDate").value || "", done: false, note: "", createdAt: Date.now() }); saveGoalItems(items); render(); toast("阶段目标已添加"); break; }
+    case "goalDone": { const items = goalItems(); const g = items.find(x => x.id === id); if (!g) break; g.done = !g.done; saveGoalItems(items); render(); break; }
+    case "goalDel": { const items = goalItems(); const g = items.find(x => x.id === id); if (!g) break; saveGoalItems(items.filter(x => x.id !== id)); render(); toastUndo("阶段目标已删除", () => { const cur = goalItems(); cur.push(g); saveGoalItems(cur); render(); }); break; }
+    case "homeCfgToggle": { const cfg = homeCfg(); if (cfg.hidden.has(el.dataset.k)) cfg.hidden.delete(el.dataset.k); else cfg.hidden.add(el.dataset.k); saveHomeCfg(cfg); render(); break; }
+    case "homeCfgMove": { const cfg = homeCfg(); const from = cfg.order.indexOf(el.dataset.k); const to = from + (+el.dataset.d); if (from < 0 || to < 0 || to >= cfg.order.length) break; [cfg.order[from], cfg.order[to]] = [cfg.order[to], cfg.order[from]]; saveHomeCfg(cfg); render(); break; }
     case "addLine": sheetSimple("添加一年复试线", [{ id: "nlYear", label: "年份", type: "number", ph: "2026" }, { id: "nlName", label: "院校 / 专业", ph: S().school }, { id: "nlLine", label: "复试线（总分）", type: "number" }, { id: "nlApply", label: "报考人数（可选）", type: "number" }, { id: "nlAdmit", label: "录取人数（可选）", type: "number" }], "saveLine"); break;
     case "saveLine": { const y = $("#nlYear").value, l = $("#nlLine").value; if (!y || !l) { toast("请填写年份和复试线"); return; } DB.put("schools", { year: y, name: $("#nlName").value.trim() || S().school, line: +l, apply: $("#nlApply").value, admit: $("#nlAdmit").value }); closeSheet(); render(); break; }
     case "delLine": DB.del("schools", id); render(); break;
-    case "saveSettings": { const tg = {}; SK.forEach(k => tg[k] = clamp(+$("#tg_" + k).value || 0, 0, SUBJ[k].full)); const ex = $("#setExam").value, st = $("#setStart").value; if (!ex) { toast("请填写初试日期"); return; } saveS({ examDate: ex, startDate: st || today(), targets: tg, dailyGoalMin: clamp(+$("#setDaily").value || 480, 30, 900) }); toast("已保存"); render(); break; }
+    case "saveSettings": { const tg = {}; SK.forEach(k => tg[k] = clamp(+$("#tg_" + k).value || 0, 0, SUBJ[k].full)); const ex = $("#setExam").value, st = $("#setStart").value; if (!ex) { toast("请填写初试日期"); return; } const fav = ($("#setFavSubj") || {}).value || "math"; const dark = !!($("#setDark") && $("#setDark").checked); const homeView = (($("#setHomeView") || {}).value && VIEW_KEYS.includes($("#setHomeView").value)) ? $("#setHomeView").value : "home"; const fontScale = Math.max(.9, Math.min(1.3, +($("#setFontScale") || {}).value || 1)); saveS({ examDate: ex, startDate: st || today(), targets: tg, dailyGoalMin: clamp(+$("#setDaily").value || 480, 30, 900), favSubj: fav, dark, homeView, fontScale }); applyTheme(); toast("已保存"); render(); break; }
     case "themeSheet": openSheet(sheetHead("选择主题") + themeGrid()); break;
     case "setTheme": saveS({ theme: el.dataset.k }); applyTheme(); toast("已切换为「" + THEMES[el.dataset.k].name + "」主题"); if (ui.sheet) openSheet(sheetHead("选择主题") + themeGrid()); render(); break;
     case "pickBg": ui.draft = ui.draft || {}; photoTarget = "bg"; photoInput.removeAttribute("capture"); photoInput.click(); break;
@@ -2813,10 +3362,20 @@ document.addEventListener("click", async e => {
       break;
     }
     case "syncNow": SYNC.run({ manual: true }); break;
+    case "syncConflicts": sheetSyncConflicts(); break;
+    case "syncConflictsClear": SYNC.clearConflicts(); closeSheet(); toast("已清除冲突记录"); render(); break;
     case "syncOff": SYNC.clearCred(); DB.put("meta", { id: "syncCfg" }); DB.put("meta", { id: "syncState" }); toast("已退出同步，本机数据保留"); render(); break;
     case "copyExport": { const t = $("#exportText"); try { await navigator.clipboard.writeText(t.value); toast("已复制"); } catch (err) { t.select(); toast("已选中，请手动复制"); } break; }
     case "import": $("#importFile").click(); break;
     case "askClear": ui.confirm = "clear"; render(); break;
+    case "saveAutoCfg": { const cfg = { enabled: !!($("#autoEnabled") && $("#autoEnabled").checked), reminderTime: ($("#autoTime") || {}).value || "20:00", autoReview: !!($("#autoReview") && $("#autoReview").checked), overdueReminder: !!($("#autoOverdue") && $("#autoOverdue").checked), dailyPlan: !!($("#autoDailyPlan") && $("#autoDailyPlan").checked), weekly: !!($("#autoWeekly") && $("#autoWeekly").checked), monthly: !!($("#autoMonthly") && $("#autoMonthly").checked) }; saveAutoCfg(cfg); if (cfg.enabled) { autoRun(); toast("自动化已开启"); } else toast("自动化已关闭"); render(); break; }
+    case "autoRunNow": { const r = autoRun(); toast("已检查自动安排：新增复习任务 " + r.created + " 条，通知 " + r.notices + " 条"); render(); break; }
+    case "notifFilter": ui.notifFilter = el.dataset.v; render(); break;
+    case "notifRead": { const items = notifItems(); const n = items.find(x => x.id === id); if (n) { n.read = true; saveNotifItems(items); } render(); break; }
+    case "notifReadAll": { const items = notifItems(); items.forEach(n => n.read = true); saveNotifItems(items); render(); break; }
+    case "notifDel": { const items = notifItems(); const n = items.find(x => x.id === id); if (!n) break; saveNotifItems(items.filter(x => x.id !== id)); render(); toastUndo("通知已删除", () => { const cur = notifItems(); cur.push(n); saveNotifItems(cur); render(); }); break; }
+    case "notifClear": { const old = notifItems(); saveNotifItems([]); render(); toastUndo("通知已清理", () => { saveNotifItems(old); render(); }); break; }
+    case "storageReport": { const photos = await DB.photoAll(); const chars = photos.reduce((a, p) => a + ((p && p.data) || "").length, 0); const records = DB.cols.reduce((a, c) => a + DB.raw(c).length, 0); openSheet(sheetHead("存储占用") + '<div class="small">照片 ' + photos.length + ' 张，约 ' + (chars / 1024 / 1024).toFixed(2) + ' MB；记录约 ' + records + ' 条。</div><p class="small muted">按本机 data URL 字符数估算，实际占用可能略有差异。清理前请先导出备份；旧版本编辑错题留下的照片可能仍占用空间。</p><button class="btn" data-act="close" style="width:100%">关闭</button>'); break; }
     case "cancelConfirm": ui.confirm = null; render(); break;
     case "doClear": { const keep = ["syncCfg", "syncState", "settings"]; for (const c of DB.cols) for (const o of DB.raw(c)) if (!o.deleted && !(c === "meta" && keep.includes(o.id))) DB.del(c, o.id); const st0 = DB.get("meta", "settings"); if (st0 && st0.demo) { delete st0.demo; DB.put("meta", st0); } await DB.photoClear(); ui.confirm = null; toast(SYNC.cfg() && SYNC.cfg().user ? "已清除，其他设备同步后也会清空" : "已清除全部数据"); render(); if (SYNC.cfg() && SYNC.cfg().user) SYNC.run(); break; }
   }
@@ -2824,10 +3383,17 @@ document.addEventListener("click", async e => {
 document.addEventListener("input", e => {
   if (e.target.classList.contains("wp-t") && ui.wpd && ui.wpd.items) { const x = ui.wpd.items.find(i => i.k === e.target.dataset.k); if (x) x.title = e.target.value; }
   if (e.target.id === "kbq") { ui.kbQuery = e.target.value; const pos = e.target.selectionStart; render(); const q = $("#kbq"); if (q) { q.focus(); try { q.setSelectionRange(pos, pos); } catch (er) {} } }
+  if (e.target.id === "noteSearch") { ui.noteQuery = e.target.value; const pos = e.target.selectionStart; render(); const q = $("#noteSearch"); if (q) { q.focus(); try { q.setSelectionRange(pos, pos); } catch (er) {} } }
 });
 document.addEventListener("change", e => {
   if (e.target.id === "mfReason") { ui.mf.reason = e.target.value; render(); }
+  if (e.target.id === "mfChapter") { ui.mf.chapter = e.target.value; ui.mf.kp = "all"; render(); }
+  if (e.target.id === "mfKp") { ui.mf.kp = e.target.value; render(); }
   if (e.target.id === "dKp" && ui.draft) ui.draft.kpId = e.target.value;
+});
+document.addEventListener("focusin", e => {
+  if (!matchMedia("(max-width:860px)").matches || !/^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName)) return;
+  setTimeout(() => { try { e.target.scrollIntoView({ block: "center", behavior: "smooth" }); } catch (err) {} }, 320);
 });
 document.addEventListener("keydown", e => { if (e.key === "Escape" && ui.sheet) { closeSheet(); render(); } if (e.key === "Enter" && e.target.id === "todoText") { const b = document.querySelector('[data-act="todoAdd"]'); if (b) b.click(); } });
 setInterval(tick, 1000);
@@ -2838,10 +3404,15 @@ document.addEventListener("visibilitychange", () => { if (!document.hidden && !u
   await DB.init(); applyTheme(); await loadHeroPhoto();
   let legacySyncScrubbed = false;
   try { legacySyncScrubbed = scrubLegacySyncSecrets(); } catch (e) {}
+  let dataMigrated = false;
+  try { dataMigrated = migrateData(); } catch (e) {}
   try { if (navigator.storage && navigator.storage.persist) navigator.storage.persist(); } catch (e) {}
-  let h = location.hash.slice(1); h = ALIAS[h] || h; ui.view = VIEW_KEYS.includes(h) || h === "more" ? h : "home";
+  let h = location.hash.slice(1); h = ALIAS[h] || h; const homeFallback = VIEW_KEYS.includes(S().homeView) ? S().homeView : "home"; ui.view = VIEW_KEYS.includes(h) || h === "more" ? h : homeFallback;
   render(); showQuote(); SYNC.start();
   if (legacySyncScrubbed) toast("已清除旧版本明文保存的同步密码，请重新输入");
+  if (dataMigrated) toast("数据已升级到版本 " + DATA_SCHEMA_VERSION + "，原有记录保留");
+  try { const auto = autoRun(); if (auto.created) { render(); toast("已自动生成 " + auto.created + " 条待复习任务"); } } catch (e) {}
+  setInterval(() => { if (!document.hidden && autoCfg().enabled) autoCheckReminders(); }, 5 * 60 * 1000);
   // 部署到自己的网址后（非嵌入页面），启用离线缓存与“添加到主屏幕”
   try { if (window.top === window && location.protocol.startsWith("http") && "serviceWorker" in navigator) { const l = document.createElement("link"); l.rel = "manifest"; l.href = "manifest.json"; document.head.appendChild(l); navigator.serviceWorker.register("sw.js").catch(() => {}); } } catch (e) {}
 })();
