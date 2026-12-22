@@ -25,17 +25,33 @@ jobs:
       - name: Install Playwright package
         run: |
           npm install --no-save --package-lock=false --no-audit --no-fund playwright@1.56.1
-      - name: Run phase 1-4 browser and desktop bridge tests
-        env:
-          PLAYWRIGHT_CHANNEL: chrome
-        run: |
-          node tests/phase1-security.test.mjs
-          node tests/phase1-desktop-bridge.test.mjs
-          node tests/phase2-features.test.mjs
-          node tests/phase2-desktop.test.mjs
-          node tests/phase3-intelligence.test.mjs
-          node tests/phase3-desktop.test.mjs
-          node tests/phase4-platform.test.mjs
-          node tests/phase4-desktop.test.mjs
-          node tests/phase5-qbank.test.mjs
-          node tests/phase5-qbank-desktop.test.mjs
+      - name: Phase 1 security tests
+        env: { PLAYWRIGHT_CHANNEL: chrome }
+        run: node tests/phase1-security.test.mjs
+      - name: Phase 1 desktop bridge tests
+        env: { PLAYWRIGHT_CHANNEL: chrome }
+        run: node tests/phase1-desktop-bridge.test.mjs
+      - name: Phase 2 feature tests
+        env: { PLAYWRIGHT_CHANNEL: chrome }
+        run: node tests/phase2-features.test.mjs
+      - name: Phase 2 desktop tests
+        env: { PLAYWRIGHT_CHANNEL: chrome }
+        run: node tests/phase2-desktop.test.mjs
+      - name: Phase 3 intelligence tests
+        env: { PLAYWRIGHT_CHANNEL: chrome }
+        run: node tests/phase3-intelligence.test.mjs
+      - name: Phase 3 desktop tests
+        env: { PLAYWRIGHT_CHANNEL: chrome }
+        run: node tests/phase3-desktop.test.mjs
+      - name: Phase 4 platform tests
+        env: { PLAYWRIGHT_CHANNEL: chrome }
+        run: node tests/phase4-platform.test.mjs
+      - name: Phase 4 desktop tests
+        env: { PLAYWRIGHT_CHANNEL: chrome }
+        run: node tests/phase4-desktop.test.mjs
+      - name: Phase 5 question bank tests
+        env: { PLAYWRIGHT_CHANNEL: chrome }
+        run: node tests/phase5-qbank.test.mjs
+      - name: Phase 5 question bank desktop tests
+        env: { PLAYWRIGHT_CHANNEL: chrome }
+        run: node tests/phase5-qbank-desktop.test.mjs
