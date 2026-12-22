@@ -105,6 +105,9 @@ jobs:
       - name: Phase 5 knowledge outline tests
         env: { PLAYWRIGHT_CHANNEL: chrome }
         run: node tests/phase5-knowledge-outline.test.mjs
+      - name: Phase 5 knowledge import validation tests
+        env: { PLAYWRIGHT_CHANNEL: chrome }
+        run: node tests/phase5-knowledge-import-validation.test.mjs
   rust:
     runs-on: ubuntu-latest
     timeout-minutes: 30

@@ -104,6 +104,7 @@ await page.locator('[data-act="ksKpAdd"][data-s="cs"][data-c="' + addedChapter.i
 await page.locator("#ksKpName").fill("版本新增知识点");
 await page.locator('[data-act="ksKpSave"]').click();
 await page.waitForTimeout(80);
+await page.evaluate(async () => { const t = knowledgeTree("cs"), k = t.chapters.find(c => c.id === "cs-ch-1").kps.find(x => x.id === "cs-ch-1-kp-2"); Object.assign(k, { difficulty: "medium", importance: "key", estimatedMin: 50, tags: ["版本标签"], prereq: ["cs-ch-1-kp-3"] }); saveKnowledgeTree("cs", t); await DB.flush(); });
 
 await page.locator("#ksVersionSelect").selectOption(oldId);
 await page.waitForTimeout(120);
@@ -127,6 +128,11 @@ const diffText = await page.locator(".sheet").textContent();
 assert.match(diffText, /版本新增章节/);
 assert.match(diffText, /版本新增知识点/);
 assert.match(diffText, /新增章节/);
+assert.match(diffText, /难度：简单 → 中等/);
+assert.match(diffText, /重要程度：普通 → 重点/);
+assert.match(diffText, /预计学习时间：20 分钟 → 50 分钟/);
+assert.match(diffText, /标签：无 → 版本标签/);
+assert.match(diffText, /前置知识点：无 → 串联与并联/);
 await page.locator('[data-act="close"]').first().click();
 
 await page.locator('[data-act="ksVersionImport"]').click();
