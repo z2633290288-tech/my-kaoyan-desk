@@ -59,13 +59,13 @@ assert.equal(random.id, created.id);
 assert.match(random.text, /重要极限是什么/);
 
 await page.locator(`[data-act="cardReviewRate"][data-id="${created.id}"][data-v="1"]`).first().click();
-const reviewed = await page.evaluate(() => { const c = cardById(allCards()[0].id); return { stage: c.reviewStage, days: daysBetween(today(), c.nextReview), logs: c.reviewLog.length, snapshot: c.reviewLog[0].front }; });
+const reviewed = await page.evaluate(() => { const c = cardById(allCards()[0].id); const logs = cardLogs(); return { stage: c.reviewStage, days: daysBetween(today(), c.nextReview), logs: logs.length, snapshot: logs[0].front }; });
 assert.equal(reviewed.stage, 1);
 assert.equal(reviewed.days, 3);
 assert.equal(reviewed.logs, 1);
 assert.equal(reviewed.snapshot, "重要极限是什么？");
 
-const duplicate = await page.evaluate(() => { const c = cardById(allCards()[0].id); const before = c.reviewLog.length; const ok = cardReviewRate(c.id, 0); return { ok, before, after: cardById(c.id).reviewLog.length }; });
+const duplicate = await page.evaluate(() => { const c = cardById(allCards()[0].id); const before = cardLogs().length; const ok = cardReviewRate(c.id, 0); return { ok, before, after: cardLogs().length }; });
 assert.equal(duplicate.ok, false);
 assert.equal(duplicate.after, duplicate.before);
 
@@ -86,15 +86,16 @@ const backupCheck = await page.evaluate(() => {
   const docs = {}; DB.cols.forEach(c => docs[c] = DB.raw(c).filter(o => backupAllowed(c, o)));
   const data = { app: "kaoyan-desk", version: 1, exportedAt: new Date().toISOString(), docs, photos: [] };
   const parsed = validateBackup(data);
-  return { cards: docs.cards.length, parsed: parsed.records.length };
+  return { cards: docs.cards.length, logs: docs.cardReviewLogs.length, parsed: parsed.records.length };
 });
 assert.equal(backupCheck.cards, 1);
+assert.equal(backupCheck.logs, 6);
 assert.ok(backupCheck.parsed >= 1);
 
 await page.reload();
 await page.waitForFunction(() => document.querySelector("#main")?.innerHTML.length > 50, null, { timeout: 15000 });
 await page.waitForTimeout(500);
-const persisted = await page.evaluate(() => { const c = allCards()[0]; return { cards: allCards().length, stage: c.reviewStage, logs: c.reviewLog.length, back: c.back }; });
+const persisted = await page.evaluate(() => { const c = allCards()[0]; return { cards: allCards().length, stage: c.reviewStage, logs: cardLogs().length, back: c.back }; });
 assert.equal(persisted.cards, 1);
 assert.equal(persisted.stage, 4);
 assert.equal(persisted.logs, 6);
@@ -109,6 +110,12 @@ await page.evaluate(async () => {
   await DB.flush(); const c = cardById("card2"); cardEnsureReview(c); await DB.flush();
   ui.view = "qbank"; ui.qbankTab = "cards"; ui.cardRandomId = ""; render();
 });
+await page.locator('[data-act="cardStart"][data-v="random"]').click();
+assert.equal(await page.evaluate(() => ui.cardRun.ids.length), 2);
+await page.locator('[data-act="cardRunEnd"]').click();
+await page.locator('[data-act="cardStart"][data-v="unmastered"]').click();
+assert.deepEqual(await page.evaluate(() => ui.cardRun.ids), ["card2"]);
+await page.locator('[data-act="cardRunEnd"]').click();
 await page.locator('[data-act="cardStart"][data-v="sequence"]').click();
 assert.equal(await page.evaluate(() => ui.cardRun.ids.length), 2);
 assert.match(await page.locator("#main").textContent(), /1 \/ 2/);
@@ -116,7 +123,8 @@ await page.locator('[data-act="cardNext"]').click();
 assert.equal(await page.evaluate(() => ui.cardRun.index), 1);
 await page.locator('[data-act="cardPrev"]').click();
 assert.equal(await page.evaluate(() => ui.cardRun.index), 0);
-await page.locator('[data-act="cardFlip"]').first().click();
+await page.locator(".flip-card").first().focus();
+await page.locator(".flip-card").first().press("Enter");
 assert.equal(await page.evaluate(() => document.querySelector(".flip-card")?.classList.contains("flipped")), true);
 await page.locator('[data-act="cardRunEnd"]').click();
 
@@ -132,6 +140,8 @@ await page.evaluate(() => { ui.view = "qbank"; ui.qbankTab = "cards"; render(); 
 await page.locator('[data-act="cardDel"]').first().click();
 await page.locator('[data-act="cardDel"]').first().click();
 assert.equal(await page.evaluate(() => allCards().length), 0);
+assert.ok(await page.evaluate(() => cardLogs().length >= 6));
+assert.ok(await page.evaluate(() => cardStats().streak >= 1));
 assert.deepEqual(errors, []);
 
 await browser.close();

@@ -723,7 +723,7 @@ const MAX_RECORD_CHARS = 1024 * 1024;
 const MAX_IMPORT_RECORDS = 50000;
 const MAX_IMPORT_PHOTOS = 5000;
 const APP_VERSION = "1.0.0";
-const DATA_SCHEMA_VERSION = 8;
+const DATA_SCHEMA_VERSION = 9;
 const SAFE_RECORD_ID = /^[^\u0000-\u001F\u007F\\<>"'&]{1,128}$/u;
 const FORBIDDEN_KEYS = new Set(["__proto__", "prototype", "constructor", "then"]);
 const RECORD_SUBJECT_COLS = new Set(["customKp", "mistakes", "exams", "sessions", "materials", "todos"]);
@@ -1062,7 +1062,7 @@ const PHASES = [
 const DB = (() => {
   const mem = {}; let idb = null; let persistent = true;
   let writeChain = Promise.resolve(); let writeError = null;
-  const COLS = ["progress","customKp","mistakes","exams","sessions","materials","schools","todos","meta","mentor","questions","quiz","qWrong","cards"];
+  const COLS = ["progress","customKp","mistakes","exams","sessions","materials","schools","todos","meta","mentor","questions","quiz","qWrong","cards","cardReviewLogs"];
   COLS.forEach(c => mem[c] = {});
   function showFailure(err) {
     if (typeof document === "undefined") return;
@@ -1444,7 +1444,7 @@ const VIEWS = [
   ["home","总览"],["focus","专注"],["today","今日"],["progress","进度"],["kb","知识库"],["qbank","题库"],["mistakes","错题本"],["report","周报"],["stats","统计"],["plan","规划"],["exams","套卷"],["materials","资料"],["graph","图谱"],["school","院校"],["summary","总结"],["setup","设置"],["notices","通知"],
 ];
 const VIEW_KEYS = VIEWS.map(v => v[0]);
-const ui = { view: "home", kbSubj: "math", kbFilter: "all", kbQuery: "", open: new Set(), mf: { subj: "all", state: "open", reason: "all", chapter: "all", kp: "all", mastery: "all" }, examSubj: "math", draft: null, sheet: null, confirm: null, taskFilter: { state: "all", subj: "all" }, matTab: "materials", noteQuery: "", notifFilter: "all", reportPeriod: "week", repDay: "", repMonth: "", qbankTab: "bank", qf: { subj: "all", chapter: "all", difficulty: "all", type: "all", query: "" }, qwFilter: "open", qwSubj: "all", qwChapter: "all", qwQuery: "", qfavoriteQuery: "", qrevSubj: "all", qrevFrom: "", qrevTo: "", cf: { subj: "all", chapter: "all", kind: "all", mastery: "all", query: "" }, cardFlip: new Set(), cardRun: null, cHisSubj: "all", cHisFrom: "", cHisTo: "", cardRandomId: "", quizResultId: "", quizConfirm: false };
+const ui = { view: "home", kbSubj: "math", kbFilter: "all", kbQuery: "", open: new Set(), mf: { subj: "all", state: "open", reason: "all", chapter: "all", kp: "all", mastery: "all" }, examSubj: "math", draft: null, sheet: null, confirm: null, taskFilter: { state: "all", subj: "all" }, matTab: "materials", noteQuery: "", notifFilter: "all", reportPeriod: "week", repDay: "", repMonth: "", qbankTab: "bank", qf: { subj: "all", chapter: "all", difficulty: "all", type: "all", query: "" }, qwFilter: "open", qwSubj: "all", qwChapter: "all", qwQuery: "", qfavoriteQuery: "", qrevSubj: "all", qrevFrom: "", qrevTo: "", cf: { subj: "all", chapter: "all", kind: "all", mastery: "all", query: "" }, cardFlip: new Set(), cardRun: null, cHisSubj: "all", cHisFrom: "", cHisTo: "", cHisLimit: 100, cardRandomId: "", quizResultId: "", quizConfirm: false };
 const ALIAS = { todo: "today", review: "today" };
 function go(v) { v = ALIAS[v] || v; if (!VIEW_KEYS.includes(v) && v !== "more") v = "home"; ui.view = v; try { if (location.hash !== "#" + v) history.replaceState(null, "", "#" + v); } catch (e) {} render(); window.scrollTo(0, 0); }
 window.addEventListener("hashchange", () => { let h = location.hash.slice(1); h = ALIAS[h] || h; if (h && h !== ui.view) { ui.view = VIEW_KEYS.includes(h) || h === "more" ? h : "home"; render(); window.scrollTo(0, 0); } });
@@ -2049,6 +2049,16 @@ function cardEnsureReview(card) {
   card.updatedAt = Date.now(); DB.put("cards", card);
 }
 function ensureCardReviewPlans() { for (const c of allCards()) if (!c.nextReview) cardEnsureReview(c); }
+function ensureCardReviewLogs() {
+  for (const c of allCards()) {
+    if (!Array.isArray(c.reviewLog)) continue;
+    c.reviewLog.forEach((l, i) => {
+      const id = "cl-" + c.id + "-m" + i;
+      if (!DB.get("cardReviewLogs", id)) DB.put("cardReviewLogs", { id, cardId: c.id, front: l.front || c.front || "", back: c.back || "", subj: l.subj || c.subj, chapter: l.chapter || c.chapter || "", kp: c.kp || "", kind: c.kind || "", d: l.d || today(), rating: l.rating, stage: l.stage || 0, next: l.next || "", createdAt: Date.now(), updatedAt: Date.now() });
+    });
+    delete c.reviewLog; c.updatedAt = Date.now(); DB.put("cards", c);
+  }
+}
 function cardReviewRate(id, rating, force) {
   const c = cardById(id); if (!c) return false;
   if (!force && c.lastReview === today()) { toast("这张卡片今天已经复习过了，明天再来"); return false; }
@@ -2059,13 +2069,12 @@ function cardReviewRate(id, rating, force) {
   else { stage = oldStage >= 3 ? 4 : 3; days = stage >= 4 ? 30 : 15; }
   c.reviewStage = stage; c.nextReview = addDays(today(), days); c.lastReview = today(); c.lastReviewResult = rating;
   c.mastered = rating === 3;
-  c.reviewLog = Array.isArray(c.reviewLog) ? c.reviewLog : [];
-  c.reviewLog.push({ d: today(), rating, stage, next: c.nextReview, front: c.front, subj: c.subj, chapter: c.chapter || "" });
+  DB.put("cardReviewLogs", { id: "cl" + uid(), cardId: c.id, front: c.front, back: c.back || "", subj: c.subj, chapter: c.chapter || "", kp: c.kp || "", kind: c.kind || "", d: today(), rating, stage, next: c.nextReview, createdAt: Date.now(), updatedAt: Date.now() });
   c.updatedAt = Date.now(); DB.put("cards", c);
   return true;
 }
 function cardLogs() {
-  return allCards().flatMap(c => (Array.isArray(c.reviewLog) ? c.reviewLog : []).map(l => ({ ...l, cardId: c.id, front: l.front || c.front, subj: l.subj || c.subj, chapter: l.chapter || c.chapter || "" }))).sort((a, b) => String(b.d).localeCompare(String(a.d)) || ((b.stage || 0) - (a.stage || 0)));
+  return DB.all("cardReviewLogs").slice().sort((a, b) => String(b.d).localeCompare(String(a.d)) || ((b.stage || 0) - (a.stage || 0)));
 }
 function cardStats() {
   const all = allCards(), logs = cardLogs(), days = new Set(logs.map(l => l.d).filter(Boolean));
@@ -2073,7 +2082,7 @@ function cardStats() {
   while (days.has(d)) { streak++; d = addDays(d, -1); }
   const bySubj = {}; SK.forEach(s => bySubj[s] = { total: 0, mastered: 0 });
   for (const c of all) if (bySubj[c.subj]) { bySubj[c.subj].total++; if (c.mastered) bySubj[c.subj].mastered++; }
-  return { total: all.length, due: cardDue().length, mastered: all.filter(c => c.mastered).length, reviewedToday: all.filter(c => (c.reviewLog || []).some(l => l.d === today())).length, streak, bySubj };
+  return { total: all.length, due: cardDue().length, mastered: all.filter(c => c.mastered).length, reviewedToday: logs.filter(l => l.d === today()).length, streak, bySubj };
 }
 function startCardRun(mode) {
   let cs = allCards().filter(c => cardFilterMatch(c, ui.cf));
@@ -2294,9 +2303,11 @@ function vCardsView() {
 }
 function vCardHistoryView() {
   const logs = cardLogs().filter(l => (ui.cHisSubj === "all" || l.subj === ui.cHisSubj) && (!ui.cHisFrom || String(l.d) >= ui.cHisFrom) && (!ui.cHisTo || String(l.d) <= ui.cHisTo));
+  const shown = logs.slice(0, ui.cHisLimit || 100);
   const subjOpts = '<option value="all">全部科目</option>' + SK.map(s => '<option value="' + s + '"' + (ui.cHisSubj === s ? " selected" : "") + ">" + SUBJ[s].name + "</option>").join("");
   return '<div class="card"><div class="card-head"><h2>卡片复习历史</h2><span class="small muted">共 ' + logs.length + ' 条</span></div><div class="grid g2" style="gap:8px"><label class="f"><span>科目</span><select id="cHisSubj">' + subjOpts + '</select></label><label class="f"><span>开始日期</span><input type="date" id="cHisFrom" value="' + esc(ui.cHisFrom) + '"></label><label class="f"><span>结束日期</span><input type="date" id="cHisTo" value="' + esc(ui.cHisTo) + '"></label></div>' +
-    (logs.length ? logs.slice(0, 100).map(l => '<div class="li"><div class="grow"><div class="t">' + esc(String(l.front || "").slice(0, 90)) + '</div><div class="small muted">' + SUBJ[l.subj]?.name + (l.chapter ? " · " + esc(l.chapter) : "") + " · " + esc(l.d || "") + '</div></div><span class="small muted">' + (QREV_NAMES[l.rating] || "") + " · " + (l.stage || 0) + " 轮</span></div>").join("") : '<div class="empty">没有符合条件的卡片复习历史。</div>') + "</div>";
+    (shown.length ? shown.map(l => '<div class="li"><div class="grow"><div class="t">' + esc(String(l.front || "").slice(0, 90)) + '</div><div class="small muted">' + SUBJ[l.subj]?.name + (l.chapter ? " · " + esc(l.chapter) : "") + " · " + esc(l.d || "") + '</div></div><span class="small muted">' + (QREV_NAMES[l.rating] || "") + " · " + (l.stage || 0) + " 轮</span></div>").join("") : '<div class="empty">没有符合条件的卡片复习历史。</div>') +
+    (shown.length < logs.length ? '<div class="row" style="margin-top:10px"><button class="btn" data-act="cHisMore">加载更多</button></div>' : "") + "</div>";
 }
 
 /* ====================== 组件 ====================== */
@@ -3923,6 +3934,7 @@ document.addEventListener("click", async e => {
     case "cardPrev": { if (!ui.cardRun) break; ui.cardRun.index = Math.max(0, ui.cardRun.index - 1); ui.cardFlip.clear(); render(); break; }
     case "cardNext": { if (!ui.cardRun) break; ui.cardRun.index = Math.min(ui.cardRun.ids.length - 1, ui.cardRun.index + 1); ui.cardFlip.clear(); render(); break; }
     case "cardRunEnd": ui.cardRun = null; render(); break;
+    case "cHisMore": ui.cHisLimit = (ui.cHisLimit || 100) + 100; render(); break;
     case "cardAdd": sheetCard(); break;
     case "cardEdit": { const c = cardById(id); if (c) sheetCard(c); break; }
     case "cardSave": {
@@ -4041,7 +4053,7 @@ document.addEventListener("focusin", e => {
   if (!matchMedia("(max-width:860px)").matches || !/^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName)) return;
   setTimeout(() => { try { e.target.scrollIntoView({ block: "center", behavior: "smooth" }); } catch (err) {} }, 320);
 });
-document.addEventListener("keydown", e => { if (e.key === "Escape" && ui.sheet) { closeSheet(); render(); } if (e.key === "Enter" && e.target.id === "todoText") { const b = document.querySelector('[data-act="todoAdd"]'); if (b) b.click(); } });
+document.addEventListener("keydown", e => { if (e.key === "Escape" && ui.sheet) { closeSheet(); render(); } if (e.key === "Enter" && e.target.id === "todoText") { const b = document.querySelector('[data-act="todoAdd"]'); if (b) b.click(); } if ((e.key === "Enter" || e.key === " ") && e.target.closest && e.target.closest('[data-act="cardFlip"]')) { e.preventDefault(); const flip = e.target.closest('[data-act="cardFlip"]'); flip.click(); } });
 setInterval(tick, 1000);
 document.addEventListener("visibilitychange", () => { if (!document.hidden && !ui.sheet) render(); else syncWake(); });
 
@@ -4055,6 +4067,7 @@ document.addEventListener("visibilitychange", () => { if (!document.hidden && !u
   applyMode(S().mode);
   try { ensureQuestionReviewPlans(); } catch (e) {}
   try { ensureCardReviewPlans(); } catch (e) {}
+  try { ensureCardReviewLogs(); } catch (e) {}
   try { if (navigator.storage && navigator.storage.persist) navigator.storage.persist(); } catch (e) {}
   let h = location.hash.slice(1); h = ALIAS[h] || h; const homeFallback = VIEW_KEYS.includes(S().homeView) ? S().homeView : "home"; ui.view = VIEW_KEYS.includes(h) || h === "more" ? h : homeFallback;
   render(); showQuote(); SYNC.start();

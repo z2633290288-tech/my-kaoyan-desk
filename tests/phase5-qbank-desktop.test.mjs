@@ -89,7 +89,7 @@ const desktopCard = await page.evaluate(async () => {
   await DB.flush();
   const c = cardById("dcard"); cardEnsureReview(c); cardReviewRate("dcard", 1); await DB.flush();
   const x = cardById("dcard");
-  return { stage: x.reviewStage, days: daysBetween(today(), x.nextReview), logs: x.reviewLog.length };
+  return { stage: x.reviewStage, days: daysBetween(today(), x.nextReview), logs: cardLogs().length };
 });
 assert.equal(desktopCard.stage, 1);
 assert.equal(desktopCard.days, 3);
@@ -107,7 +107,7 @@ const afterRestart = await page.evaluate((quizId) => ({
   mastered: DB.get("qWrong", "dq1")?.mastered,
   cards: allCards().length,
   cardStage: cardById("dcard")?.reviewStage || 0,
-  cardLogs: cardById("dcard")?.reviewLog?.length || 0
+  cardLogs: DB.all("cardReviewLogs").length
 }), desktopResult.quizId);
 assert.deepEqual(afterRestart.questions, ["dq1", "dq2"]);
 assert.match(afterRestart.stem, /修改/);
