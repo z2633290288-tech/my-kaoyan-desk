@@ -2245,7 +2245,7 @@ function qReviewView() {
   const completion = reviewedToday + due.length ? Math.round(reviewedToday / (reviewedToday + due.length) * 100) : 0;
   const revSubjOpts = '<option value="all">全部科目</option>' + SK.map(s => '<option value="' + s + '"' + (ui.qrevSubj === s ? " selected" : "") + ">" + SUBJ[s].name + "</option>").join("");
   const sourceName = s => s === "wrong" ? "错题" : s === "favorite" ? "收藏" : s;
-  return '<div class="card"><div class="card-head"><h2>智能复习</h2><span class="small muted">间隔：1 / 3 / 7 / 15 / 30 天</span></div>' +
+  return '<div class="card"><div class="card-head"><h2>智能复习</h2><div class="row"><button class="btn sm" data-act="smartReviewGenerate">生成今日复习任务</button><span class="small muted">间隔：1 / 3 / 7 / 15 / 30 天</span></div></div>' +
     '<div class="kpis"><div class="kpi"><div class="v num">' + due.length + '</div><div class="lab">今日待复习</div></div><div class="kpi"><div class="v num">' + scheduled.length + '</div><div class="lab">复习计划中</div></div><div class="kpi"><div class="v num">' + all.filter(q => (q.reviewSources || []).includes("wrong")).length + '</div><div class="lab">错题来源</div></div><div class="kpi"><div class="v num">' + all.filter(q => (q.reviewSources || []).includes("favorite")).length + '</div><div class="lab">收藏来源</div></div></div>' +
     '<div class="row small" style="gap:12px"><span>今日已复习 <b class="num">' + reviewedToday + '</b></span><span>当前到期 <b class="num">' + due.length + '</b></span><span>今日完成率 <b class="num">' + completion + '%</b></span></div>' +
     '<p class="small muted" style="margin:0">答错和收藏的题目会自动加入复习计划。复习后选择掌握程度，系统按 1、3、7、15、30 天调整下次复习日期。</p></div>' +
@@ -2379,7 +2379,8 @@ function todoList(limit, noAdd, filter) {
   const list = todayTodos(filter); const shown = limit ? list.slice(0, limit) : list;
   const spentMap = sessionMinutesByTodo();
   const priorityLabel = p => p >= 2 ? '<span class="pill s2">紧急</span>' : p === 1 ? '<span class="pill s1">重要</span>' : "";
-  return '<div class="todo">' + (shown.length ? shown.map(x => { const p = +x.priority || 0; const spent = spentMap[x.id] || 0; const meta = SUBJ[x.subj].name + (x.date < today() ? " · " + esc(x.date.slice(5)) + " 顺延" : "") + (x.estimateMin ? " · 预计 " + fmtMin(x.estimateMin) : "") + (spent ? " · 已专注 " + fmtMin(spent) : ""); return '<div class="todo-item swipe' + (x.done ? " done" : "") + (p > 0 ? " important" : "") + '" data-sid="' + esc(x.id) + '" data-sk="todo"><span class="bar-l bg-' + esc(x.subj) + '"></span><button class="chk' + (x.done ? " on" : "") + '" data-act="todoDone" data-id="' + esc(x.id) + '" aria-label="完成">' + (x.done ? '<svg viewBox="0 0 24 24" width="14" fill="none" stroke="#fff" stroke-width="3">' + ICONS.check + "</svg>" : "") + '</button><div class="grow" data-act="wtEdit" data-id="' + esc(x.id) + '" title="点击编辑"><div class="t">' + priorityLabel(p) + esc(x.title) + '</div><div class="small muted">' + meta + (x.pomos ? ' · <span class="tomatoes">' + "●".repeat(Math.min(x.pomos || 0, 8)) + " " + x.pomos + " 个番茄</span>" : "") + "</div>" + (x.note ? '<div class="small muted">' + esc(x.note) + "</div>" : "") + "</div>" +
+  const reviewLabel = x => x.autoKind === "smart-review" ? '<span class="chip">' + (x.reviewType === "card" ? "卡片复习" : "错题复习") + "</span>" : "";
+  return '<div class="todo">' + (shown.length ? shown.map(x => { const p = +x.priority || 0; const spent = spentMap[x.id] || 0; const meta = SUBJ[x.subj].name + (x.date < today() ? " · " + esc(x.date.slice(5)) + " 顺延" : "") + (x.estimateMin ? " · 预计 " + fmtMin(x.estimateMin) : "") + (spent ? " · 已专注 " + fmtMin(spent) : ""); return '<div class="todo-item swipe' + (x.done ? " done" : "") + (p > 0 ? " important" : "") + '" data-sid="' + esc(x.id) + '" data-sk="todo"><span class="bar-l bg-' + esc(x.subj) + '"></span><button class="chk' + (x.done ? " on" : "") + '" data-act="todoDone" data-id="' + esc(x.id) + '" aria-label="完成">' + (x.done ? '<svg viewBox="0 0 24 24" width="14" fill="none" stroke="#fff" stroke-width="3">' + ICONS.check + "</svg>" : "") + '</button><div class="grow" data-act="wtEdit" data-id="' + esc(x.id) + '" title="点击编辑"><div class="t">' + priorityLabel(p) + reviewLabel(x) + esc(x.title) + '</div><div class="small muted">' + meta + (x.pomos ? ' · <span class="tomatoes">' + "●".repeat(Math.min(x.pomos || 0, 8)) + " " + x.pomos + " 个番茄</span>" : "") + "</div>" + (x.note ? '<div class="small muted">' + esc(x.note) + "</div>" : "") + "</div>" +
     (x.done ? '<button class="btn sm" data-act="todoDel" data-id="' + esc(x.id) + '">删除</button>' : '<button class="play" data-act="todoPlay" data-id="' + esc(x.id) + '" aria-label="开始专注">' + ico("play") + "</button>") + "</div>"; }).join("") : '<div class="empty">今天还没有待办。写下第一件要做的事。</div>') +
     (limit && list.length > limit ? '<button class="btn sm" data-act="go" data-v="today" style="align-self:flex-start">还有 ' + (list.length - limit) + " 项</button>" : "") +
     (noAdd ? '</div>' : '<div class="todo-add"><select id="todoSubj" style="max-width:96px">' + SK.map(s => '<option value="' + s + '">' + SUBJ[s].name + "</option>").join("") + '</select><input type="text" id="todoText" placeholder="添加待办，如：王道 OS 第 3 章习题"><button class="btn pri" data-act="todoAdd">添加</button></div></div>');
@@ -2963,6 +2964,29 @@ function generatePlanTasks(date) {
     created++;
   }
   return created;
+}
+function generateSmartReviewTasks(date) {
+  date = date || today(); let created = 0;
+  for (const q of qReviewDue()) {
+    const w = DB.get("qWrong", q.id); if (!w || w.mastered) continue;
+    const due = q.nextReview || date, key = "smartreview:question:" + q.id + ":" + due;
+    if (DB.raw("todos").some(x => x.sourceKey === key)) continue;
+    DB.put("todos", { title: "复习错题：" + (q.stem || q.kp || "题目").slice(0, 60), subj: q.subj, date, done: false, pomos: 0, estimateMin: 15, priority: (w.wrongCount || 0) >= 2 ? 2 : 1, note: "到期错题复习", auto: true, autoKind: "smart-review", reviewType: "question", reviewId: q.id, reviewDue: due, sourceKey: key, createdAt: Date.now(), updatedAt: Date.now() });
+    created++;
+  }
+  for (const c of cardDue()) {
+    const due = c.nextReview || date, key = "smartreview:card:" + c.id + ":" + due;
+    if (DB.raw("todos").some(x => x.sourceKey === key)) continue;
+    DB.put("todos", { title: "复习卡片：" + (c.front || "卡片").slice(0, 60), subj: c.subj, date, done: false, pomos: 0, estimateMin: 10, priority: 1, note: "到期记忆卡片复习", auto: true, autoKind: "smart-review", reviewType: "card", reviewId: c.id, reviewDue: due, sourceKey: key, createdAt: Date.now(), updatedAt: Date.now() });
+    created++;
+  }
+  return created;
+}
+function syncSmartReviewTask(x) {
+  if (!x || x.autoKind !== "smart-review" || !x.reviewId) return;
+  if (x.reviewType === "question") { const q = questionById(x.reviewId); if (q && q.lastReview !== today()) qReviewRate(x.reviewId, 2); }
+  else if (x.reviewType === "card") { const c = cardById(x.reviewId); if (c && c.lastReview !== today()) cardReviewRate(x.reviewId, 2); }
+  x.reviewSynced = true; x.reviewResult = 2;
 }
 function vDailyPlans() {
   const all = allStudyPlans(), todayPlans = all.filter(p => planOccursOn(p, today()));
@@ -3849,6 +3873,7 @@ document.addEventListener("click", async e => {
     case "tmMode": { const t = tState(); t.mode = el.dataset.m; DB.put("meta", { ...t, id: "timer" }); render(); break; }
     case "studyPlanAdd": sheetStudyPlan(); break;
     case "planTasksGenerate": { const n = generatePlanTasks(today()); render(); toast(n ? "已生成 " + n + " 条今日任务" : "今日计划任务已存在"); break; }
+    case "smartReviewGenerate": { const n = generateSmartReviewTasks(today()); render(); toast(n ? "已生成 " + n + " 条复习任务" : "今日复习任务已存在"); break; }
     case "studyPlanEdit": { const p = DB.get("studyPlans", id); if (p) sheetStudyPlan(p); break; }
     case "studyPlanSave": {
       const pid = id, date = $("#spDate").value, subj = $("#spSubj").value, minutes = Math.max(1, Math.min(1440, +$("#spMinutes").value || 30));
@@ -3898,7 +3923,7 @@ document.addEventListener("click", async e => {
     case "tmReset": { const t = tState(); DB.put("meta", { id: "timer", mode: t.mode, subj: t.subj, running: false, acc: 0 }); document.body.classList.remove("zen"); render(); break; }
     case "zen": document.body.classList.toggle("zen"); render(); break;
     case "todoAdd": { const v = $("#todoText").value.trim(); if (!v) { toast("先写下要做的事"); return; } DB.put("todos", { title: v, subj: ($("#todoSubj") || {}).value || ui.qaSubj || "math", date: today(), done: false, pomos: 0 }); render(); const n = $("#todoText"); if (n) n.focus(); break; }
-    case "todoDone": { const x = DB.get("todos", id); x.done = !x.done; if (x.done) x.completedAt = Date.now(); else delete x.completedAt; if (x.done && x.kps && x.kps.length) { let n = 0; x.kps.forEach(k => { if (!(prog(k).status)) { setStatus(k, 1); n++; } }); if (n) setTimeout(() => toast(n + " 个知识点已标为学过"), 900); } if (x.done) { x.date = today(); buzz(); const r = el.getBoundingClientRect(); burst(r.left + r.width / 2, r.top + r.height / 2); } DB.put("todos", x); if (x.done && todayTodos().every(t => t.done)) setTimeout(() => { toast("今天的待办全部完成 🎉"); burst(innerWidth / 2, innerHeight / 3, 30); }, 300); render(); break; }
+    case "todoDone": { const x = DB.get("todos", id); x.done = !x.done; if (x.done) x.completedAt = Date.now(); else delete x.completedAt; if (x.done && x.kps && x.kps.length) { let n = 0; x.kps.forEach(k => { if (!(prog(k).status)) { setStatus(k, 1); n++; } }); if (n) setTimeout(() => toast(n + " 个知识点已标为学过"), 900); } if (x.done) { x.date = today(); buzz(); const r = el.getBoundingClientRect(); burst(r.left + r.width / 2, r.top + r.height / 2); } if (x.done) syncSmartReviewTask(x); DB.put("todos", x); if (x.done && todayTodos().every(t => t.done)) setTimeout(() => { toast("今天的待办全部完成 🎉"); burst(innerWidth / 2, innerHeight / 3, 30); }, 300); render(); break; }
     case "todoDel": { const x = DB.get("todos", id); if (!x) break; DB.del("todos", id); render(); toastUndo("已删除任务", () => { x.deleted = false; DB.put("todos", x); }); break; }
     case "todoDefer": { const x = ui.wt && ui.wt.id ? DB.get("todos", ui.wt.id) : null; if (!x || x.done) { toast("这条任务不能顺延"); break; } const base = x.date && x.date > today() ? x.date : today(); x.date = addDays(base, 1); DB.put("todos", x); closeSheet(); toast("已顺延到 " + x.date); render(); break; }
     case "todoPlay": { const x = DB.get("todos", id); const t = tState(); if (tElapsed(t) > 0) { toast("先结束当前的计时"); go("focus"); break; } DB.put("meta", { ...t, id: "timer", subj: x.subj, todoId: x.id, running: true, since: Date.now(), startedAt: Date.now(), acc: 0 }); go("focus"); break; }
@@ -4141,6 +4166,7 @@ document.addEventListener("visibilitychange", () => { if (!document.hidden && !u
   try { ensureCardReviewPlans(); } catch (e) {}
   try { await ensureCardReviewLogs(); } catch (e) {}
   try { generatePlanTasks(today()); } catch (e) {}
+  try { generateSmartReviewTasks(today()); } catch (e) {}
   try { if (navigator.storage && navigator.storage.persist) navigator.storage.persist(); } catch (e) {}
   let h = location.hash.slice(1); h = ALIAS[h] || h; const homeFallback = VIEW_KEYS.includes(S().homeView) ? S().homeView : "home"; ui.view = VIEW_KEYS.includes(h) || h === "more" ? h : homeFallback;
   render(); showQuote(); SYNC.start();

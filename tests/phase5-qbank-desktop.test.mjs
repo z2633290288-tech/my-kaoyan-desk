@@ -104,6 +104,17 @@ assert.equal(desktopPlan.plans, 1);
 assert.equal(desktopPlan.minutes, 45);
 assert.equal(desktopPlan.repeat, "daily");
 
+const desktopSmart = await page.evaluate(async () => {
+  DB.put("cards", { id: "dsmart", subj: "math", kind: "concept", chapter: "函数、极限与连续", kp: "连续性", front: "桌面复习卡片", back: "桌面答案", nextReview: today(), reviewStage: 0, reviewLog: [], createdAt: 1, updatedAt: 1 });
+  await DB.flush();
+  const created = generateSmartReviewTasks(today());
+  const task = DB.all("todos").find(x => x.autoKind === "smart-review");
+  return { created, type: task?.reviewType || "", source: task?.sourceKey || "" };
+});
+assert.ok(desktopSmart.created >= 1);
+assert.equal(desktopSmart.type, "card");
+assert.match(desktopSmart.source, /^smartreview:card:dsmart:/);
+
 await page.reload();
 await page.waitForFunction(() => document.querySelector("#main")?.innerHTML.length > 50, null, { timeout: 15000 });
 await page.waitForTimeout(500);
@@ -120,7 +131,8 @@ const afterRestart = await page.evaluate((quizId) => ({
   plans: allStudyPlans().length,
   planMinutes: allStudyPlans()[0]?.minutes || 0,
   planRepeat: allStudyPlans()[0]?.repeat || "",
-  planTasks: DB.all("todos").filter(x => x.autoKind === "plan").length
+  planTasks: DB.all("todos").filter(x => x.autoKind === "plan").length,
+  smartTasks: DB.all("todos").filter(x => x.autoKind === "smart-review").length
 }), desktopResult.quizId);
 assert.deepEqual(afterRestart.questions, ["dq1", "dq2"]);
 assert.match(afterRestart.stem, /修改/);
@@ -129,13 +141,14 @@ assert.equal(afterRestart.quiz.correct, 0);
 assert.equal(afterRestart.wrong, 1);
 assert.equal(afterRestart.reviewStage, 3);
 assert.equal(afterRestart.mastered, true);
-assert.equal(afterRestart.cards, 1);
+assert.equal(afterRestart.cards, 2);
 assert.equal(afterRestart.cardStage, 1);
 assert.equal(afterRestart.cardLogs, 1);
 assert.equal(afterRestart.plans, 1);
 assert.equal(afterRestart.planMinutes, 45);
 assert.equal(afterRestart.planRepeat, "daily");
 assert.equal(afterRestart.planTasks, 1);
+assert.equal(afterRestart.smartTasks, 1);
 assert.deepEqual(errors, []);
 
 await browser.close();

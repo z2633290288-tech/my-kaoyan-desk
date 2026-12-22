@@ -78,6 +78,9 @@ jobs:
             echo "::error::$(tail -c 3000 /tmp/study-plans.log | tr '\n' ' ')"
           fi
           exit "$code"
+      - name: Phase 5 smart review task tests
+        env: { PLAYWRIGHT_CHANNEL: chrome }
+        run: node tests/phase5-smart-review-tasks.test.mjs
   rust:
     runs-on: ubuntu-latest
     timeout-minutes: 30
