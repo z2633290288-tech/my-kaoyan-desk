@@ -8,7 +8,7 @@
 - 验收分支：`optimize/phase-5-acceptance`
 - 验收基线提交：`3669fac272eccf858e3e3f7ce5cad004af944a50`（第四阶段提交）
 - 合并到 main 的提交：`3bc71a5`（合并第一至第五阶段优化）
-- 合并后验证：`Verify web assets` 成功，GitHub Pages 部署成功，线上页面已包含第四阶段功能
+- 合并后验证：`Verify web assets`（含八套 Playwright 测试）在提交 `716aa05` 上成功，GitHub Pages 部署成功，线上页面已包含第四阶段功能
 - 测试数据：自动化测试中的虚构任务、错题、照片和会话；未使用真实学习数据
 - 回滚点：`phase-4-platform` / 上述基线提交；完整源码备份另行保存为压缩包
 
@@ -31,7 +31,7 @@
 | 桌面下载地址 | 当前分支指向当前仓库 Releases 并明确尚无安装包；旧仓库 Releases 为 0 | 已核对；正式安装包仍未发布 |
 | Rust 测试覆盖 | 增加分页查询测试；仓库共有 ID/JSON/照片/批量/分页/重开数据库相关测试 | 已补充；完整 `cargo test` 受环境限制未执行 |
 | 大量记录查询性能 | 桌面读取改为分页；前端大量列表有性能阈值测试；未做真实长期数据基准 | 已有改进，仍需真实数据基准 |
-| Playwright 未纳入 CI | `verify.yml` 增加 Playwright/Chromium 安装并执行八套浏览器与桌面桥接测试 | 已修改，合并后由下一次 main CI 验证 |
+| Playwright 未纳入 CI | `verify.yml` 安装 Playwright 并使用系统 Chrome，执行八套浏览器与桌面桥接测试 | 已在 main `716aa05` 上运行成功 |
 
 ## 分模块结果
 
@@ -45,7 +45,7 @@
 | 手机端 | 部分通过 | 360px 布局、点击尺寸、无横向溢出、离线恢复已测试；真实软键盘未测试 |
 | 桌面端 | 部分通过 | 桌面构建产物注入 Tauri invoke 的功能测试通过；Windows/macOS 安装包未实际构建安装 |
 | 性能与稳定性 | 通过（有阈值） | 150 任务/100 错题渲染阈值、100 次页面切换压力测试、图片懒加载与并行读取 |
-| 自动化测试与 CI | 部分通过 | 八套 Playwright 测试、网页 build、desktop prepare/syntax 本地通过；`Verify web assets` 已在 main 成功运行；`Desktop installers` 尚未触发 |
+| 自动化测试与 CI | 部分通过 | 八套 Playwright 测试、网页 build、desktop prepare/syntax 本地通过；`Verify web assets` 已在 main 成功运行（含 Playwright 测试）；`Desktop installers` 尚未触发 |
 | 文档与发布地址 | 部分通过 | 文档链接已检查，下载地址指向当前仓库 Releases 并注明未发布；GitHub Pages 公开地址可访问，官方安装包未发布 |
 
 ## 执行过的检查

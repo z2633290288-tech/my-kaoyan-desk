@@ -31,3 +31,5 @@ node tests/phase4-desktop.test.mjs
 - Rust 后端参数校验测试在 `src-tauri/main.rs` 的 `#[cfg(test)]` 模块中，需要在 Windows / macOS 的 Tauri 构建环境运行 `cargo test --manifest-path src-tauri/Cargo.toml --locked`。
 
 这两个 Playwright 测试会启动本机临时 HTTP 服务，不会修改项目数据文件；桌面桥接测试会先生成被 `.gitignore` 忽略的 `src-tauri/web/`。
+
+GitHub Actions 的 `verify.yml` 会安装 `playwright` 包并使用系统 Chrome（`PLAYWRIGHT_CHANNEL=chrome`）运行全部八套测试，避免在 CI 中额外下载 Chromium。
