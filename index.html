@@ -1895,12 +1895,23 @@ function questionById(id) { return DB.get("questions", id); }
 function qNorm(s) { return String(s == null ? "" : s).trim().toLowerCase().replace(/\s+/g, ""); }
 function answerLetters(s) { return [...new Set(String(s || "").toUpperCase().replace(/[^A-Z]/g, "").split(""))].sort().join(""); }
 function judgeValue(s) { const v = qNorm(s); if (["正确", "对", "√", "true", "t", "a"].includes(v)) return "正确"; if (["错误", "错", "×", "false", "f", "b"].includes(v)) return "错误"; return ""; }
+function numericValue(s) {
+  const t = String(s == null ? "" : s).trim().replace(/,/g, "").replace(/^\+/, "");
+  const m = t.match(/^(-?\d+(?:\.\d+)?)\s*\/\s*(-?\d+(?:\.\d+)?)$/);
+  if (m) { const a = +m[1], b = +m[2]; return b ? a / b : NaN; }
+  return /^-?\d+(?:\.\d+)?$/.test(t) ? +t : NaN;
+}
+function genericAnswerCorrect(user, correct) {
+  const a = numericValue(user), b = numericValue(correct);
+  if (Number.isFinite(a) && Number.isFinite(b) && Math.abs(a - b) <= 1e-6 * Math.max(1, Math.abs(a), Math.abs(b))) return true;
+  return qNorm(user) === qNorm(correct);
+}
 function isAnswerCorrect(q, user) {
   if (!q) return false;
   if (q.type === "single") return answerLetters(user) === answerLetters(q.answer);
   if (q.type === "multi") return answerLetters(user) === answerLetters(q.answer);
   if (q.type === "judge") return judgeValue(user) === judgeValue(q.answer);
-  return qNorm(user) === qNorm(q.answer);
+  return String(q.answer || "").split(/[|\n]/).map(x => x.trim()).filter(Boolean).some(x => genericAnswerCorrect(user, x));
 }
 function answerDisplay(q) {
   if (!q) return "";
@@ -1995,7 +2006,10 @@ function submitQuiz(s) {
     const q = questionById(id); if (!q) continue;
     const ans = s.answers && s.answers[id] != null ? s.answers[id] : "";
     const ok = isAnswerCorrect(q, ans);
-    results[id] = { correct: ok, subj: q.subj, chapter: q.chapter || "", type: q.type, answer: ans, correctAnswer: q.answer };
+    results[id] = {
+      correct: ok, subj: q.subj, chapter: q.chapter || "", type: q.type, answer: ans, correctAnswer: q.answer,
+      questionSnapshot: { id: q.id, subj: q.subj, type: q.type, chapter: q.chapter || "", kp: q.kp || "", difficulty: q.difficulty || "basic", stem: q.stem, options: (q.options || []).slice(), answer: q.answer, analysis: q.analysis || "", source: q.source || "" }
+    };
     if (ok) correct++; else markWrong(q);
   }
   s.results = results; s.submitted = true; s.submittedAt = Date.now(); s.correct = correct; s.total = Object.keys(results).length; s.updatedAt = Date.now();
@@ -2014,7 +2028,7 @@ function sheetQuestion(q) {
     '<datalist id="qChapterList">' + qChaptersFor(subj).map(c => '<option value="' + esc(c) + '">').join("") + '</datalist>' +
     '<label class="f"><span>题目内容</span><textarea id="qStem" rows="5" placeholder="题干、条件、需要求解的问题">' + esc(q.stem || "") + '</textarea></label>' +
     '<label class="f"><span>选项（每行一个；判断题留空自动使用“正确 / 错误”）</span><textarea id="qOptions" rows="4">' + esc((q.options || []).join("\n")) + '</textarea></label>' +
-    '<label class="f"><span>正确答案（单选填 A；多选填 AB；判断题填正确或错误）</span><input id="qAnswer" value="' + esc(String(q.answer || "")) + '"></label>' +
+    '<label class="f"><span>正确答案（单选填 A；多选填 AB；判断题填正确或错误；填空/计算/简答可用 | 分隔多个可接受答案）</span><input id="qAnswer" value="' + esc(String(q.answer || "")) + '"></label>' +
     '<label class="f"><span>详细解析</span><textarea id="qAnalysis" rows="6" placeholder="解题步骤、易错点、涉及公式">' + esc(q.analysis || "") + '</textarea></label>' +
     '<button class="btn pri" data-act="qSave" data-id="' + esc(q.id || "") + '">保存题目</button></div>');
 }
@@ -2085,7 +2099,7 @@ function qQuizRunner(s) {
 function qQuizResult(s) {
   const entries = Object.entries(s.results || {}); const total = entries.length, correct = entries.filter(([, r]) => r.correct).length;
   return '<div class="card"><div class="card-head"><h2>练习结果</h2><span class="small muted">' + esc(s.title || "刷题") + " · " + ymd(new Date(s.submittedAt || s.updatedAt || Date.now())) + '</span></div><div class="row small" style="gap:14px"><span>共 <b class="num">' + total + '</b> 题</span><span>答对 <b class="num">' + correct + '</b> 题</span><span>正确率 <b class="num">' + (total ? Math.round(correct / total * 100) : 0) + '%</b></span></div><div class="row" style="margin-top:10px"><button class="btn pri" data-act="qTab" data-v="quiz">再练一组</button><button class="btn" data-act="qTab" data-v="wrong">查看错题</button></div></div>' +
-    entries.map(([id, r]) => { const q = questionById(id); return '<div class="card"><div class="card-head"><h2>' + (q ? esc(q.stem.slice(0, 120)) : "题目已删除") + '</h2><span class="small muted">' + (r.correct ? "答对" : "答错") + '</span></div>' + (q ? '<div class="small muted">你的答案：' + esc(String(r.answer || "未作答")) + '</div><div class="small muted">正确答案：' + esc(answerDisplay(q)) + '</div><div class="small" style="margin-top:6px">解析：' + esc(q.analysis || "暂无解析") + "</div>" : "") + '</div>'; }).join("");
+    entries.map(([id, r]) => { const q = r.questionSnapshot || questionById(id); return '<div class="card"><div class="card-head"><h2>' + (q ? esc(q.stem.slice(0, 120)) : "题目已删除") + '</h2><span class="small muted">' + (r.correct ? "答对" : "答错") + '</span></div>' + (q ? '<div class="small muted">你的答案：' + esc(String(r.answer || "未作答")) + '</div><div class="small muted">正确答案：' + esc(answerDisplay(q)) + '</div><div class="small" style="margin-top:6px">解析：' + esc(q.analysis || "暂无解析") + "</div>" : "") + '</div>'; }).join("");
 }
 function qWrongView() {
   const list = qWrongFiltered(); const all = qWrongRecords();

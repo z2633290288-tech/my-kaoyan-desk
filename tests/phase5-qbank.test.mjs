@@ -52,6 +52,19 @@ assert.equal(first.subj, "math");
 assert.equal(first.type, "single");
 assert.equal(first.answer, "B");
 
+const grading = await page.evaluate(() => ({
+  multi: isAnswerCorrect({ type: "multi", answer: "AB" }, "BA"),
+  judge: isAnswerCorrect({ type: "judge", answer: "正确" }, "true"),
+  fraction: isAnswerCorrect({ type: "fill", answer: "1/2" }, "0.5"),
+  alternatives: isAnswerCorrect({ type: "fill", answer: "答案一|答案二" }, "答案二"),
+  empty: isAnswerCorrect({ type: "fill", answer: "x" }, "")
+}));
+assert.equal(grading.multi, true);
+assert.equal(grading.judge, true);
+assert.equal(grading.fraction, true);
+assert.equal(grading.alternatives, true);
+assert.equal(grading.empty, false);
+
 await page.locator('[data-act="qEdit"]').first().click();
 await page.locator("#qStem").fill("求极限：lim x→0 sin(x)/x（修改）");
 await page.locator('[data-act="qSave"]').click();
@@ -85,6 +98,25 @@ await page.waitForTimeout(150);
 const submitted = await page.evaluate(() => ({ quiz: quizSessions()[0], wrong: DB.get("qWrong", allQuestions()[0].id) }));
 assert.equal(submitted.quiz.submitted, true);
 assert.ok(submitted.wrong && submitted.wrong.wrongCount === 1);
+
+const duplicateSubmit = await page.evaluate(async () => {
+  const s = quizSessions()[0]; const qid = allQuestions()[0].id;
+  const before = DB.get("qWrong", qid)?.wrongCount || 0;
+  submitQuiz(s); await DB.flush();
+  return { before, after: DB.get("qWrong", qid)?.wrongCount || 0 };
+});
+assert.equal(duplicateSubmit.before, duplicateSubmit.after);
+
+const historySnapshot = await page.evaluate(async () => {
+  const q = questionById(allQuestions()[0].id); const oldStem = q.stem;
+  q.stem = "后来修改的题干"; q.answer = "A"; q.updatedAt = Date.now(); DB.put("questions", q); await DB.flush();
+  const s = quizSessions()[0]; const r = s.results[allQuestions()[0].id];
+  return { oldStem, snapshotStem: r.questionSnapshot.stem, snapshotAnswer: r.questionSnapshot.answer, html: qQuizResult(s) };
+});
+assert.equal(historySnapshot.snapshotStem, historySnapshot.oldStem);
+assert.equal(historySnapshot.snapshotAnswer, "B");
+assert.match(historySnapshot.html, /修改/);
+assert.doesNotMatch(historySnapshot.html, /后来修改的题干/);
 
 await page.evaluate(() => { ui.qbankTab = "wrong"; render(); });
 assert.match(await page.locator("#main").textContent(), /错题本/);
