@@ -177,7 +177,7 @@ await page.reload();
 await page.waitForFunction(() => document.querySelector("#main")?.innerHTML.length > 50, null, { timeout: 15000 });
 await page.waitForTimeout(450);
 const migrated = await page.evaluate(() => ({ version: DB.get("meta", "schema")?.version, configDate: examConfig("zsb").examDate, settingsDate: S().examDate }));
-assert.equal(migrated.version, 13);
+assert.equal(migrated.version, 14);
 assert.equal(migrated.configDate, "");
 assert.equal(migrated.settingsDate, "");
 assert.equal(await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth + 2), false);
