@@ -84,6 +84,17 @@ assert.equal(desktopReview.stage, 3);
 assert.equal(desktopReview.days, 15);
 assert.equal(desktopReview.mastered, true);
 
+const desktopCard = await page.evaluate(async () => {
+  DB.put("cards", { id: "dcard", subj: "math", kind: "formula", chapter: "函数、极限与连续", kp: "极限计算", front: "桌面记忆卡片", back: "桌面卡片答案", createdAt: Date.now(), updatedAt: Date.now() });
+  await DB.flush();
+  const c = cardById("dcard"); cardEnsureReview(c); cardReviewRate("dcard", 1); await DB.flush();
+  const x = cardById("dcard");
+  return { stage: x.reviewStage, days: daysBetween(today(), x.nextReview), logs: x.reviewLog.length };
+});
+assert.equal(desktopCard.stage, 1);
+assert.equal(desktopCard.days, 3);
+assert.equal(desktopCard.logs, 1);
+
 await page.reload();
 await page.waitForFunction(() => document.querySelector("#main")?.innerHTML.length > 50, null, { timeout: 15000 });
 await page.waitForTimeout(500);
@@ -93,7 +104,10 @@ const afterRestart = await page.evaluate((quizId) => ({
   quiz: DB.get("quiz", quizId),
   wrong: DB.get("qWrong", "dq1")?.wrongCount || 0,
   reviewStage: questionById("dq1")?.reviewStage || 0,
-  mastered: DB.get("qWrong", "dq1")?.mastered
+  mastered: DB.get("qWrong", "dq1")?.mastered,
+  cards: allCards().length,
+  cardStage: cardById("dcard")?.reviewStage || 0,
+  cardLogs: cardById("dcard")?.reviewLog?.length || 0
 }), desktopResult.quizId);
 assert.deepEqual(afterRestart.questions, ["dq1", "dq2"]);
 assert.match(afterRestart.stem, /修改/);
@@ -102,6 +116,9 @@ assert.equal(afterRestart.quiz.correct, 0);
 assert.equal(afterRestart.wrong, 1);
 assert.equal(afterRestart.reviewStage, 3);
 assert.equal(afterRestart.mastered, true);
+assert.equal(afterRestart.cards, 1);
+assert.equal(afterRestart.cardStage, 1);
+assert.equal(afterRestart.cardLogs, 1);
 assert.deepEqual(errors, []);
 
 await browser.close();

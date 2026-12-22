@@ -20,6 +20,7 @@ node tests/phase4-platform.test.mjs
 node tests/phase4-desktop.test.mjs
 node tests/phase5-qbank.test.mjs
 node tests/phase5-qbank-desktop.test.mjs
+node tests/phase5-cards.test.mjs
 ```
 
 - `phase1-security.test.mjs`：图片白名单、备份校验、恶意导入、页面渲染、页面切换、刷新后数据、导入失败回滚。
@@ -32,8 +33,9 @@ node tests/phase5-qbank-desktop.test.mjs
 - `phase4-desktop.test.mjs`：桌面构建中的自动化、报告、通知、设备和 AI 回退。
 - `phase5-qbank.test.mjs`：题库增删改、题目筛选搜索、刷题答题、自动判分、错题自动记录、错题笔记与掌握状态、收藏、间隔复习评分和刷新后持久化。
 - `phase5-qbank-desktop.test.mjs`：桌面构建中的题库新增/修改/删除/读取、答题记录、错题记录和复习进度重启后持久化。
+- `phase5-cards.test.mjs`：记忆卡片新增/编辑/删除、分类搜索、随机抽卡、四档复习、间隔复习、备份和刷新后持久化。
 - Rust 后端参数校验测试在 `src-tauri/main.rs` 的 `#[cfg(test)]` 模块中，需要在 Windows / macOS 的 Tauri 构建环境运行 `cargo test --manifest-path src-tauri/Cargo.toml --locked`。
 
 这两个 Playwright 测试会启动本机临时 HTTP 服务，不会修改项目数据文件；桌面桥接测试会先生成被 `.gitignore` 忽略的 `src-tauri/web/`。
 
-GitHub Actions 的 `verify.yml` 会安装 `playwright` 包并使用系统 Chrome（`PLAYWRIGHT_CHANNEL=chrome`）运行全部十套测试，避免在 CI 中额外下载 Chromium。
+GitHub Actions 的 `verify.yml` 会安装 `playwright` 包并使用系统 Chrome（`PLAYWRIGHT_CHANNEL=chrome`）运行全部十一套测试，避免在 CI 中额外下载 Chromium。

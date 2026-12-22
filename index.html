@@ -714,7 +714,7 @@ const MAX_RECORD_CHARS = 1024 * 1024;
 const MAX_IMPORT_RECORDS = 50000;
 const MAX_IMPORT_PHOTOS = 5000;
 const APP_VERSION = "1.0.0";
-const DATA_SCHEMA_VERSION = 7;
+const DATA_SCHEMA_VERSION = 8;
 const SAFE_RECORD_ID = /^[^\u0000-\u001F\u007F\\<>"'&]{1,128}$/u;
 const FORBIDDEN_KEYS = new Set(["__proto__", "prototype", "constructor", "then"]);
 const RECORD_SUBJECT_COLS = new Set(["customKp", "mistakes", "exams", "sessions", "materials", "todos"]);
@@ -1053,7 +1053,7 @@ const PHASES = [
 const DB = (() => {
   const mem = {}; let idb = null; let persistent = true;
   let writeChain = Promise.resolve(); let writeError = null;
-  const COLS = ["progress","customKp","mistakes","exams","sessions","materials","schools","todos","meta","mentor","questions","quiz","qWrong"];
+  const COLS = ["progress","customKp","mistakes","exams","sessions","materials","schools","todos","meta","mentor","questions","quiz","qWrong","cards"];
   COLS.forEach(c => mem[c] = {});
   function showFailure(err) {
     if (typeof document === "undefined") return;
@@ -1435,7 +1435,7 @@ const VIEWS = [
   ["home","总览"],["focus","专注"],["today","今日"],["progress","进度"],["kb","知识库"],["qbank","题库"],["mistakes","错题本"],["report","周报"],["stats","统计"],["plan","规划"],["exams","套卷"],["materials","资料"],["graph","图谱"],["school","院校"],["summary","总结"],["setup","设置"],["notices","通知"],
 ];
 const VIEW_KEYS = VIEWS.map(v => v[0]);
-const ui = { view: "home", kbSubj: "math", kbFilter: "all", kbQuery: "", open: new Set(), mf: { subj: "all", state: "open", reason: "all", chapter: "all", kp: "all", mastery: "all" }, examSubj: "math", draft: null, sheet: null, confirm: null, taskFilter: { state: "all", subj: "all" }, matTab: "materials", noteQuery: "", notifFilter: "all", reportPeriod: "week", repDay: "", repMonth: "", qbankTab: "bank", qf: { subj: "all", chapter: "all", difficulty: "all", type: "all", query: "" }, qwFilter: "open", qwSubj: "all", qwChapter: "all", qwQuery: "", qfavoriteQuery: "", qrevSubj: "all", qrevFrom: "", qrevTo: "", quizResultId: "", quizConfirm: false };
+const ui = { view: "home", kbSubj: "math", kbFilter: "all", kbQuery: "", open: new Set(), mf: { subj: "all", state: "open", reason: "all", chapter: "all", kp: "all", mastery: "all" }, examSubj: "math", draft: null, sheet: null, confirm: null, taskFilter: { state: "all", subj: "all" }, matTab: "materials", noteQuery: "", notifFilter: "all", reportPeriod: "week", repDay: "", repMonth: "", qbankTab: "bank", qf: { subj: "all", chapter: "all", difficulty: "all", type: "all", query: "" }, qwFilter: "open", qwSubj: "all", qwChapter: "all", qwQuery: "", qfavoriteQuery: "", qrevSubj: "all", qrevFrom: "", qrevTo: "", cf: { subj: "all", chapter: "all", kind: "all", query: "" }, cardRandomId: "", quizResultId: "", quizConfirm: false };
 const ALIAS = { todo: "today", review: "today" };
 function go(v) { v = ALIAS[v] || v; if (!VIEW_KEYS.includes(v) && v !== "more") v = "home"; ui.view = v; try { if (location.hash !== "#" + v) history.replaceState(null, "", "#" + v); } catch (e) {} render(); window.scrollTo(0, 0); }
 window.addEventListener("hashchange", () => { let h = location.hash.slice(1); h = ALIAS[h] || h; if (h && h !== ui.view) { ui.view = VIEW_KEYS.includes(h) || h === "more" ? h : "home"; render(); window.scrollTo(0, 0); } });
@@ -1890,6 +1890,8 @@ const QDIFFS = [["basic", "基础"], ["medium", "提高"], ["hard", "困难"]];
 const QMODES = [["sequence", "顺序刷题"], ["random", "随机刷题"], ["chapter", "章节刷题"], ["special", "专项刷题"], ["wrong", "错题刷题"], ["unmastered", "只练未掌握"], ["favorite", "收藏题刷题"]];
 const QREV_INTERVALS = [1, 3, 7, 15, 30];
 const QREV_NAMES = ["完全不会", "模糊", "基本掌握", "已经掌握"];
+const CARD_KINDS = [["formula", "公式"], ["concept", "概念"], ["definition", "定义"], ["pitfall", "易错点"]];
+const cardKindName = k => (CARD_KINDS.find(x => x[0] === k) || ["", "卡片"])[1];
 const qTypeName = t => (QTYPES.find(x => x[0] === t) || ["", "题目"])[1];
 const qDiffName = d => (QDIFFS.find(x => x[0] === d) || ["", "基础"])[1];
 function allQuestions() { return DB.all("questions").slice().sort((a, b) => (a.createdAt || 0) - (b.createdAt || 0)); }
@@ -2028,6 +2030,30 @@ function qReviewRate(id, rating, force) {
   if (w) { w.mastered = rating === 3; w.updatedAt = Date.now(); DB.put("qWrong", w); }
   return true;
 }
+function allCards() { return DB.all("cards").slice().sort((a, b) => (a.createdAt || 0) - (b.createdAt || 0)); }
+function cardById(id) { return DB.get("cards", id); }
+function cardDue() { const t = today(); return allCards().filter(c => c.nextReview && c.nextReview <= t).sort((a, b) => (a.nextReview || "").localeCompare(b.nextReview || "")); }
+function cardEnsureReview(card) {
+  if (!card) return;
+  if (!card.nextReview) { card.reviewStage = card.reviewStage || 0; card.nextReview = addDays(today(), QREV_INTERVALS[card.reviewStage] || 1); }
+  card.reviewLog = Array.isArray(card.reviewLog) ? card.reviewLog : [];
+  card.updatedAt = Date.now(); DB.put("cards", card);
+}
+function ensureCardReviewPlans() { for (const c of allCards()) if (!c.nextReview) cardEnsureReview(c); }
+function cardReviewRate(id, rating, force) {
+  const c = cardById(id); if (!c) return false;
+  if (!force && c.lastReview === today()) { toast("这张卡片今天已经复习过了，明天再来"); return false; }
+  const oldStage = c.reviewStage || 0; let stage, days;
+  if (rating === 0) { stage = 0; days = 1; }
+  else if (rating === 1) { stage = 1; days = 3; }
+  else if (rating === 2) { stage = 2; days = 7; }
+  else { stage = oldStage >= 3 ? 4 : 3; days = stage >= 4 ? 30 : 15; }
+  c.reviewStage = stage; c.nextReview = addDays(today(), days); c.lastReview = today(); c.lastReviewResult = rating;
+  c.reviewLog = Array.isArray(c.reviewLog) ? c.reviewLog : [];
+  c.reviewLog.push({ d: today(), rating, stage, next: c.nextReview, front: c.front, subj: c.subj, chapter: c.chapter || "" });
+  c.updatedAt = Date.now(); DB.put("cards", c);
+  return true;
+}
 function startQuizWithQuestions(qs, mode, title) {
   for (const s of DB.raw("quiz")) if (!s.submitted && !s.abandoned && !s.deleted) DB.put("quiz", { ...s, abandoned: true, updatedAt: Date.now() });
   const rec = { id: "quiz" + uid(), mode: mode || "sequence", title: title || "刷题", questionIds: qs.map(q => q.id), answers: {}, index: 0, startedAt: Date.now(), updatedAt: Date.now(), submitted: false, abandoned: false };
@@ -2076,10 +2102,10 @@ function sheetQuestion(q) {
 function vQBank() {
   const tab = ui.qbankTab || "bank";
   const reviewCount = qReviewDue().length;
-  const tabs = [["bank", "题库"], ["review", "智能复习" + (reviewCount ? " (" + reviewCount + ")" : "")], ["quiz", "刷题"], ["wrong", "错题"], ["favorites", "收藏"], ["stats", "统计"]];
+  const tabs = [["bank", "题库"], ["review", "智能复习" + (reviewCount ? " (" + reviewCount + ")" : "")], ["cards", "记忆卡片"], ["quiz", "刷题"], ["wrong", "错题"], ["favorites", "收藏"], ["stats", "统计"]];
   return '<div class="page-head"><div><div class="eyebrow">QUESTION BANK · 题库</div><h1>题库与刷题</h1><p class="muted small">四科独立题库、答题判分、错题记录和练习统计。</p></div></div>' +
     '<div class="seg" style="margin-bottom:12px">' + tabs.map(([k, n]) => '<button class="' + (tab === k ? "on" : "") + '" data-act="qTab" data-v="' + k + '">' + n + "</button>").join("") + '</div>' +
-    (tab === "quiz" ? qQuizView() : tab === "review" ? qReviewView() : tab === "wrong" ? qWrongView() : tab === "favorites" ? qFavoritesView() : tab === "stats" ? qStatsView() : qBankListView());
+    (tab === "quiz" ? qQuizView() : tab === "review" ? qReviewView() : tab === "cards" ? vCardsView() : tab === "wrong" ? qWrongView() : tab === "favorites" ? qFavoritesView() : tab === "stats" ? qStatsView() : qBankListView());
 }
 function qBankListView() {
   const c = qCounts(), f = ui.qf, list = qFiltered();
@@ -2185,6 +2211,47 @@ function qReviewView() {
       '<div class="row" style="margin-top:8px;flex-wrap:wrap">' + QREV_NAMES.map((name, i) => '<button class="btn sm ' + (i === 3 ? "pri" : "") + '" data-act="qReviewRate" data-id="' + esc(q.id) + '" data-v="' + i + '">' + name + "</button>").join("") + "</div></div>").join("") : '<div class="card empty">今天没有到期复习。答错或收藏题目后，会按间隔自动出现在这里。</div>') +
     '<div class="card"><div class="card-head"><h2>未来 7 天</h2></div><div class="week" style="height:120px">' + upcoming.map(([d, n]) => '<div><div class="col" style="height:90px"><i style="display:block;height:' + (n ? Math.max(8, n / Math.max(1, ...upcoming.map(x => x[1])) * 100) : 0) + '%;background:var(--accent)"></i></div><div class="lab">' + d.slice(5) + '<br><span class="num">' + n + "</span></div></div>").join("") + '</div></div>' +
     '<div class="card"><div class="card-head"><h2>复习历史</h2></div><div class="grid g2" style="gap:8px"><label class="f"><span>科目</span><select id="qrevSubj">' + revSubjOpts + '</select></label><label class="f"><span>开始日期</span><input type="date" id="qrevFrom" value="' + esc(ui.qrevFrom) + '"></label><label class="f"><span>结束日期</span><input type="date" id="qrevTo" value="' + esc(ui.qrevTo) + '"></label></div>' + (history.length ? history.map(l => '<div class="li"><span class="grow">' + esc(l.stem.slice(0, 80)) + " · " + esc(l.d || "") + '</span><span class="small muted">' + (QREV_NAMES[l.rating] || "") + " · " + (l.stage || 0) + " 轮</span></div>").join("") : '<div class="empty">没有符合条件的复习记录。</div>') + "</div>";
+}
+function sheetCard(card) {
+  card = card || { id: "", subj: S().favSubj || "math", kind: "concept", chapter: "", kp: "", front: "", back: "" };
+  const subj = SUBJ[card.subj] ? card.subj : "math";
+  openSheet(sheetHead(card.id ? "编辑记忆卡片" : "添加记忆卡片") + '<div class="form">' +
+    '<div class="grid g2" style="gap:10px"><label class="f"><span>科目</span><select id="cSubj">' + SK.map(s => '<option value="' + s + '"' + (subj === s ? " selected" : "") + ">" + SUBJ[s].name + "</option>").join("") + '</select></label>' +
+    '<label class="f"><span>类型</span><select id="cKind">' + CARD_KINDS.map(([k, n]) => '<option value="' + k + '"' + (card.kind === k ? " selected" : "") + ">" + n + "</option>").join("") + '</select></label>' +
+    '<label class="f"><span>章节</span><input id="cChapter" list="cChapterList" value="' + esc(card.chapter || "") + '"></label>' +
+    '<label class="f"><span>知识点</span><input id="cKp" value="' + esc(card.kp || "") + '"></label></div>' +
+    '<datalist id="cChapterList">' + qChaptersFor(subj).map(c => '<option value="' + esc(c) + '">').join("") + '</datalist>' +
+    '<label class="f"><span>正面问题</span><textarea id="cFront" rows="4" placeholder="概念、公式、定义或易错点">' + esc(card.front || "") + '</textarea></label>' +
+    '<label class="f"><span>背面答案</span><textarea id="cBack" rows="6" placeholder="答案、推导、公式、例句">' + esc(card.back || "") + '</textarea></label>' +
+    '<button class="btn pri" data-act="cardSave" data-id="' + esc(card.id || "") + '">保存卡片</button></div>');
+}
+function cardFilterMatch(c, f) {
+  if (f.subj !== "all" && c.subj !== f.subj) return false;
+  if (f.chapter !== "all" && (c.chapter || "") !== f.chapter) return false;
+  if (f.kind !== "all" && c.kind !== f.kind) return false;
+  const q = (f.query || "").trim().toLowerCase();
+  return !q || [c.front, c.back, c.chapter, c.kp].join(" ").toLowerCase().includes(q);
+}
+function cardStudyHTML(card) {
+  if (!card) return "";
+  return '<div class="card"><div class="card-head"><h2>' + esc(card.front) + '</h2><span class="small muted">' + cardKindName(card.kind) + " · " + SUBJ[card.subj].name + '</span></div>' +
+    '<div class="small muted">' + (card.chapter ? esc(card.chapter) : "未分章节") + (card.kp ? " · " + esc(card.kp) : "") + " · " + (card.reviewStage || 0) + " 轮" + (card.nextReview ? " · 下次 " + esc(card.nextReview) : "") + '</div>' +
+    '<details class="fold"><summary class="small muted">查看背面答案</summary><div class="small" style="white-space:pre-wrap;margin-top:6px">' + esc(card.back || "暂无答案") + "</div></details>" +
+    '<div class="row" style="margin-top:8px;flex-wrap:wrap">' + QREV_NAMES.map((name, i) => '<button class="btn sm ' + (i === 3 ? "pri" : "") + '" data-act="cardReviewRate" data-id="' + esc(card.id) + '" data-v="' + i + '">' + name + "</button>").join("") + "</div></div>";
+}
+function vCardsView() {
+  const all = allCards(), due = cardDue(), f = ui.cf;
+  const list = all.filter(c => cardFilterMatch(c, f));
+  const subjOpts = '<option value="all">全部科目</option>' + SK.map(s => '<option value="' + s + '"' + (f.subj === s ? " selected" : "") + ">" + SUBJ[s].name + "</option>").join("");
+  const chapterOpts = '<option value="all">全部章节</option>' + qChaptersFor(f.subj).map(x => '<option value="' + esc(x) + '"' + (f.chapter === x ? " selected" : "") + ">" + esc(x) + "</option>").join("");
+  const kindOpts = '<option value="all">全部类型</option>' + CARD_KINDS.map(([k, n]) => '<option value="' + k + '"' + (f.kind === k ? " selected" : "") + ">" + n + "</option>").join("");
+  const random = ui.cardRandomId ? cardById(ui.cardRandomId) : null;
+  return '<div class="card"><div class="card-head"><h2>记忆卡片</h2><button class="btn pri sm" data-act="cardAdd">添加卡片</button></div><div class="row small" style="gap:12px"><span>全部 <b class="num">' + all.length + '</b></span><span>今日到期 <b class="num">' + due.length + '</b></span><span>计划中 <b class="num">' + all.filter(c => c.nextReview).length + '</b></span><button class="btn sm" data-act="cardRandom">随机抽卡</button></div><p class="small muted" style="margin:0">记忆卡片独立于题库，支持公式、概念、定义和易错点；新建后自动进入间隔复习。</p></div>' +
+    (random ? '<div class="card" style="border-color:var(--b)"><div class="card-head"><h2>随机抽卡</h2><button class="btn sm" data-act="cardRandom">换一张</button></div>' + cardStudyHTML(random) + "</div>" : "") +
+    (due.filter(c => c.id !== (random && random.id)).map(c => cardStudyHTML(c)).join("") || (all.length ? "" : '<div class="card empty">还没有记忆卡片。先添加一张公式、概念或易错点卡片。</div>')) +
+    '<div class="card"><div class="card-head"><h2>全部卡片</h2></div><div class="grid g2" style="gap:8px"><label class="f"><span>搜索</span><input id="cSearch" value="' + esc(f.query) + '" placeholder="正面、背面、章节、知识点"></label><label class="f"><span>科目</span><select id="cFilterSubj">' + subjOpts + '</select></label><label class="f"><span>章节</span><select id="cFilterChapter">' + chapterOpts + '</select></label><label class="f"><span>类型</span><select id="cFilterKind">' + kindOpts + '</select></label></div>' +
+      (list.length ? list.map(c => '<div class="li"><div class="grow"><div class="t">' + esc(c.front.slice(0, 100)) + '</div><div class="small muted">' + SUBJ[c.subj].name + " · " + cardKindName(c.kind) + (c.chapter ? " · " + esc(c.chapter) : "") + (c.nextReview ? " · 下次 " + esc(c.nextReview) : "") + '</div></div><button class="btn sm" data-act="cardEdit" data-id="' + esc(c.id) + '">编辑</button><button class="btn sm" data-act="cardStudy" data-id="' + esc(c.id) + '">看卡</button><button class="btn sm danger" data-act="cardDel" data-id="' + esc(c.id) + '">删除</button></div>').join("") : '<div class="empty">没有符合条件的卡片。</div>') +
+    "</div>";
 }
 
 /* ====================== 组件 ====================== */
@@ -3806,6 +3873,20 @@ document.addEventListener("click", async e => {
     case "notifDel": { const items = notifItems(); const n = items.find(x => x.id === id); if (!n) break; saveNotifItems(items.filter(x => x.id !== id)); render(); toastUndo("通知已删除", () => { const cur = notifItems(); cur.push(n); saveNotifItems(cur); render(); }); break; }
     case "notifClear": { const old = notifItems(); saveNotifItems([]); render(); toastUndo("通知已清理", () => { saveNotifItems(old); render(); }); break; }
     case "storageReport": { const photos = await DB.photoAll(); const chars = photos.reduce((a, p) => a + ((p && p.data) || "").length, 0); const records = DB.cols.reduce((a, c) => a + DB.raw(c).length, 0); openSheet(sheetHead("存储占用") + '<div class="small">照片 ' + photos.length + ' 张，约 ' + (chars / 1024 / 1024).toFixed(2) + ' MB；记录约 ' + records + ' 条。</div><p class="small muted">按本机 data URL 字符数估算，实际占用可能略有差异。清理前请先导出备份；旧版本编辑错题留下的照片可能仍占用空间。</p><button class="btn" data-act="close" style="width:100%">关闭</button>'); break; }
+    case "cardAdd": sheetCard(); break;
+    case "cardEdit": { const c = cardById(id); if (c) sheetCard(c); break; }
+    case "cardSave": {
+      const cid = id, subj = $("#cSubj").value, kind = $("#cKind").value, front = $("#cFront").value.trim(), back = $("#cBack").value.trim();
+      if (!SUBJ[subj] || !front) { toast("请填写科目和正面问题"); return; }
+      const old = cid ? cardById(cid) : null;
+      const rec = { ...(old || {}), id: cid || ("card" + uid()), subj, kind, chapter: $("#cChapter").value.trim(), kp: $("#cKp").value.trim(), front, back, createdAt: old && old.createdAt || Date.now(), updatedAt: Date.now() };
+      if (!old || !rec.nextReview) cardEnsureReview(rec); else DB.put("cards", rec);
+      closeSheet(); render(); toast("卡片已保存"); break;
+    }
+    case "cardDel": { const c = cardById(id); if (!c) break; DB.del("cards", id); if (ui.cardRandomId === id) ui.cardRandomId = ""; render(); toastUndo("已删除卡片", () => { DB.put("cards", c); render(); }); break; }
+    case "cardRandom": { const cs = allCards(); if (!cs.length) { toast("还没有记忆卡片"); break; } ui.cardRandomId = cs[Math.floor(Math.random() * cs.length)].id; render(); break; }
+    case "cardStudy": { if (cardById(id)) { ui.cardRandomId = id; render(); window.scrollTo(0, 0); } break; }
+    case "cardReviewRate": { const c = cardById(id); if (!c) break; const rating = Math.max(0, Math.min(3, +el.dataset.v || 0)); const ok = cardReviewRate(id, rating); await DB.flush(); render(); if (ok) toast("已记录：" + QREV_NAMES[rating] + "，下次复习 " + (cardById(id)?.nextReview || "")); break; }
     case "qTab": ui.qbankTab = el.dataset.v || "bank"; ui.quizConfirm = false; render(); break;
     case "qAdd": sheetQuestion(); break;
     case "qEdit": { const q = questionById(id); if (q) sheetQuestion(q); break; }
@@ -3879,6 +3960,7 @@ document.addEventListener("input", e => {
   if (e.target.id === "qSearch") { ui.qf.query = e.target.value; const pos = e.target.selectionStart; render(); const q = $("#qSearch"); if (q) { q.focus(); try { q.setSelectionRange(pos, pos); } catch (er) {} } }
   if (e.target.id === "qwSearch") { ui.qwQuery = e.target.value; const pos = e.target.selectionStart; render(); const q = $("#qwSearch"); if (q) { q.focus(); try { q.setSelectionRange(pos, pos); } catch (er) {} } }
   if (e.target.id === "qFavSearch") { ui.qfavoriteQuery = e.target.value; const pos = e.target.selectionStart; render(); const q = $("#qFavSearch"); if (q) { q.focus(); try { q.setSelectionRange(pos, pos); } catch (er) {} } }
+  if (e.target.id === "cSearch") { ui.cf.query = e.target.value; const pos = e.target.selectionStart; render(); const q = $("#cSearch"); if (q) { q.focus(); try { q.setSelectionRange(pos, pos); } catch (er) {} } }
   if (e.target.id === "quizText") { const s = quizActive(); if (s) { const q = questionById(s.questionIds[s.index]); if (q) { s.answers[q.id] = e.target.value; s.updatedAt = Date.now(); DB.put("quiz", s); } } }
   if (e.target.classList.contains("qwrong-note")) { const w = DB.get("qWrong", e.target.dataset.qid); if (w) { w.note = e.target.value; w.updatedAt = Date.now(); DB.put("qWrong", w); } }
 });
@@ -3897,6 +3979,9 @@ document.addEventListener("change", e => {
   if (e.target.id === "qrevSubj") { ui.qrevSubj = e.target.value; render(); }
   if (e.target.id === "qrevFrom") { ui.qrevFrom = e.target.value; render(); }
   if (e.target.id === "qrevTo") { ui.qrevTo = e.target.value; render(); }
+  if (e.target.id === "cFilterSubj") { ui.cf.subj = e.target.value; ui.cf.chapter = "all"; render(); }
+  if (e.target.id === "cFilterChapter") { ui.cf.chapter = e.target.value; render(); }
+  if (e.target.id === "cFilterKind") { ui.cf.kind = e.target.value; render(); }
 });
 document.addEventListener("focusin", e => {
   if (!matchMedia("(max-width:860px)").matches || !/^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName)) return;
@@ -3915,6 +4000,7 @@ document.addEventListener("visibilitychange", () => { if (!document.hidden && !u
   try { dataMigrated = migrateData(); } catch (e) {}
   applyMode(S().mode);
   try { ensureQuestionReviewPlans(); } catch (e) {}
+  try { ensureCardReviewPlans(); } catch (e) {}
   try { if (navigator.storage && navigator.storage.persist) navigator.storage.persist(); } catch (e) {}
   let h = location.hash.slice(1); h = ALIAS[h] || h; const homeFallback = VIEW_KEYS.includes(S().homeView) ? S().homeView : "home"; ui.view = VIEW_KEYS.includes(h) || h === "more" ? h : homeFallback;
   render(); showQuote(); SYNC.start();
