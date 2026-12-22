@@ -99,6 +99,9 @@ jobs:
       - name: Phase 5 knowledge tree tests
         env: { PLAYWRIGHT_CHANNEL: chrome }
         run: node tests/phase5-knowledge-tree.test.mjs
+      - name: Phase 5 knowledge mastery tests
+        env: { PLAYWRIGHT_CHANNEL: chrome }
+        run: node tests/phase5-knowledge-mastery.test.mjs
   rust:
     runs-on: ubuntu-latest
     timeout-minutes: 30
