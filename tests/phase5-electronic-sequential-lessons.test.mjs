@@ -6,6 +6,34 @@ import { readFile } from "node:fs/promises";
 import { extname, join, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 
+function parsePoints(text) {
+  return text.trim().split(/\s+/).map(p => p.split(",").map(Number));
+}
+function sampleY(points, x) {
+  for (let i = 0; i < points.length - 1; i++) {
+    const [x1, y1] = points[i], [x2, y2] = points[i + 1];
+    if (y1 === y2 && x >= Math.min(x1, x2) && x <= Math.max(x1, x2)) return y1;
+  }
+  throw new Error("未找到采样点 " + x);
+}
+function level(points, x) {
+  const ys = points.map(p => p[1]);
+  const mid = (Math.min(...ys) + Math.max(...ys)) / 2;
+  return sampleY(points, x) < mid ? 1 : 0;
+}
+function transitions(points) {
+  const out = [];
+  for (let i = 0; i < points.length - 1; i++) {
+    const [x1, y1] = points[i], [, y2] = points[i + 1];
+    if (y1 !== y2) out.push({ x: x1, from: y1, to: y2 });
+  }
+  return out;
+}
+function stateSequence(waves) {
+  return [140, 210, 280, 360, 420, 490, 560, 640].map(x =>
+    `${level(waves[3], x)}${level(waves[2], x)}${level(waves[1], x)}`);
+}
+
 const root = resolve(fileURLToPath(new URL("..", import.meta.url)));
 const types = { ".html": "text/html", ".js": "text/javascript", ".css": "text/css", ".json": "application/json", ".svg": "image/svg+xml", ".png": "image/png" };
 const server = createServer(async (req, res) => {
@@ -95,8 +123,18 @@ assert.match(extra, /CP/);
 assert.match(extra, /每 2 个脉冲/);
 assert.match(extra, /每 4 个脉冲/);
 assert.match(extra, /下降沿/);
-const asyncWaves = await page.evaluate(() => [...document.querySelectorAll(".lesson-svg svg polyline")].map(p => p.getAttribute("points").trim().split(/\s+/).length));
-assert.ok(asyncWaves[1] > asyncWaves[2] && asyncWaves[2] > asyncWaves[3]);
+const asyncWavePoints = await page.evaluate(() => [...document.querySelectorAll(".lesson-svg svg polyline")].map(p => p.getAttribute("points")));
+const asyncWaves = asyncWavePoints.map(parsePoints);
+const expectedStates = ["001", "010", "011", "100", "101", "110", "111", "000"];
+assert.deepEqual(stateSequence(asyncWaves), expectedStates);
+const asyncRising = transitions(asyncWaves[0]).filter(t => t.to < t.from).map(t => t.x);
+assert.deepEqual(transitions(asyncWaves[1]).map(t => t.x), asyncRising);
+const asyncQ0Fall = transitions(asyncWaves[1]).filter(t => t.to > t.from).map(t => t.x);
+const asyncQ1 = transitions(asyncWaves[2]).map(t => t.x);
+assert.deepEqual(asyncQ1, asyncQ0Fall.map(x => x + 10));
+const asyncQ1Fall = transitions(asyncWaves[2]).filter(t => t.to > t.from).map(t => t.x);
+const asyncQ2 = transitions(asyncWaves[3]).map(t => t.x);
+assert.deepEqual(asyncQ2, asyncQ1Fall.map(x => x + 10));
 await page.locator('[data-act="close"]').first().click();
 
 await page.locator('[data-act="ecOpenLesson"][data-k="cs-ch-9-kp-10"]').click();
@@ -106,8 +144,13 @@ assert.match(extra, /同时/);
 assert.match(extra, /公共时钟/);
 assert.match(extra, /每 2 个脉冲/);
 assert.match(extra, /每 4 个脉冲/);
-const syncWaves = await page.evaluate(() => [...document.querySelectorAll(".lesson-svg svg polyline")].map(p => p.getAttribute("points").trim().split(/\s+/).length));
-assert.ok(syncWaves[1] > syncWaves[2] && syncWaves[2] > syncWaves[3]);
+const syncWavePoints = await page.evaluate(() => [...document.querySelectorAll(".lesson-svg svg polyline")].map(p => p.getAttribute("points")));
+const syncWaves = syncWavePoints.map(parsePoints);
+assert.deepEqual(stateSequence(syncWaves), expectedStates);
+const syncRising = transitions(syncWaves[0]).filter(t => t.to < t.from).map(t => t.x);
+assert.deepEqual(transitions(syncWaves[1]).map(t => t.x), syncRising);
+const syncQTransitions = [syncWaves[1], syncWaves[2], syncWaves[3]].flatMap(w => transitions(w).map(t => t.x));
+assert.ok(syncQTransitions.every(x => syncRising.includes(x)));
 await page.locator('[data-act="close"]').first().click();
 
 await page.locator('[data-act="ecOpenLesson"][data-k="cs-ch-9-kp-1"]').click();
