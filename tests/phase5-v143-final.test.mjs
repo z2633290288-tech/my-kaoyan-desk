@@ -2,7 +2,8 @@
 import { launchBrowser } from "./browser-helper.mjs";
 import assert from "node:assert/strict";
 import { createServer } from "node:http";
-import { readFile } from "node:fs/promises";
+import { readFile, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
 import { extname, join, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -70,11 +71,49 @@ assert.equal(prepared.subjects, true);
 assert.ok(prepared.versionCount >= 1);
 assert.equal(prepared.questionCount, 27);
 
+const migration = await page.evaluate(async () => {
+  const tree = JSON.parse(JSON.stringify(knowledgeTree("cs")));
+  const c1 = tree.chapters.find(c => c.id === "cs-ch-1");
+  c1.kps = c1.kps.filter(k => k.name !== "电路的基本组成");
+  saveKnowledgeTree("cs", tree);
+  const before = { kpCount: knowledgeTree("cs").chapters.reduce((n, c) => n + c.kps.length, 0), lessonCount: DB.all("electronicLessons").length, progress: DB.get("progress", "cs-ch-1-kp-1").status, note: knowledgeTree("cs").chapters.flatMap(c => c.kps).find(k => k.id === "cs-ch-1-kp-1").note };
+  const origPut = DB.put; let treeFailed = false;
+  DB.put = function (col, obj) { if (col === "knowledgeTrees") throw new Error("simulated migration failure"); return origPut.call(DB, col, obj); };
+  try { ensureElectronicCourseKps(); } catch (e) { treeFailed = true; } finally { DB.put = origPut; }
+  const afterFail = { kpCount: knowledgeTree("cs").chapters.reduce((n, c) => n + c.kps.length, 0), progress: DB.get("progress", "cs-ch-1-kp-1").status, note: knowledgeTree("cs").chapters.flatMap(c => c.kps).find(k => k.id === "cs-ch-1-kp-1").note };
+  ensureElectronicCourseKps();
+  const afterRetry = { kpCount: knowledgeTree("cs").chapters.reduce((n, c) => n + c.kps.length, 0) };
+  ensureElectronicCourseKps();
+  const afterRepeat = { kpCount: knowledgeTree("cs").chapters.reduce((n, c) => n + c.kps.length, 0) };
+  DB.del("electronicLessons", "cs-ch-1-kp-1"); await DB.flush();
+  const lessonBefore = DB.all("electronicLessons").length;
+  let lessonFailed = false;
+  DB.put = function (col, obj) { if (col === "electronicLessons") throw new Error("simulated lesson migration failure"); return origPut.call(DB, col, obj); };
+  try { ensureElectronicLessons(); } catch (e) { lessonFailed = true; } finally { DB.put = origPut; }
+  const lessonAfterFail = DB.all("electronicLessons").length;
+  ensureElectronicLessons(); const lessonAfterRetry = DB.all("electronicLessons").length;
+  ensureElectronicLessons(); const lessonAfterRepeat = DB.all("electronicLessons").length;
+  await DB.flush();
+  return { before, treeFailed, afterFail, afterRetry, afterRepeat, lessonBefore, lessonFailed, lessonAfterFail, lessonAfterRetry, lessonAfterRepeat };
+});
+assert.equal(migration.treeFailed, true);
+assert.equal(migration.afterFail.kpCount, 73);
+assert.equal(migration.afterFail.progress, 3);
+assert.equal(migration.afterFail.note, "V1.4.3 最终验收笔记");
+assert.equal(migration.afterRetry.kpCount, 74);
+assert.equal(migration.afterRepeat.kpCount, 74);
+assert.equal(migration.lessonFailed, true);
+assert.equal(migration.lessonBefore, 73);
+assert.equal(migration.lessonAfterFail, 73);
+assert.equal(migration.lessonAfterRetry, 74);
+assert.equal(migration.lessonAfterRepeat, 74);
+
 const [download] = await Promise.all([
   page.waitForEvent("download"),
   page.evaluate(async () => { await doExport(); }),
 ]);
-const backupJson = await readFile(await download.path(), "utf8");
+const backupPath = await download.path();
+const backupJson = await readFile(backupPath, "utf8");
 const backup = JSON.parse(backupJson);
 assert.equal(backup.docs.electronicLessons.length, 74);
 assert.ok(backup.docs.knowledgeTrees.length >= 4);
@@ -94,8 +133,9 @@ assert.equal(await page.evaluate(() => !!DB.get("questions", "eq-ec2-3")), false
 assert.equal(await page.evaluate((id) => !!DB.get("quiz", id), prepared.examId), false);
 assert.equal(await page.evaluate(() => !!DB.get("electronicLessons", "cs-ch-1-kp-1")), false);
 
-await page.evaluate(async (json) => { await doImport(json); }, backupJson);
-await page.waitForTimeout(300);
+await page.locator("#importFile").setInputFiles(backupPath);
+await page.waitForFunction((id) => !!DB.get("quiz", id), prepared.examId, { timeout: 8000 });
+await page.waitForTimeout(250);
 const restored = await page.evaluate((ids) => ({
   question: questionById("eq-ec2-3"),
   wrong: DB.get("qWrong", "eq-ec2-3"),
@@ -119,14 +159,16 @@ assert.equal(restored.legacy, true);
 const beforeBad = await page.evaluate(() => ({ q: allQuestions().length, quiz: DB.all("quiz").length, wrong: DB.all("qWrong").length }));
 const bad = JSON.parse(backupJson);
 bad.docs.questions.find(q => q.id === "eq-ec2-3").kpId = "bad-kp";
-await page.evaluate(async (json) => { await doImport(json); }, JSON.stringify(bad));
-await page.waitForTimeout(150);
+const badPath = join(tmpdir(), "v143-invalid-backup.json");
+await writeFile(badPath, JSON.stringify(bad), "utf8");
+await page.locator("#importFile").setInputFiles(badPath);
+await page.waitForTimeout(250);
 const afterBad = await page.evaluate(() => ({ q: allQuestions().length, quiz: DB.all("quiz").length, wrong: DB.all("qWrong").length }));
 assert.deepEqual(afterBad, beforeBad);
 assert.equal(await page.evaluate(() => questionById("eq-ec2-3").kpId), "cs-ch-4-kp-5");
 
-await page.evaluate(async (json) => { await doImport(json); }, backupJson);
-await page.waitForTimeout(200);
+await page.locator("#importFile").setInputFiles(backupPath);
+await page.waitForTimeout(250);
 assert.equal(await page.evaluate((id) => DB.raw("quiz").filter(s => s.id === id).length, prepared.examId), 1);
 assert.equal(await page.evaluate((id) => DB.raw("quiz").filter(s => s.id === id).length, prepared.practiceId), 1);
 
