@@ -57,6 +57,24 @@ assert.equal(await page.locator(".sheet table").count(), 1);
 assert.equal(await page.locator(".lesson-svg svg").count(), 1);
 await page.locator('[data-act="close"]').first().click();
 
+const extraPages = [
+  ["cs-ch-8-kp-1", /组合逻辑分析/, /Y 在 C=1 或 AB=1/],
+  ["cs-ch-8-kp-2", /编码器与译码器/, /答案：Y2=1/],
+  ["cs-ch-8-kp-3", /数据选择器/, /答案：Y = I1/],
+  ["cs-ch-8-kp-5", /优先编码器/, /编码输出 Y1Y0=10/],
+  ["cs-ch-8-kp-7", /共阴极/, /数字 5/],
+  ["cs-ch-8-kp-9", /数据分配器/, /答案：Y2 = D/],
+];
+for (const [id, first, answer] of extraPages) {
+  await page.locator(`[data-act="ecOpenLesson"][data-k="${id}"]`).click();
+  const text = await page.locator(".sheet").textContent();
+  assert.match(text, first, id);
+  assert.match(text, answer, id);
+  assert.equal(await page.locator(".sheet table").count(), 1, id);
+  assert.equal(await page.locator(".lesson-svg svg").count(), 1, id);
+  await page.locator('[data-act="close"]').first().click();
+}
+
 await page.locator('[data-act="ecOpenLesson"][data-k="cs-ch-8-kp-6"]').click();
 sheet = await page.locator(".sheet").textContent();
 assert.match(sheet, /3 线-8 线译码器/);
