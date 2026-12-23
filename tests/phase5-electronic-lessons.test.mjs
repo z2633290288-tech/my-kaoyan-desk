@@ -31,7 +31,7 @@ await page.waitForTimeout(350);
 await page.evaluate(() => { const q = document.querySelector(".quote"); if (q) q.click(); });
 await page.waitForTimeout(500);
 await page.evaluate(async () => { saveS({ mode: "zsb", examDate: "", major: "电子信息工程" }); applyMode("zsb"); await DB.flush(); ui.view = "electronic"; render(); });
-assert.equal(await page.evaluate(() => DB.all("electronicLessons").length), 5);
+assert.equal(await page.evaluate(() => DB.all("electronicLessons").length), 11);
 await page.locator('[data-act="ecOpenLesson"][data-k="cs-ch-1-kp-1"]').click();
 let sheet = await page.locator(".sheet").textContent();
 assert.match(sheet, /电压与电流/);
@@ -64,9 +64,9 @@ await page.locator('[data-act="ecSaveLessonNote"]').click();
 await page.waitForTimeout(80);
 assert.equal(await page.evaluate(() => knowledgeTree("cs").chapters.find(c => c.id === "cs-ch-1").kps.find(k => k.id === "cs-ch-1-kp-1").note), "电压电流学习笔记");
 
-await page.locator("#ecLessonChapter").selectOption("cs-ch-2");
+await page.locator("#ecLessonChapter").selectOption("cs-ch-3");
 await page.waitForTimeout(80);
-assert.match(await page.locator(".sheet").textContent(), /基尔霍夫定律/);
+assert.match(await page.locator(".sheet").textContent(), /本征半导体/);
 assert.match(await page.locator(".sheet").textContent(), /当前阶段只完成了电路基础课程内容/);
 await page.locator("#ecLessonChapter").selectOption("cs-ch-1");
 await page.waitForTimeout(80);
@@ -83,7 +83,7 @@ const backup = await page.evaluate(() => {
   const parsed = validateBackup({ app: "kaoyan-desk", version: 1, exportedAt: new Date().toISOString(), docs, photos: [] });
   return { lessons: docs.electronicLessons.length, parsed: parsed.records.length };
 });
-assert.equal(backup.lessons, 5);
+assert.equal(backup.lessons, 11);
 assert.ok(backup.parsed >= 5);
 
 await page.reload();

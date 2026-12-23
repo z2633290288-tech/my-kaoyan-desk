@@ -982,7 +982,7 @@ const DEFAULT_KNOWLEDGE_OUTLINE = {
   ],
   cs: [
     ["电路基础", ["电压与电流", "电阻与欧姆定律", "串联与并联", "电功率", "电路的基本组成"]],
-    ["直流电路", ["基尔霍夫定律", "节点电压法", "网孔电流法", "叠加定理", "戴维南定理"]],
+    ["直流电路", ["基尔霍夫电流定律（KCL）", "节点电压法", "网孔电流法", "叠加定理", "戴维南定理", "基尔霍夫电压定律（KVL）"]],
     ["半导体基础", ["本征半导体", "杂质半导体", "PN结"]],
     ["二极管与三极管", ["二极管伏安特性", "二极管应用", "三极管电流关系", "三极管工作状态"]],
     ["基本放大电路", ["共射放大电路", "静态工作点", "动态分析", "共集与共基"]],
@@ -1040,9 +1040,57 @@ const DEFAULT_ELECTRONIC_LESSONS = [
     example: { question: "手电筒中电池、灯泡、导线和开关分别起什么作用？", steps: ["电池提供电能，是电源。", "灯泡把电能转化为光能和内能，是负载。", "导线把电池和灯泡连接起来，形成电流路径。", "开关闭合时有电流，断开时电路停止工作。"], answer: "电池是电源，灯泡是负载，导线连接电路，开关控制通断。" },
     practice: { question: "一个电路中的开关断开，电路处于什么状态？", answer: "电路处于断路状态，电流基本为零。", analysis: "开关断开后，电流路径被切断，电源和负载之间没有闭合回路，所以电流不能持续流动。" },
   },
+  {
+    id: "cs-ch-2-kp-1", title: "基尔霍夫电流定律（KCL）", chapterId: "cs-ch-2", diagramKey: "kcl",
+    explanation: "电路中的每一条通路叫支路，三条或更多支路的汇合点叫节点，沿电路绕一圈的路径叫回路。基尔霍夫电流定律（KCL）说明：在任一节点上，流入节点的电流总和等于流出节点的电流总和。列方程时先规定流入和流出的正负，再对所有电流求代数和为零。",
+    formula: "ΣI入 = ΣI出\nΣI = 0（流入取正、流出取负）",
+    symbols: ["I：电流，单位安培（A）", "Σ：求和符号", "节点：支路的汇合点", "支路：两点之间的电流通路"],
+    example: { question: "一个节点有 3 A 电流流入，一条支路流出 1 A，另一条支路电流 I 流出。求 I。", steps: ["根据 KCL，流入电流总和等于流出电流总和。", "列出方程：3 = 1 + I。", "移项得 I = 3 - 1 = 2 A。", "检查方向：I 为正值，说明它按假定的流出方向流动。"], answer: "I = 2 A" },
+    practice: { question: "一个节点流入 5 A，两条流出支路分别为 2 A 和 I，求 I。", answer: "5 = 2 + I，所以 I = 3 A", analysis: "先把流入和流出分开列式。若解出负值，说明实际电流方向与假设方向相反，不是计算出错。" },
+  },
+  {
+    id: "cs-ch-2-kp-2", title: "节点电压法", chapterId: "cs-ch-2", diagramKey: "node",
+    explanation: "节点电压法先选一个节点作为参考节点（电压为 0），再假设其他节点的电压，用 KCL 列节点方程。每个电阻支路的电流都可以写成两端节点电压之差除以电阻。参考节点选得好，方程会更简单。",
+    formula: "(1/R1 + 1/R2)V1 = Us/R1",
+    symbols: ["V1：节点电压，单位伏特（V）", "Us：电源电压，单位伏特（V）", "R1、R2：电阻，单位欧姆（Ω）", "参考节点：电压规定为 0 V 的节点"],
+    example: { question: "12 V 电压源经 R1 = 2 Ω 接到节点 A，节点 A 再经 R2 = 4 Ω 接地。求节点电压 VA 和两条支路电流。", steps: ["选地为参考节点，VA 为节点 A 电压。", "对节点 A 列 KCL：(12 - VA) / 2 = VA / 4。", "两边乘 4：24 - 2VA = VA，解得 3VA = 24，VA = 8 V。", "支路电流：I1 = (12 - 8) / 2 = 2 A，I2 = 8 / 4 = 2 A。", "检查：流入节点 2 A，流出节点 2 A，满足 KCL。"], answer: "VA = 8 V，I1 = I2 = 2 A" },
+    practice: { question: "10 V 电源经 2 Ω 接到节点 A，节点 A 经 3 Ω 接地，求 VA。", answer: "(10 - VA)/2 = VA/3，得 VA = 6 V", analysis: "先把每个电阻支路写成 (节点电压之差)/电阻，再按流入=流出列方程。注意电阻在分母上。" },
+  },
+  {
+    id: "cs-ch-2-kp-3", title: "网孔电流法", chapterId: "cs-ch-2", diagramKey: "mesh",
+    explanation: "网孔是内部不含其他回路的回路。给每个网孔规定一个绕行方向，设网孔电流，再对每个网孔列 KVL 方程。两个网孔共用的电阻叫公共电阻，它的电压要写成两个网孔电流之差乘电阻。",
+    formula: "R11I1 - R12I2 = Us1\n-R21I1 + R22I2 = Us2",
+    symbols: ["I1、I2：网孔电流，单位安培（A）", "R11、R22：网孔自电阻，单位欧姆（Ω）", "R12、R21：公共电阻", "Us1、Us2：网孔内电源电压，单位伏特（V）"],
+    example: { question: "两个网孔共用 2 Ω 电阻。网孔1含 10 V、2 Ω 和公共电阻；网孔2含 5 V、3 Ω 和公共电阻。求 I1、I2。", steps: ["设两个网孔电流都顺时针。", "网孔1方程：(2 + 2)I1 - 2I2 = 10，即 4I1 - 2I2 = 10。", "网孔2方程：-2I1 + (2 + 3)I2 = 5，即 -2I1 + 5I2 = 5。", "由第一式得 I2 = 2I1 - 5，代入第二式：-2I1 + 5(2I1 - 5) = 5，解得 I1 = 3.75 A。", "回代得 I2 = 2.5 A，公共电阻电流为 I1 - I2 = 1.25 A。"], answer: "I1 = 3.75 A，I2 = 2.5 A，公共电阻电流 1.25 A" },
+    practice: { question: "两个网孔共用 1 Ω 电阻，自电阻分别为 2 Ω 和 2 Ω，电源分别为 6 V 和 3 V，求 I1、I2。", answer: "2I1 - I2 = 6，-I1 + 2I2 = 3，解得 I1 = 5 A，I2 = 4 A", analysis: "公共电阻在自身网孔方程中为正，在相邻网孔方程中为负；先列方程再代入消元。" },
+  },
+  {
+    id: "cs-ch-2-kp-4", title: "叠加定理", chapterId: "cs-ch-2", diagramKey: "superposition",
+    explanation: "线性电路中，多个独立电源共同作用产生的响应，等于每个独立电源单独作用时产生的响应之和。处理单独作用时：电压源置零用短路代替，电流源置零用开路代替，其他电源保持原样。最后把各分量按方向相加。",
+    formula: "I = I′ + I″\nU = U′ + U″",
+    symbols: ["I′、I″：各电源单独作用时的电流分量", "U′、U″：各电源单独作用时的电压分量", "电压源置零：短路", "电流源置零：开路"],
+    example: { question: "两个 10 V 和 5 V 电压源同向串联，接在 3 Ω 电阻上。用叠加定理求总电流。", steps: ["10 V 电源单独作用，5 V 电源短路：I′ = 10 / 3 A。", "5 V 电源单独作用，10 V 电源短路：I″ = 5 / 3 A。", "两个分量方向相同，相加：I = 10/3 + 5/3 = 15/3 = 5 A。", "检查：总电压为 10 + 5 = 15 V，15 / 3 = 5 A。"], answer: "I = 5 A" },
+    practice: { question: "两个 12 V 和 6 V 电压源同向串联，接在 6 Ω 电阻上，求总电流。", answer: "I = 12/6 + 6/6 = 3 A", analysis: "每个电压源单独作用时另一个电压源短路；若两个分量方向相反，要按设定方向取负号后相加。" },
+  },
+  {
+    id: "cs-ch-2-kp-5", title: "戴维南定理", chapterId: "cs-ch-2", diagramKey: "thevenin",
+    explanation: "任何线性有源二端网络，对外电路都可以等效成一个电压源 US 和一个电阻 R0 串联。US 是负载断开时的开路电压 Uoc，R0 是把独立源置零后的等效电阻 Req。求负载电流时，把负载 RL 接到等效电路上，用 I = Uoc / (Req + RL) 计算。",
+    formula: "Uoc = 开路电压\nReq = 独立源置零后的等效电阻\nIL = Uoc / (Req + RL)",
+    symbols: ["Uoc：开路电压，单位伏特（V）", "Req：等效电阻，单位欧姆（Ω）", "RL：负载电阻，单位欧姆（Ω）", "IL：负载电流，单位安培（A）"],
+    example: { question: "12 V 电压源经 R1 = 4 Ω 接到输出端，输出端再经 R2 = 4 Ω 接地，负载 RL = 4 Ω。求戴维南等效和负载电流。", steps: ["断开负载，输出端开路电压 Uoc = 12 × 4 / (4 + 4) = 6 V。", "将 12 V 电压源短路，Req = R1 ∥ R2 = 4 × 4 / (4 + 4) = 2 Ω。", "戴维南等效为 6 V 电压源串联 2 Ω 电阻。", "接上 RL = 4 Ω：IL = 6 / (2 + 4) = 1 A。"], answer: "Uoc = 6 V，Req = 2 Ω，IL = 1 A" },
+    practice: { question: "9 V 电压源经 R1 = 3 Ω 接到输出端，输出端经 R2 = 6 Ω 接地，负载 RL = 6 Ω。求负载电流。", answer: "Uoc = 9 × 6/9 = 6 V，Req = 3 ∥ 6 = 2 Ω，IL = 6/(2 + 6) = 0.75 A", analysis: "求开路电压时保留负载断开；求等效电阻时把独立电压源短路。最后把 Req 与 RL 串联计算电流。" },
+  },
+  {
+    id: "cs-ch-2-kp-6", title: "基尔霍夫电压定律（KVL）", chapterId: "cs-ch-2", diagramKey: "kvl",
+    explanation: "基尔霍夫电压定律（KVL）说明：沿任一闭合回路绕行一周，各段电压降的代数和等于零，也可以写成回路中电动势之和等于各电阻电压降之和。列方程前先规定绕行方向，电压降方向与绕行方向一致取正，与绕行方向相反取负。",
+    formula: "ΣU = 0\nΣE = ΣIR",
+    symbols: ["U：电压，单位伏特（V）", "E：电动势，单位伏特（V）", "I：电流，单位安培（A）", "R：电阻，单位欧姆（Ω）"],
+    example: { question: "12 V 电压源与 R1 = 2 Ω、R2 = 4 Ω 串联成闭合回路，求电流和两个电阻的电压。", steps: ["设电流沿顺时针方向。", "列 KVL：12 = I × 2 + I × 4。", "合并：12 = 6I，所以 I = 2 A。", "U1 = 2 × 2 = 4 V，U2 = 2 × 4 = 8 V。", "检查：4 + 8 = 12 V，满足 KVL。"], answer: "I = 2 A，U1 = 4 V，U2 = 8 V" },
+    practice: { question: "10 V 电压源与 2 Ω、3 Ω 串联，求电流和 3 Ω 电阻电压。", answer: "I = 10/(2+3) = 2 A，U3Ω = 2 × 3 = 6 V", analysis: "串联电流相同；先求总电阻，再用欧姆定律求电流，最后用 I×R 求各电阻电压。" },
+  },
 ];
 function defaultElectronicLesson(kpId) { return DEFAULT_ELECTRONIC_LESSONS.find(x => x.id === kpId) || null; }
-const ALLOWED_LESSON_DIAGRAMS = ["", "circuit", "seriesParallel"];
+const ALLOWED_LESSON_DIAGRAMS = ["", "circuit", "seriesParallel", "kcl", "kvl", "node", "mesh", "superposition", "thevenin"];
 function isElectronicLessonShape(x) {
   if (!x || typeof x !== "object" || Array.isArray(x)) return false;
   if (typeof x.id !== "string" || !x.id) return false;
@@ -1078,7 +1126,17 @@ function ensureKnowledgeVersions() {
   const meta = DB.get("meta", "knowledgeVersion"); if (!meta || !list.some(v => v.id === meta.activeId)) DB.put("meta", { id: "knowledgeVersion", activeId: list[0].id, updatedAt: Date.now() }); else if (!meta.updatedAt) DB.put("meta", { ...meta, updatedAt: Date.now() });
 }
 function migrateKnowledgeTrees() { let changed = false; for (const s of SK) { const stored = DB.get("knowledgeTrees", s); if (!stored) continue; const norm = normalizeKnowledgeTree(s, stored); if (JSON.stringify(norm) !== JSON.stringify(stored)) { saveKnowledgeTree(s, norm); changed = true; } } return changed; }
-function ensureElectronicCourseKps() { const tree = JSON.parse(JSON.stringify(knowledgeTree("cs"))), c = tree.chapters.find(x => x.id === "cs-ch-1" || x.name === "电路基础"); if (!c || c.kps.some(k => k.name === "电路的基本组成")) return false; c.kps.push({ id: "cs-ch-1-kp-5", name: "电路的基本组成", difficulty: "easy", importance: "normal", estimatedMin: 20, tags: ["入门"], prereq: [], zeroBased: true, createdAt: Date.now() }); saveKnowledgeTree("cs", tree); return true; }
+function ensureElectronicCourseKps() {
+  const tree = JSON.parse(JSON.stringify(knowledgeTree("cs"))); let changed = false;
+  const c1 = tree.chapters.find(x => x.id === "cs-ch-1" || x.name === "电路基础");
+  if (c1 && !c1.kps.some(k => k.name === "电路的基本组成")) { c1.kps.push({ id: "cs-ch-1-kp-5", name: "电路的基本组成", difficulty: "easy", importance: "normal", estimatedMin: 20, tags: ["入门"], prereq: [], zeroBased: true, createdAt: Date.now() }); changed = true; }
+  const c2 = tree.chapters.find(x => x.id === "cs-ch-2" || x.name === "直流电路");
+  if (c2) {
+    const kcl = c2.kps.find(k => k.id === "cs-ch-2-kp-1" || k.name === "基尔霍夫定律"); if (kcl && kcl.name === "基尔霍夫定律") { kcl.name = "基尔霍夫电流定律（KCL）"; changed = true; }
+    if (!c2.kps.some(k => k.name === "基尔霍夫电压定律（KVL）")) { c2.kps.push({ id: "cs-ch-2-kp-6", name: "基尔霍夫电压定律（KVL）", difficulty: "medium", importance: "key", estimatedMin: 25, tags: ["定律"], prereq: [], zeroBased: false, createdAt: Date.now() }); changed = true; }
+  }
+  if (changed) saveKnowledgeTree("cs", tree); return changed;
+}
 function switchKnowledgeVersion(id) { const v = DB.get("knowledgeVersions", id); if (!v) return false; KNOWLEDGE_LOADING_VERSION = true; for (const s of SK) saveKnowledgeTree(s, v.trees && v.trees[s] || defaultKnowledgeTree(s)); KNOWLEDGE_LOADING_VERSION = false; DB.put("meta", { id: "knowledgeVersion", activeId: id, updatedAt: Date.now() }); return true; }
 function addKnowledgeVersion(name) { const base = activeKnowledgeVersion(), v = { id: "kv" + uid(), name: name || "新大纲", isReference: true, createdAt: Date.now(), updatedAt: Date.now(), trees: base && base.trees ? JSON.parse(JSON.stringify(base.trees)) : knowledgeVersionSnapshot() }; DB.put("knowledgeVersions", v); DB.put("meta", { id: "knowledgeVersion", activeId: v.id, updatedAt: Date.now() }); return v; }
 function knowledgeVersionDiff(aId, bId) {
@@ -3623,6 +3681,12 @@ function vElectronicCourse() {
 function lessonDiagram(key) {
   if (key === "circuit") return '<svg viewBox="0 0 340 150" role="img" aria-label="简单电路示意图"><rect x="45" y="45" width="250" height="70" rx="8" fill="none" stroke="currentColor" stroke-width="2"/><line x1="45" y1="80" x2="45" y2="95" stroke="currentColor" stroke-width="3"/><line x1="38" y1="76" x2="52" y2="76" stroke="currentColor" stroke-width="3"/><line x1="41" y1="91" x2="49" y2="91" stroke="currentColor" stroke-width="3"/><circle cx="295" cy="80" r="18" fill="none" stroke="currentColor" stroke-width="2"/><line x1="286" y1="71" x2="304" y2="89" stroke="currentColor" stroke-width="2"/><line x1="304" y1="71" x2="286" y2="89" stroke="currentColor" stroke-width="2"/><line x1="120" y1="45" x2="150" y2="25" stroke="currentColor" stroke-width="2"/><line x1="150" y1="25" x2="210" y2="25" stroke="currentColor" stroke-width="2"/><line x1="210" y1="25" x2="220" y2="45" stroke="currentColor" stroke-width="2"/><text x="40" y="130" font-size="11">电源</text><text x="282" y="130" font-size="11">负载</text><text x="163" y="18" font-size="11">开关</text></svg>';
   if (key === "seriesParallel") return '<svg viewBox="0 0 620 170" role="img" aria-label="串联和并联示意图"><text x="10" y="18" font-size="12">串联</text><rect x="20" y="35" width="260" height="90" rx="6" fill="none" stroke="currentColor" stroke-width="2"/><rect x="120" y="50" width="60" height="20" rx="4" fill="none" stroke="currentColor" stroke-width="2"/><rect x="120" y="95" width="60" height="20" rx="4" fill="none" stroke="currentColor" stroke-width="2"/><text x="300" y="18" font-size="12">并联</text><rect x="320" y="35" width="280" height="90" rx="6" fill="none" stroke="currentColor" stroke-width="2"/><path d="M390 35 V125 M500 35 V125" fill="none" stroke="currentColor" stroke-width="2"/><rect x="390" y="55" width="110" height="20" rx="4" fill="none" stroke="currentColor" stroke-width="2"/><rect x="420" y="105" width="50" height="20" rx="4" fill="none" stroke="currentColor" stroke-width="2"/></svg>';
+  if (key === "kcl") return '<svg viewBox="0 0 340 160" role="img" aria-label="KCL节点电流示意图"><circle cx="170" cy="80" r="5" fill="currentColor"/><path d="M40 80 H165 M175 80 H300 M170 75 V25 M170 85 V135" fill="none" stroke="currentColor" stroke-width="2"/><text x="55" y="70" font-size="13">3 A 流入</text><text x="205" y="70" font-size="13">1 A 流出</text><text x="100" y="150" font-size="13">I 流出</text></svg>';
+  if (key === "kvl") return '<svg viewBox="0 0 380 160" role="img" aria-label="KVL回路示意图"><rect x="50" y="45" width="280" height="80" rx="6" fill="none" stroke="currentColor" stroke-width="2"/><line x1="50" y1="75" x2="50" y2="95" stroke="currentColor" stroke-width="3"/><line x1="42" y1="72" x2="58" y2="72" stroke="currentColor" stroke-width="3"/><line x1="45" y1="92" x2="55" y2="92" stroke="currentColor" stroke-width="3"/><rect x="145" y="35" width="50" height="20" rx="4" fill="none" stroke="currentColor" stroke-width="2"/><rect x="250" y="35" width="50" height="20" rx="4" fill="none" stroke="currentColor" stroke-width="2"/><text x="35" y="140" font-size="12">12 V</text><text x="155" y="25" font-size="12">R1</text><text x="260" y="25" font-size="12">R2</text></svg>';
+  if (key === "node") return '<svg viewBox="0 0 420 170" role="img" aria-label="节点电压法示意图"><line x1="40" y1="90" x2="170" y2="90" stroke="currentColor" stroke-width="2"/><line x1="40" y1="65" x2="40" y2="115" stroke="currentColor" stroke-width="3"/><text x="20" y="140" font-size="12">12 V</text><rect x="185" y="70" width="50" height="40" rx="6" fill="none" stroke="currentColor" stroke-width="2"/><text x="195" y="94" font-size="13">A</text><line x1="235" y1="90" x2="320" y2="90" stroke="currentColor" stroke-width="2"/><line x1="320" y1="70" x2="320" y2="110" stroke="currentColor" stroke-width="3"/><line x1="300" y1="128" x2="340" y2="128" stroke="currentColor" stroke-width="2"/><text x="255" y="80" font-size="12">R2</text><text x="90" y="80" font-size="12">R1</text><text x="345" y="135" font-size="12">参考节点</text></svg>';
+  if (key === "mesh") return '<svg viewBox="0 0 520 180" role="img" aria-label="双网孔示意图"><rect x="30" y="45" width="210" height="90" rx="6" fill="none" stroke="currentColor" stroke-width="2"/><rect x="240" y="45" width="210" height="90" rx="6" fill="none" stroke="currentColor" stroke-width="2"/><text x="100" y="95" font-size="14">I1</text><text x="315" y="95" font-size="14">I2</text><text x="10" y="155" font-size="12">10 V</text><text x="455" y="155" font-size="12">5 V</text></svg>';
+  if (key === "superposition") return '<svg viewBox="0 0 420 150" role="img" aria-label="叠加定理示意图"><line x1="40" y1="85" x2="360" y2="85" stroke="currentColor" stroke-width="2"/><line x1="40" y1="60" x2="40" y2="110" stroke="currentColor" stroke-width="3"/><line x1="90" y1="60" x2="90" y2="110" stroke="currentColor" stroke-width="3"/><rect x="180" y="70" width="60" height="30" rx="4" fill="none" stroke="currentColor" stroke-width="2"/><text x="20" y="130" font-size="12">10 V</text><text x="70" y="130" font-size="12">5 V</text><text x="195" y="130" font-size="12">3 Ω</text></svg>';
+  if (key === "thevenin") return '<svg viewBox="0 0 500 180" role="img" aria-label="戴维南等效示意图"><rect x="40" y="45" width="180" height="90" rx="6" fill="none" stroke="currentColor" stroke-width="2"/><line x1="40" y1="75" x2="40" y2="105" stroke="currentColor" stroke-width="3"/><rect x="90" y="35" width="50" height="20" rx="4" fill="none" stroke="currentColor" stroke-width="2"/><rect x="90" y="125" width="50" height="20" rx="4" fill="none" stroke="currentColor" stroke-width="2"/><text x="300" y="75" font-size="13">Uoc 串联 Req</text><text x="300" y="110" font-size="13">再接负载 RL</text></svg>';
   return "";
 }
 function sheetElectronicLesson(kpId) {

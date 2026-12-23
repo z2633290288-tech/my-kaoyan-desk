@@ -34,7 +34,7 @@ await page.evaluate(async () => { saveS({ mode: "zsb", examDate: "", major: "电
 assert.match(await page.locator("#main").textContent(), /电子技术基础 · 从零开始/);
 assert.equal(await page.locator(".ec-chapter").count(), 9);
 assert.match(await page.locator("#main").textContent(), /课程完成率/);
-assert.match(await page.locator("#main").textContent(), /2 \/ 35/);
+assert.match(await page.locator("#main").textContent(), /2 \/ 36/);
 assert.match(await page.locator(".ec-chapter[data-ec-chapter='cs-ch-1']").textContent(), /2 \/ 5 已学 · 40%/);
 assert.match(await page.locator(".ec-chapter[data-ec-chapter='cs-ch-1']").textContent(), /零基础入门/);
 assert.match(await page.locator(".ec-chapter[data-ec-chapter='cs-ch-1']").textContent(), /简单/);
@@ -51,7 +51,7 @@ await page.locator("#ecq").fill("基尔霍夫");
 await page.waitForTimeout(100);
 const search = await page.locator("#main").textContent();
 assert.match(search, /直流电路/);
-assert.match(search, /基尔霍夫定律/);
+assert.match(search, /基尔霍夫电流定律/);
 assert.doesNotMatch(search, /时序逻辑电路/);
 await page.locator("#ecq").fill("");
 await page.waitForTimeout(100);
