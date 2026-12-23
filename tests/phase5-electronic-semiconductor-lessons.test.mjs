@@ -36,7 +36,7 @@ const content = await page.evaluate(() => {
   return { order: c.kps.map(k => k.name), count: DB.all("electronicLessons").length, lessons: c.kps.map(k => { const x = electronicLesson(k.id); return { title: x.title, valid: isElectronicLessonValid(x, k.id), answer: x.practice.answer }; }) };
 });
 assert.deepEqual(content.order, ["导体、绝缘体与半导体", "本征半导体", "载流子的运动与温度影响", "杂质半导体", "PN结", "PN结的偏置与伏安特性"]);
-assert.equal(content.count, 35);
+assert.equal(content.count, 44);
 assert.ok(content.lessons.every(x => x.valid));
 assert.match(content.lessons[0].answer, /橡胶/);
 assert.match(content.lessons[1].answer, /自由电子浓度/);

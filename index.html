@@ -986,7 +986,7 @@ const DEFAULT_KNOWLEDGE_OUTLINE = {
     ["半导体基础", ["本征半导体", "杂质半导体", "PN结", "导体、绝缘体与半导体", "载流子的运动与温度影响", "PN结的偏置与伏安特性"]],
     ["二极管与三极管", ["二极管伏安特性", "二极管应用", "三极管电流关系", "三极管工作状态", "二极管结构、符号与模型", "二极管整流电路", "稳压二极管与限幅钳位", "三极管结构与类型", "三极管放大原理与静态工作点", "三极管基本偏置电路"]],
     ["基本放大电路", ["共射放大电路", "静态工作点", "动态分析", "共集电极放大电路", "共基极放大电路", "三种放大电路比较", "直流通路、交流通路与耦合旁路电容", "放大电路失真与工作点调整"]],
-    ["集成运算放大器", ["理想运放", "比例运算", "加减运算", "积分与微分"]],
+    ["集成运算放大器", ["理想运放", "比例运算", "加减运算", "积分与微分", "运算放大器结构与符号", "虚短与虚断", "反馈的基本概念", "反馈类型识别", "负反馈对放大电路的影响"]],
     ["数字逻辑基础", ["进制转换", "逻辑门", "逻辑代数化简"]],
     ["组合逻辑电路", ["组合逻辑分析", "编码器与译码器", "数据选择器"]],
     ["时序逻辑电路", ["RS触发器", "D触发器", "JK触发器", "计数器"]],
@@ -1280,9 +1280,81 @@ const DEFAULT_ELECTRONIC_LESSONS = [
     example: { question: "共射放大器输出波形顶部被削平，检查发现 Q 点过低，应如何调整？", steps: ["Q 点过低说明三极管容易进入截止区。", "需要增大静态基极电流 IB。", "固定偏置中，减小 RB 可以增大 IB。", "调整后再观察输出是否恢复完整波形，并确认没有进入饱和区。"], answer: "减小 RB，增大 IB，使 Q 点上移。" },
     practice: { question: "Q 点过高，输出靠近饱和区出现削波，应如何调整 RB？", answer: "增大 RB，减小 IB，使 Q 点下移。", analysis: "Q 点过高时要减小 IB；Q 点过低时要增大 IB。调整后要同时检查 IC 和 VCE，避免进入另一个失真区。" },
   },
+  {
+    id: "cs-ch-6-kp-5", title: "运算放大器结构与符号", chapterId: "cs-ch-6", diagramKey: "opAmpStructure",
+    explanation: "运算放大器是一种高增益的直接耦合放大电路，电路符号是一个三角形。它有两个输入端：同相输入端“+”和反相输入端“-”，还有一个输出端，实际器件还需要正负电源端。开环时差模放大倍数非常大，很小的输入差就会让输出饱和，所以实际应用通常要引入负反馈，把输出的一部分送回到反相输入端，使放大器稳定工作。",
+    formula: "uo = Ad(u+ - u-)\nAd：开环差模电压放大倍数，通常很大",
+    symbols: ["u+：同相输入端电压", "u-：反相输入端电压", "uo：输出端电压", "Ad：开环差模电压放大倍数"],
+    example: { question: "理想化运放 Ad=100000，u+ - u- = 1 mV，输出会是多大？", steps: ["按开环公式 uo = Ad(u+ - u-)。", "uo = 100000 × 0.001 V = 100 V。", "实际运放电源只有 ±15 V 左右，输出会饱和在接近电源电压。", "所以开环不能直接用于线性放大，需要负反馈。"], answer: "按理想公式为 100 V，实际会饱和，说明开环增益过大。" },
+    practice: { question: "开环差模放大倍数为 100000，输入差模电压 0.1 mV，理想输出是多少？", answer: "uo = 100000 × 0.0001 V = 10 V", analysis: "先统一电压单位，再用差模输入电压乘以开环放大倍数。实际输出还受电源电压限制。" },
+  },
+  {
+    id: "cs-ch-6-kp-1", title: "理想运放", chapterId: "cs-ch-6", diagramKey: "opAmpIdeal",
+    explanation: "理想运放是分析实际运放时使用的近似模型，主要特点有：开环差模电压放大倍数无穷大、输入电阻无穷大、输出电阻为零、频带无限宽、没有失调。理想运放在负反馈下工作时，两个输入端电压近似相等，输入端几乎不取电流。真实运放不能完全达到这些指标，但在正常负反馈条件下，用理想模型计算通常足够准确。",
+    formula: "Ad → ∞\nRi → ∞\nRo → 0\n负反馈下：u+ ≈ u-，i+ ≈ i- ≈ 0",
+    symbols: ["Ad：差模电压放大倍数", "Ri：输入电阻", "Ro：输出电阻", "i+、i-：同相、反相输入端电流"],
+    example: { question: "理想运放工作在负反馈状态，同相端接 2 V，反相端电压约为多少？输入电流是多少？", steps: ["理想运放开环增益无穷大。", "负反馈使两个输入端电压近似相等。", "u- ≈ u+ = 2 V。", "理想运放输入电阻无穷大，所以输入端电流近似为零。"], answer: "u- ≈ 2 V，输入端电流近似 0" },
+    practice: { question: "理想运放同相端接地，反相端通过电阻接到输出，反相端电压约为多少？", answer: "反相端电压约为 0 V。", analysis: "同相端 u+=0，负反馈下虚短，u-≈u+=0；输入电流近似为零，但电阻中仍可能有电流。" },
+  },
+  {
+    id: "cs-ch-6-kp-6", title: "虚短与虚断", chapterId: "cs-ch-6", diagramKey: "virtualShort",
+    explanation: "虚短和虚断是分析理想运放负反馈电路的两个关键近似。虚短：两个输入端电压近似相等，u+≈u-，但不是真的短路；虚断：两个输入端电流近似为零，i+≈i-≈0，但不是真的断开。它们成立的条件是运放工作在线性区并且有负反馈；开环或输出饱和时不能直接使用。",
+    formula: "虚短：u+ ≈ u-\n虚断：i+ ≈ i- ≈ 0\n条件：理想运放、负反馈、未饱和",
+    symbols: ["u+、u-：同相、反相输入端电压", "i+、i-：同相、反相输入端电流", "负反馈：输出通过反馈网络影响反相输入端"],
+    example: { question: "反相比例电路中 u+=0，ui=2 V，R1=1 kΩ，Rf=2 kΩ，求输出。", steps: ["负反馈下虚短：u- ≈ u+ = 0 V。", "R1 两端电压为 2 V，电流 i1=2/1k=2 mA。", "虚断使运放输入端几乎不取电流，所以 Rf 中电流也为 2 mA。", "uo = u- - i1Rf = 0 - 2 mA × 2 kΩ = -4 V。"], answer: "uo = -4 V" },
+    practice: { question: "反相比例电路 u+=0，ui=1 V，R1=1 kΩ，Rf=3 kΩ，求输出。", answer: "i1=1 mA，uo=0-1mA×3kΩ=-3 V", analysis: "先用虚短确定反相端为 0 V，再用虚断认为输入端不取电流，R1 和 Rf 电流相等。" },
+  },
+  {
+    id: "cs-ch-6-kp-2", title: "比例运算", chapterId: "cs-ch-6", diagramKey: "proportional",
+    explanation: "比例运算电路把输入电压按固定比例放大或反相。反相比例电路输入接反相端，输出与输入反相，uo=-(Rf/R1)ui；同相比例电路输入接同相端，输出与输入同相，uo=(1+Rf/R1)ui；电压跟随器是同相比例的特殊情况，uo≈ui。反相电路输入电阻较低，同相电路输入电阻较高。",
+    formula: "反相：uo = -(Rf / R1) ui\n同相：uo = (1 + Rf / R1) ui\n电压跟随器：uo ≈ ui",
+    symbols: ["R1：输入电阻", "Rf：反馈电阻", "ui：输入电压", "uo：输出电压"],
+    example: { question: "反相比例电路 R1=2 kΩ，Rf=10 kΩ，ui=1 V，求输出。", steps: ["使用反相比例公式：uo = -(Rf/R1)ui。", "Rf/R1 = 10 kΩ / 2 kΩ = 5。", "uo = -5 × 1 V = -5 V。", "负号表示输出与输入反相。"], answer: "uo = -5 V" },
+    practice: { question: "同相比例电路 R1=1 kΩ，Rf=9 kΩ，ui=1 V，求输出。", answer: "uo = (1 + 9/1) × 1 V = 10 V", analysis: "同相比例为 1+Rf/R1，不要漏掉公式中的 1；输出与输入同相。" },
+  },
+  {
+    id: "cs-ch-6-kp-3", title: "加减运算", chapterId: "cs-ch-6", diagramKey: "summing",
+    explanation: "反相加法电路把多个输入信号通过各自的电阻接到反相端，输出为各输入按比例反相加。减法电路可以看作同相端和反相端分别输入两个信号，当电阻比例匹配时，输出电压等于两个输入之差乘以比例系数。分析时仍然使用虚短和虚断。",
+    formula: "反相加法：uo = -Rf(u1/R1 + u2/R2)\n减法（电阻比例匹配）：uo = (Rf/R1)(u2 - u1)",
+    symbols: ["u1、u2：输入电压", "R1、R2：输入电阻", "Rf：反馈电阻", "uo：输出电压"],
+    example: { question: "反相加法电路 Rf=10 kΩ，R1=R2=10 kΩ，u1=1 V，u2=2 V，求输出。", steps: ["Rf/R1=Rf/R2=1。", "uo = -(1×1 + 1×2) = -3 V。", "输出是两输入之和的反相。", "如果要得到同相相加，可以在输出后再加一级反相器。"], answer: "uo = -3 V" },
+    practice: { question: "减法电路电阻比例匹配，Rf=R1=10 kΩ，u2=3 V，u1=1 V，求输出。", answer: "uo = (10/10)(3-1) = 2 V", analysis: "减法公式中注意极性：同相端输入减反相端输入，不要写反。" },
+  },
+  {
+    id: "cs-ch-6-kp-4", title: "积分与微分", chapterId: "cs-ch-6", diagramKey: "integrator",
+    explanation: "积分运算电路把输入电压对时间积分，输出与输入电压的累积量成比例；微分运算电路输出与输入电压的变化速率成比例。积分电路常用于波形变换和延时，微分电路常用于提取信号变化边缘，但微分电路对高频噪声敏感，实际使用时要加限流或滤波。",
+    formula: "积分：uo = -(1/RC) ∫ ui dt\n微分：uo = -RC (dui/dt)",
+    symbols: ["R：电阻", "C：电容", "ui：输入电压", "uo：输出电压", "RC：时间常数"],
+    example: { question: "积分电路 R=10 kΩ，C=10 μF，输入 1 V 恒定电压持续 0.1 s，求输出变化。", steps: ["时间常数 RC = 10 kΩ × 10 μF = 0.1 s。", "积分公式：uo = -(1/RC) × ui × t。", "uo = -(1/0.1) × 1 × 0.1 = -1 V。", "负号表示输出与输入积分方向相反。"], answer: "输出变化约为 -1 V" },
+    practice: { question: "积分电路 R=10 kΩ，C=5 μF，输入 1 V 持续 0.2 s，输出变化约多少？", answer: "RC=0.05 s，uo = -(1/0.05)×1×0.2 = -4 V", analysis: "先算 RC，再用 -(1/RC)×ui×t。注意电容初始电压和运放电源限制。" },
+  },
+  {
+    id: "cs-ch-6-kp-7", title: "反馈的基本概念", chapterId: "cs-ch-6", diagramKey: "feedbackBasic",
+    explanation: "反馈是把输出量的一部分通过反馈网络送回输入端。反馈信号与输入信号相减、削弱净输入的是负反馈；反馈信号与输入信号相加、增强净输入的是正反馈。负反馈会降低放大倍数，但能提高稳定性、减小失真；正反馈会使放大倍数增大，容易使电路进入饱和或振荡。直流反馈影响静态工作点，交流反馈影响动态性能。",
+    formula: "负反馈：Af = A / (1 + AF)\nAF：环路增益，1+AF：反馈深度",
+    symbols: ["A：开环放大倍数", "F：反馈系数", "Af：闭环放大倍数", "AF：环路增益"],
+    example: { question: "某放大器 A=1000，反馈系数 F=0.01，求闭环放大倍数。", steps: ["使用负反馈公式 Af=A/(1+AF)。", "AF=1000×0.01=10。", "Af=1000/(1+10)=90.9。", "负反馈使放大倍数从 1000 降到约 90.9，但稳定性提高。"], answer: "Af ≈ 90.9" },
+    practice: { question: "A=100，F=0.09，求负反馈闭环放大倍数。", answer: "Af=100/(1+9)=10", analysis: "先算 AF，再算 1+AF，最后用 A 除以 1+AF；不要漏掉括号中的 1。" },
+  },
+  {
+    id: "cs-ch-6-kp-8", title: "反馈类型识别", chapterId: "cs-ch-6", diagramKey: "feedbackTypes",
+    explanation: "反馈类型可以从输出取样和输入端比较两方面判断：输出端取样电压是电压反馈，取样电流是电流反馈；输入端与输入电压串联比较是串联反馈，与输入电流并联比较是并联反馈。四种组合为电压串联、电压并联、电流串联、电流并联。常见判断方法是看反馈信号取自输出电压还是输出电流，以及输入信号是否与反馈信号相减。",
+    formula: "电压反馈：取样输出电压\n电流反馈：取样输出电流\n串联反馈：输入电压相减\n并联反馈：输入电流相减",
+    symbols: ["取样：反馈从输出端取电压或电流", "比较：反馈在输入端与输入信号相减", "串联：电压比较", "并联：电流比较"],
+    example: { question: "共射放大电路在发射极串入电阻 RE，反馈取自发射极电流，这是什么反馈？", steps: ["发射极电阻上的电压反映发射极电流，输出端取样的是电流。", "反馈电压与输入电压在基极-发射极回路中串联比较。", "因此属于电流串联负反馈。", "它会稳定电流、提高输入电阻，但降低电压放大倍数。"], answer: "电流串联负反馈" },
+    practice: { question: "射极跟随器从发射极取输出电压，反馈到输入回路，属于哪种反馈？", answer: "电压串联负反馈。", analysis: "输出电压被采样为反馈电压，反馈与输入电压串联相加/相减；射极跟随器稳定输出电压、降低输出电阻。" },
+  },
+  {
+    id: "cs-ch-6-kp-9", title: "负反馈对放大电路的影响", chapterId: "cs-ch-6", diagramKey: "negativeFeedback",
+    explanation: "负反馈虽然会降低放大倍数，但能显著改善性能：放大倍数更稳定、非线性失真减小、频带展宽、输入输出电阻按反馈类型改变。串联负反馈提高输入电阻，并联负反馈降低输入电阻；电压负反馈稳定输出电压、降低输出电阻；电流负反馈稳定输出电流、提高输出电阻。反馈越深，改善越明显，但要保证环路稳定，避免自激振荡。",
+    formula: "Af = A / (1 + AF)\n串联反馈：Ri 增大\n并联反馈：Ri 减小\n电压反馈：Ro 减小\n电流反馈：Ro 增大",
+    symbols: ["Af：闭环放大倍数", "A：开环放大倍数", "F：反馈系数", "Ri：输入电阻", "Ro：输出电阻"],
+    example: { question: "A=200，F=0.05，负反馈后放大倍数是多少？", steps: ["AF=200×0.05=10。", "Af=200/(1+10)=200/11≈18.18。", "放大倍数降低约 11 倍。", "但放大倍数对 A 的变化更不敏感，稳定性提高。"], answer: "Af ≈ 18.18" },
+    practice: { question: "A=100，F=0.1，负反馈闭环放大倍数约为多少？", answer: "Af=100/(1+10)=9.09", analysis: "反馈系数和开环增益先相乘，加 1 后再除。负反馈以降低增益换取稳定性和失真改善。" },
+  },
 ];
 function defaultElectronicLesson(kpId) { return DEFAULT_ELECTRONIC_LESSONS.find(x => x.id === kpId) || null; }
-const ALLOWED_LESSON_DIAGRAMS = ["", "circuit", "seriesParallel", "kcl", "kvl", "node", "mesh", "superposition", "thevenin", "semiconductor", "intrinsic", "carrier", "doping", "pnFormation", "pnBias", "diodeStructure", "diodeIV", "diodeApplication", "rectifier", "zenerClamp", "transistorStructure", "transistorCurrent", "transistorRegions", "amplifierQ", "bias", "commonEmitter", "commonCollector", "commonBase", "amplifierCompare", "dcAcPath", "distortion"];
+const ALLOWED_LESSON_DIAGRAMS = ["", "circuit", "seriesParallel", "kcl", "kvl", "node", "mesh", "superposition", "thevenin", "semiconductor", "intrinsic", "carrier", "doping", "pnFormation", "pnBias", "diodeStructure", "diodeIV", "diodeApplication", "rectifier", "zenerClamp", "transistorStructure", "transistorCurrent", "transistorRegions", "amplifierQ", "bias", "commonEmitter", "commonCollector", "commonBase", "amplifierCompare", "dcAcPath", "distortion", "opAmpStructure", "opAmpIdeal", "virtualShort", "proportional", "summing", "integrator", "feedbackBasic", "feedbackTypes", "negativeFeedback"];
 function isElectronicLessonShape(x) {
   if (!x || typeof x !== "object" || Array.isArray(x)) return false;
   if (typeof x.id !== "string" || !x.id) return false;
@@ -1351,6 +1423,14 @@ function ensureElectronicCourseKps() {
     }
     const order = ["共射放大电路", "静态工作点", "动态分析", "共集电极放大电路", "共基极放大电路", "三种放大电路比较", "直流通路、交流通路与耦合旁路电容", "放大电路失真与工作点调整"], ordered = order.map(n => c5.kps.find(k => k.name === n)).filter(Boolean), extras = c5.kps.filter(k => !ordered.includes(k));
     if (JSON.stringify(c5.kps.map(k => k.name)) !== JSON.stringify([...ordered, ...extras].map(k => k.name))) { c5.kps = [...ordered, ...extras]; changed = true; }
+  }
+  const c6 = tree.chapters.find(x => x.id === "cs-ch-6" || x.name === "集成运算放大器");
+  if (c6) {
+    for (const [id, name, difficulty, importance, minutes, tags] of [["cs-ch-6-kp-5", "运算放大器结构与符号", "easy", "key", 20, ["运放"]], ["cs-ch-6-kp-6", "虚短与虚断", "medium", "key", 25, ["虚短"]], ["cs-ch-6-kp-7", "反馈的基本概念", "easy", "key", 20, ["反馈"]], ["cs-ch-6-kp-8", "反馈类型识别", "medium", "key", 25, ["反馈类型"]], ["cs-ch-6-kp-9", "负反馈对放大电路的影响", "medium", "key", 25, ["负反馈"]]]) {
+      if (!c6.kps.some(k => k.name === name)) { c6.kps.push({ id, name, difficulty, importance, estimatedMin: minutes, tags, prereq: [], zeroBased: false, createdAt: Date.now() }); changed = true; }
+    }
+    const order = ["运算放大器结构与符号", "理想运放", "虚短与虚断", "比例运算", "加减运算", "积分与微分", "反馈的基本概念", "反馈类型识别", "负反馈对放大电路的影响"], ordered = order.map(n => c6.kps.find(k => k.name === n)).filter(Boolean), extras = c6.kps.filter(k => !ordered.includes(k));
+    if (JSON.stringify(c6.kps.map(k => k.name)) !== JSON.stringify([...ordered, ...extras].map(k => k.name))) { c6.kps = [...ordered, ...extras]; changed = true; }
   }
   if (changed) saveKnowledgeTree("cs", tree); return changed;
 }
@@ -3926,6 +4006,15 @@ function lessonDiagram(key) {
   if (key === "amplifierCompare") return '<svg viewBox="0 0 520 170" role="img" aria-label="三种放大电路比较示意图"><text x="35" y="35" font-size="14">共射：反相，Au/Ai 较高</text><text x="35" y="80" font-size="14">共集：同相，Au≈1，缓冲</text><text x="35" y="125" font-size="14">共基：同相，高频</text></svg>';
   if (key === "dcAcPath") return '<svg viewBox="0 0 520 170" role="img" aria-label="直流通路和交流通路示意图"><rect x="40" y="45" width="180" height="70" rx="6" fill="none" stroke="currentColor" stroke-width="2"/><rect x="280" y="45" width="180" height="70" rx="6" fill="none" stroke="currentColor" stroke-width="2"/><text x="80" y="85" font-size="14">直流通路</text><text x="320" y="85" font-size="14">交流通路</text><text x="70" y="145" font-size="12">电容开路</text><text x="300" y="145" font-size="12">电容短路、电源交流地</text></svg>';
   if (key === "distortion") return '<svg viewBox="0 0 520 170" role="img" aria-label="放大电路失真示意图"><text x="25" y="30" font-size="13">Q 点过低：截止失真</text><text x="25" y="100" font-size="13">Q 点过高：饱和失真</text><path d="M40 60 Q90 30 140 60 T240 60" fill="none" stroke="currentColor" stroke-width="2"/><path d="M280 130 Q330 100 380 130 T480 130" fill="none" stroke="currentColor" stroke-width="2"/></svg>';
+  if (key === "opAmpStructure") return '<svg viewBox="0 0 520 180" role="img" aria-label="运算放大器符号示意图"><polygon points="200,35 200,145 400,90" fill="none" stroke="currentColor" stroke-width="2"/><text x="225" y="70" font-size="18">+</text><text x="225" y="125" font-size="18">−</text><text x="410" y="95" font-size="13">输出</text><text x="140" y="125" font-size="12">反相输入</text><text x="140" y="70" font-size="12">同相输入</text><text x="250" y="170" font-size="12">正负电源在符号中可省略</text></svg>';
+  if (key === "opAmpIdeal") return '<svg viewBox="0 0 520 170" role="img" aria-label="理想运放特性示意图"><text x="30" y="35" font-size="14">Ad → ∞</text><text x="30" y="70" font-size="14">Ri → ∞</text><text x="30" y="105" font-size="14">Ro → 0</text><text x="280" y="70" font-size="14">负反馈：u+ ≈ u−</text><text x="280" y="105" font-size="14">i+ ≈ i− ≈ 0</text></svg>';
+  if (key === "virtualShort") return '<svg viewBox="0 0 520 170" role="img" aria-label="虚短虚断示意图"><text x="50" y="45" font-size="14">虚短：u+ ≈ u−</text><text x="50" y="95" font-size="14">虚断：i+ ≈ i− ≈ 0</text><text x="300" y="145" font-size="13">条件：负反馈、未饱和</text><line x1="80" y1="125" x2="440" y2="125" stroke="currentColor" stroke-width="2"/></svg>';
+  if (key === "proportional") return '<svg viewBox="0 0 520 170" role="img" aria-label="比例运算电路示意图"><rect x="210" y="50" width="120" height="60" rx="8" fill="none" stroke="currentColor" stroke-width="2"/><text x="240" y="86" font-size="14">运放</text><text x="50" y="60" font-size="13">ui</text><text x="50" y="125" font-size="13">Rf 反馈</text><text x="385" y="86" font-size="14">uo</text></svg>';
+  if (key === "summing") return '<svg viewBox="0 0 520 180" role="img" aria-label="反相加法电路示意图"><text x="30" y="45" font-size="13">u1</text><text x="30" y="85" font-size="13">u2</text><text x="30" y="125" font-size="13">Rf</text><rect x="230" y="50" width="120" height="70" rx="8" fill="none" stroke="currentColor" stroke-width="2"/><text x="260" y="92" font-size="14">运放</text><text x="390" y="92" font-size="13">uo</text><line x1="80" y1="40" x2="220" y2="80" stroke="currentColor" stroke-width="2"/><line x1="80" y1="80" x2="220" y2="80" stroke="currentColor" stroke-width="2"/></svg>';
+  if (key === "integrator") return '<svg viewBox="0 0 520 170" role="img" aria-label="积分电路示意图"><rect x="210" y="50" width="120" height="70" rx="8" fill="none" stroke="currentColor" stroke-width="2"/><text x="255" y="92" font-size="14">积分</text><text x="45" y="60" font-size="13">ui</text><text x="45" y="120" font-size="13">R + C</text><text x="390" y="92" font-size="13">uo</text></svg>';
+  if (key === "feedbackBasic") return '<svg viewBox="0 0 520 170" role="img" aria-label="反馈基本框图"><rect x="100" y="50" width="140" height="60" rx="8" fill="none" stroke="currentColor" stroke-width="2"/><text x="135" y="86" font-size="14">放大器 A</text><rect x="320" y="50" width="120" height="60" rx="8" fill="none" stroke="currentColor" stroke-width="2"/><text x="340" y="86" font-size="14">反馈网络 F</text><line x1="240" y1="80" x2="320" y2="80" stroke="currentColor" stroke-width="2"/><line x1="380" y1="110" x2="380" y2="145" stroke="currentColor" stroke-width="2"/><text x="400" y="150" font-size="12">反馈量送回输入</text><text x="40" y="86" font-size="12">输入</text></svg>';
+  if (key === "feedbackTypes") return '<svg viewBox="0 0 520 180" role="img" aria-label="反馈类型分类示意图"><text x="30" y="45" font-size="14">电压反馈 / 电流反馈</text><text x="30" y="90" font-size="14">串联反馈 / 并联反馈</text><text x="30" y="140" font-size="13">看输出取样和输入比较方式</text></svg>';
+  if (key === "negativeFeedback") return '<svg viewBox="0 0 520 170" role="img" aria-label="负反馈改善性能示意图"><text x="30" y="40" font-size="14">Af = A / (1 + AF)</text><text x="30" y="85" font-size="14">增益下降 · 稳定性提高</text><text x="30" y="130" font-size="14">失真减小 · 频带展宽</text></svg>';
   return "";
 }
 function sheetElectronicLesson(kpId) {

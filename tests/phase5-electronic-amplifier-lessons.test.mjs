@@ -36,7 +36,7 @@ const content = await page.evaluate(() => {
   return { order: c.kps.map(k => k.name), count: DB.all("electronicLessons").length, lessons: c.kps.map(k => { const x = electronicLesson(k.id); return { title: x.title, valid: isElectronicLessonValid(x, k.id), answer: x.practice.answer }; }) };
 });
 assert.deepEqual(content.order, ["共射放大电路", "静态工作点", "动态分析", "共集电极放大电路", "共基极放大电路", "三种放大电路比较", "直流通路、交流通路与耦合旁路电容", "放大电路失真与工作点调整"]);
-assert.equal(content.count, 35);
+assert.equal(content.count, 44);
 assert.ok(content.lessons.every(x => x.valid));
 assert.match(content.lessons[0].answer, /160/);
 assert.match(content.lessons[1].answer, /4\.85 V/);
