@@ -1962,7 +1962,7 @@ const PHASES = [
 const DB = (() => {
   const mem = {}; let idb = null; let persistent = true;
   let writeChain = Promise.resolve(); let writeError = null;
-  const COLS = ["progress","customKp","mistakes","exams","sessions","materials","schools","todos","meta","mentor","questions","quiz","qWrong","cards","cardReviewLogs","studyPlans","studyGoals","examConfigs","knowledgeTrees","knowledgeVersions","electronicLessons","weakSnapshots"];
+  const COLS = ["progress","customKp","mistakes","exams","sessions","materials","schools","todos","meta","mentor","questions","quiz","qWrong","cards","cardReviewLogs","studyPlans","studyGoals","examConfigs","knowledgeTrees","knowledgeVersions","electronicLessons","weakSnapshots","planAdjustments"];
   COLS.forEach(c => mem[c] = {});
   function showFailure(err) {
     if (typeof document === "undefined") return;
@@ -4070,7 +4070,7 @@ function todoList(limit, noAdd, filter) {
   const list = todayTodos(filter); const shown = limit ? list.slice(0, limit) : list;
   const spentMap = sessionMinutesByTodo();
   const priorityLabel = p => p >= 2 ? '<span class="pill s2">紧急</span>' : p === 1 ? '<span class="pill s1">重要</span>' : "";
-  const reviewLabel = x => x.autoKind === "smart-review" ? '<span class="chip">' + (x.reviewType === "card" ? "卡片复习" : "错题复习") + "</span>" : "";
+  const reviewLabel = x => x.autoKind === "smart-review" ? '<span class="chip">' + (x.reviewType === "card" ? "卡片复习" : "错题复习") + "</span>" : x.autoKind === "smart-adjust" ? '<span class="chip">智能调整</span>' : "";
   return '<div class="todo">' + (shown.length ? shown.map(x => { const p = +x.priority || 0; const spent = spentMap[x.id] || 0; const meta = SUBJ[x.subj].name + (x.date < today() ? " · " + esc(x.date.slice(5)) + " 顺延" : "") + (x.estimateMin ? " · 预计 " + fmtMin(x.estimateMin) : "") + (spent ? " · 已专注 " + fmtMin(spent) : ""); return '<div class="todo-item swipe' + (x.done ? " done" : "") + (p > 0 ? " important" : "") + '" data-sid="' + esc(x.id) + '" data-sk="todo"><span class="bar-l bg-' + esc(x.subj) + '"></span><button class="chk' + (x.done ? " on" : "") + '" data-act="todoDone" data-id="' + esc(x.id) + '" aria-label="完成">' + (x.done ? '<svg viewBox="0 0 24 24" width="14" fill="none" stroke="#fff" stroke-width="3">' + ICONS.check + "</svg>" : "") + '</button><div class="grow" data-act="wtEdit" data-id="' + esc(x.id) + '" title="点击编辑"><div class="t">' + priorityLabel(p) + reviewLabel(x) + esc(x.title) + '</div><div class="small muted">' + meta + (x.pomos ? ' · <span class="tomatoes">' + "●".repeat(Math.min(x.pomos || 0, 8)) + " " + x.pomos + " 个番茄</span>" : "") + "</div>" + (x.note ? '<div class="small muted">' + esc(x.note) + "</div>" : "") + "</div>" +
     (x.done ? '<button class="btn sm" data-act="todoDel" data-id="' + esc(x.id) + '">删除</button>' : '<button class="play" data-act="todoPlay" data-id="' + esc(x.id) + '" aria-label="开始专注">' + ico("play") + "</button>") + "</div>"; }).join("") : '<div class="empty">今天还没有待办。写下第一件要做的事。</div>') +
     (limit && list.length > limit ? '<button class="btn sm" data-act="go" data-v="today" style="align-self:flex-start">还有 ' + (list.length - limit) + " 项</button>" : "") +
@@ -4715,8 +4715,8 @@ function vPlanCalendar() {
     '<div class="card"><div class="card-head"><h2>月视图</h2><span class="small muted">点击日期查看当天计划、任务和复习</span></div>' + calendar(true) + '</div>' +
     '<div class="card"><div class="card-head"><h2>图例</h2></div><div class="small muted">任务标记显示完成数 / 总数；复习标记显示到期知识点、错题、题目和记忆卡片数量；背景深浅表示当天学习时长。</div></div>';
 }
-const DEFAULT_STUDY_GOALS = { id: "goalCfg", dailyMinutes: 180, weeklyMinutes: 900, subjectMinutes: { math: 60, eng: 45, pol: 30, cs: 45 }, dailyQuestions: 20, dailyCards: 10 };
-function studyGoalCfg() { const d = DB.get("studyGoals", "goalCfg") || {}; return { ...DEFAULT_STUDY_GOALS, ...d, id: "goalCfg", subjectMinutes: { ...DEFAULT_STUDY_GOALS.subjectMinutes, ...(d.subjectMinutes || {}) } }; }
+const DEFAULT_STUDY_GOALS = { id: "goalCfg", dailyMinutes: 180, weeklyMinutes: 900, subjectMinutes: { math: 60, eng: 45, pol: 30, cs: 45 }, subjectPriority: { math: 3, eng: 2, pol: 1, cs: 3 }, dailyQuestions: 20, dailyCards: 10 };
+function studyGoalCfg() { const d = DB.get("studyGoals", "goalCfg") || {}; return { ...DEFAULT_STUDY_GOALS, ...d, id: "goalCfg", subjectMinutes: { ...DEFAULT_STUDY_GOALS.subjectMinutes, ...(d.subjectMinutes || {}) }, subjectPriority: { ...DEFAULT_STUDY_GOALS.subjectPriority, ...(d.subjectPriority || {}) } }; }
 function studyGoalQuestionCounts() { const out = {}; for (const s of quizSessions()) { const d = ymd(new Date(s.submittedAt || s.updatedAt || Date.now())); out[d] = (out[d] || 0) + Object.keys(s.results || {}).length; } return out; }
 function studyGoalCardCounts() { const out = {}; for (const l of cardLogs()) if (l.d) out[l.d] = (out[l.d] || 0) + 1; return out; }
 function studyGoalStats(asOf) {
@@ -4788,8 +4788,138 @@ function sheetStudyPlan(p) {
 }
 function vPlan() {
   const tab = ui.planTab || "week";
-  return '<div class="seg plan-tabs">' + [["week", "本周安排"], ["phase", "阶段与查漏"], ["daily", "每日计划"], ["calendar", "学习日历"], ["goals", "学习目标"], ["stats", "统计分析"]].map(([k, n]) => '<button class="' + (tab === k ? "on" : "") + '" data-act="planTab" data-t="' + k + '">' + n + "</button>").join("") + "</div>" + (tab === "week" ? '<div class="page-head"><div><h1>本周安排</h1></div></div>' + vWeek() : tab === "phase" ? vPhase() : tab === "daily" ? vDailyPlans() : tab === "calendar" ? vPlanCalendar() : tab === "goals" ? vStudyGoals() : vPlanStats());
+  return '<div class="seg plan-tabs">' + [["week", "本周安排"], ["phase", "阶段与查漏"], ["daily", "每日计划"], ["smart", "智能调整"], ["calendar", "学习日历"], ["goals", "学习目标"], ["stats", "统计分析"]].map(([k, n]) => '<button class="' + (tab === k ? "on" : "") + '" data-act="planTab" data-t="' + k + '">' + n + "</button>").join("") + "</div>" + (tab === "week" ? '<div class="page-head"><div><h1>本周安排</h1></div></div>' + vWeek() : tab === "phase" ? vPhase() : tab === "daily" ? vDailyPlans() : tab === "smart" ? vSmartPlan() : tab === "calendar" ? vPlanCalendar() : tab === "goals" ? vStudyGoals() : vPlanStats());
 }
+function smartStudyStats(days) {
+  const t = today(), from = addDays(t, -(days - 1)), bySubj = {}, lastDate = {}, daily = {};
+  SK.forEach(s => bySubj[s] = 0);
+  for (let i = 0; i < days; i++) daily[addDays(t, -i)] = { minutes: 0, done: 0, total: 0 };
+  for (const x of DB.all("sessions")) {
+    if (!x.date || x.date < from || x.date > t || !Object.prototype.hasOwnProperty.call(bySubj, x.subj)) continue;
+    const m = +x.minutes || 0; bySubj[x.subj] += m; if (daily[x.date]) daily[x.date].minutes += m;
+    if (!lastDate[x.subj] || x.date > lastDate[x.subj]) lastDate[x.subj] = x.date;
+  }
+  for (const x of DB.all("todos")) {
+    if (!x.date || x.date < from || x.date > t || !daily[x.date]) continue;
+    daily[x.date].total++; if (x.done) daily[x.date].done++;
+  }
+  const list = DB.all("todos").filter(x => x.date && x.date >= from && x.date <= t), totalMin = SK.reduce((n, s) => n + bySubj[s], 0);
+  const tasksDone = list.filter(x => x.done).length;
+  return { days, from, t, bySubj, lastDate, longAbsent: SK.filter(s => !lastDate[s] || daysBetween(lastDate[s], t) >= 7), daily: Object.entries(daily).sort((a, b) => a[0].localeCompare(b[0])), tasksTotal: list.length, tasksDone, completionRate: list.length ? Math.round(tasksDone / list.length * 100) : 0, totalMin, share: Object.fromEntries(SK.map(s => [s, totalMin ? Math.round(bySubj[s] / totalMin * 100) : 0])) };
+}
+function smartTodayLoad() {
+  const list = DB.all("todos").filter(x => x.date === today()), total = list.reduce((n, x) => n + (+x.estimateMin || 0), 0);
+  const auto = list.filter(x => x.auto), autoMin = auto.reduce((n, x) => n + (+x.estimateMin || 0), 0);
+  return { total, autoMin, manualMin: Math.max(0, total - autoMin), count: list.length, open: list.filter(x => !x.done).length, autoCount: auto.length };
+}
+function smartSuggestions() {
+  const s7 = smartStudyStats(7), s30 = smartStudyStats(30), cfg = studyGoalCfg(), weak = weakAnalysis(), load = smartTodayLoad();
+  const wrongBySubj = {}; SK.forEach(s => wrongBySubj[s] = 0); for (const w of qWrongRecords()) if (!w.mastered && Object.prototype.hasOwnProperty.call(wrongBySubj, w.q.subj)) wrongBySubj[w.q.subj]++;
+  const suggestions = [], add = (type, subj, text, reason) => suggestions.push({ type, subj, text, reason });
+  for (const s of SK) {
+    const actual = s7.bySubj[s], target = (cfg.subjectMinutes[s] || 0) * 7;
+    if (actual === 0) add("absent", s, SUBJ[s].name + "最近 7 天没有学习记录。", "最近 7 天实际学习 0 分钟");
+    else if (target > 0 && actual < target * 0.6) add("low", s, SUBJ[s].name + "最近 7 天学习偏少。", "近 7 天实际 " + fmtMin(actual) + "，目标约 " + fmtMin(target));
+    if (wrongBySubj[s] > 0) add("wrong", s, SUBJ[s].name + "有 " + wrongBySubj[s] + " 道未掌握错题。", "错题本中未掌握错题数量为 " + wrongBySubj[s]);
+  }
+  const weakTop = weak.items.filter(x => x.index != null && x.index >= 60).sort((a, b) => b.index - a.index || b.wrongCount - a.wrongCount);
+  if (weakTop.length) add("weak", null, "优先处理薄弱知识点：" + weakTop.slice(0, 3).map(x => SUBJ[x.subj].name + " · " + x.name).join("、"), "薄弱指数达到 60 及以上");
+  if (cfg.dailyMinutes > 0 && load.total > cfg.dailyMinutes) add("overload", null, "今日计划预计 " + fmtMin(load.total) + "，超过每日目标 " + fmtMin(cfg.dailyMinutes) + "。", "今日 todos 预计时长合计超过学习目标");
+  const overdue = DB.all("todos").filter(x => !x.done && x.date && x.date < today()).length;
+  if (overdue > 0) add("overdue", null, "有 " + overdue + " 条逾期未完成任务。", "存在日期早于今天且未完成的任务");
+  const subjectScores = SK.map(s => {
+    const weakCount = weak.bySubj[s].filter(x => x.index != null && x.index >= 60).length, actual = s7.bySubj[s], target = (cfg.subjectMinutes[s] || 0) * 7;
+    const score = (cfg.subjectPriority[s] || 1) * 20 + (actual === 0 ? 30 : actual < target * 0.6 ? 15 : 0) + Math.min(30, wrongBySubj[s] * 3) + weakCount * 5;
+    return { s, score, actual, target, wrong: wrongBySubj[s], weak: weakCount, priority: cfg.subjectPriority[s] || 1, reason: "优先级 " + (cfg.subjectPriority[s] || 1) + "；近7天 " + fmtMin(actual) + "；未掌握错题 " + wrongBySubj[s] + "；薄弱知识点 " + weakCount };
+  }).sort((a, b) => b.score - a.score);
+  return { s7, s30, cfg, weak, load, wrongBySubj, weakTop, suggestions, subjectScores, overdue };
+}
+function smartPlanProposal() {
+  const info = smartSuggestions(), { s7, cfg, weak, wrongBySubj, load } = info, actions = [], t = today();
+  const existingSource = key => DB.raw("todos").some(x => x.sourceKey === key && !x.deleted);
+  const existingSmart = DB.all("todos").filter(x => x.autoKind === "smart-adjust" && x.date === t).length;
+  const maxAdds = Math.max(0, 4 - existingSmart);
+  let excess = cfg.dailyMinutes > 0 ? Math.max(0, load.total - cfg.dailyMinutes) : 0;
+  const autoTasks = DB.all("todos").filter(x => x.date === t && !x.done && x.auto && (x.autoKind === "plan" || x.autoKind === "smart-adjust") && (+x.estimateMin || 0) > 5).sort((a, b) => (+b.estimateMin || 0) - (+a.estimateMin || 0));
+  for (const x of autoTasks) {
+    if (excess <= 0) break;
+    const before = +x.estimateMin || 0, cut = Math.min(Math.floor(before * 0.25), excess);
+    if (cut > 0) { actions.push({ type: "reduce", todoId: x.id, title: x.title, beforeMin: before, afterMin: before - cut, reason: "今日计划超过每日目标，降低自动任务时长" }); excess -= cut; }
+  }
+  const reduced = actions.filter(a => a.type === "reduce").reduce((n, a) => n + a.beforeMin - a.afterMin, 0), effective = Math.max(0, load.total - reduced);
+  const capacity = cfg.dailyMinutes > 0 ? Math.max(0, cfg.dailyMinutes - effective) : Infinity;
+  const candidates = [];
+  weak.items.filter(x => x.index != null && x.index >= 60).sort((a, b) => b.index - a.index || b.wrongCount - a.wrongCount).slice(0, 2).forEach(x => candidates.push({ type: "add", kind: "weak", subj: x.subj, title: "薄弱专项：" + x.name, estimateMin: 20, priority: 2, sourceKey: "smart-adjust:weak:" + t + ":" + x.kpId, reason: "薄弱指数 " + x.index }));
+  SK.map(s => ({ s, n: wrongBySubj[s] })).filter(x => x.n > 0).sort((a, b) => b.n - a.n).slice(0, 2).forEach(x => candidates.push({ type: "add", kind: "review", subj: x.s, title: "错题复习：" + SUBJ[x.s].name + "（" + x.n + " 道）", estimateMin: 15, priority: 1, sourceKey: "smart-adjust:review:" + t + ":" + x.s, reason: "未掌握错题 " + x.n + " 道" }));
+  s7.longAbsent.forEach(s => candidates.push({ type: "add", kind: "subject", subj: s, title: "补学：" + SUBJ[s].name, estimateMin: 30, priority: Math.max(1, cfg.subjectPriority[s] || 1), sourceKey: "smart-adjust:subject:" + t + ":" + s, reason: "最近 7 天没有学习记录" }));
+  const overdueBySubj = {}; SK.forEach(s => overdueBySubj[s] = 0); DB.all("todos").filter(x => !x.done && x.date && x.date < t).forEach(x => { if (Object.prototype.hasOwnProperty.call(overdueBySubj, x.subj)) overdueBySubj[x.subj]++; });
+  SK.filter(s => overdueBySubj[s] > 0).forEach(s => candidates.push({ type: "add", kind: "catchup", subj: s, title: "补做未完成：" + SUBJ[s].name + "（" + overdueBySubj[s] + " 条）", estimateMin: 20, priority: 1, sourceKey: "smart-adjust:catchup:" + t + ":" + s, reason: "逾期未完成 " + overdueBySubj[s] + " 条" }));
+  candidates.sort((a, b) => b.priority - a.priority || (a.estimateMin - b.estimateMin));
+  let added = 0, addMinutes = 0;
+  for (const c of candidates) {
+    if (added >= maxAdds) break;
+    if (existingSource(c.sourceKey)) continue;
+    if (Number.isFinite(capacity) && addMinutes + c.estimateMin > capacity) continue;
+    actions.push(c); added++; addMinutes += c.estimateMin;
+  }
+  return { ...info, actions, reduced, effectivePlanned: effective, addMinutes, afterPlanned: effective + addMinutes, capacity, maxAdds };
+}
+function smartPlanApply() {
+  const p = smartPlanProposal(); if (!p.actions.length) { toast("当前没有需要调整的项目"); return null; }
+  const applied = [];
+  for (const a of p.actions) {
+    if (a.type === "reduce") {
+      const x = DB.get("todos", a.todoId);
+      if (x && x.auto && !x.done) { x.estimateMin = a.afterMin; x.updatedAt = Date.now(); DB.put("todos", x); applied.push({ ...a }); }
+    } else {
+      if (DB.raw("todos").some(x => x.sourceKey === a.sourceKey && !x.deleted)) continue;
+      const rec = { title: a.title, subj: a.subj, date: today(), done: false, pomos: 0, estimateMin: a.estimateMin, priority: a.priority, note: a.reason, auto: true, autoKind: "smart-adjust", sourceKey: a.sourceKey, createdAt: Date.now(), updatedAt: Date.now() };
+      DB.put("todos", rec); applied.push({ ...a, todoId: rec.id });
+    }
+  }
+  if (!applied.length) { toast("没有可执行的调整"); return null; }
+  const rec = { id: "pa" + uid(), date: today(), createdAt: Date.now(), actions: applied, summary: "新增 " + applied.filter(a => a.type === "add").length + " 条，降低 " + applied.filter(a => a.type === "reduce").length + " 条任务时长" };
+  DB.put("planAdjustments", rec); render(); toast("已应用智能调整"); return rec;
+}
+function smartPlanUndoLast() {
+  const rec = DB.all("planAdjustments").filter(x => !x.undone).sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0))[0];
+  if (!rec) { toast("没有可撤销的智能调整"); return null; }
+  let n = 0;
+  for (const a of (rec.actions || [])) {
+    if (a.type === "add") { const x = a.todoId && DB.get("todos", a.todoId); if (x && x.autoKind === "smart-adjust" && !x.done) { DB.del("todos", a.todoId); n++; } }
+    else if (a.type === "reduce") { const x = DB.get("todos", a.todoId); if (x && x.auto) { x.estimateMin = a.beforeMin; x.updatedAt = Date.now(); DB.put("todos", x); n++; } }
+  }
+  rec.undone = true; rec.undoneAt = Date.now(); DB.put("planAdjustments", rec); render(); toast("已撤销最近一次智能调整"); return rec;
+}
+function vSmartPlan() {
+  const info = smartSuggestions(), p = smartPlanProposal(), cfg = info.cfg;
+  const statsRow = (label, s7, s30, target) => '<div class="li"><span class="grow">' + label + '</span><span class="num">7天 ' + fmtMin(s7) + ' · 30天 ' + fmtMin(s30) + (target ? ' · 目标 ' + fmtMin(target) : "") + '</span></div>';
+  const subjectCards = SK.map(s => {
+    const a = info.s7.bySubj[s], a30 = info.s30.bySubj[s], wrong = info.wrongBySubj[s], weak = info.weak.bySubj[s].filter(x => x.index != null && x.index >= 60);
+    let advice = "最近学习节奏正常。";
+    if (a === 0) advice = "最近 7 天没有学习记录，建议优先补学。";
+    else if ((cfg.subjectMinutes[s] || 0) > 0 && a < (cfg.subjectMinutes[s] || 0) * 7 * 0.6) advice = "最近 7 天低于目标，建议增加学习时间。";
+    else if (wrong > 0) advice = "有未掌握错题，建议安排错题复习。";
+    else if (weak.length) advice = "存在薄弱知识点，建议安排专项练习。";
+    return '<div class="card"><div class="card-head"><h2>' + SUBJ[s].name + '</h2><span class="small muted">优先级 ' + (cfg.subjectPriority[s] || 1) + '</span></div><div class="row small" style="gap:10px;flex-wrap:wrap"><span>7天 <b>' + fmtMin(a) + '</b></span><span>30天 <b>' + fmtMin(a30) + '</b></span><span>未掌握错题 <b>' + wrong + '</b></span><span>薄弱知识点 <b>' + weak.length + '</b></span></div><div class="small" style="margin-top:5px">' + advice + '</div></div>';
+  }).join("");
+  const suggestionHtml = info.suggestions.length ? info.suggestions.map(x => '<div class="li"><div class="grow"><div class="t">' + esc(x.text) + '</div><div class="small muted">依据：' + esc(x.reason) + '</div></div></div>').join("") : '<div class="empty">目前没有新的学习建议。</div>';
+  const actionHtml = p.actions.length ? p.actions.map(a => '<div class="li"><div class="grow"><div class="t">' + (a.type === "add" ? "新增：" : "降低：") + esc(a.title) + '</div><div class="small muted">' + (a.type === "add" ? fmtMin(a.estimateMin) : "预计 " + fmtMin(a.beforeMin) + " → " + fmtMin(a.afterMin)) + ' · ' + esc(a.reason) + '</div></div></div>').join("") : '<div class="empty">当前不需要调整。</div>';
+  const history = DB.all("planAdjustments").slice().sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0)).slice(0, 10);
+  const historyHtml = history.length ? history.map(x => '<div class="li"><div class="grow"><div class="t">' + ymd(new Date(x.createdAt || Date.now())) + " · " + esc(x.summary || "") + '</div><div class="small muted">' + (x.undone ? "已撤销" : "已应用") + '</div></div></div>').join("") : '<div class="empty">还没有智能调整记录。</div>';
+  return '<div class="page-head"><div><div class="eyebrow">SMART PLAN · 学习计划智能调整</div><h1>学习计划智能调整</h1><p class="small muted">所有建议都来自真实学习记录、错题、薄弱知识点和任务数据；手动计划不会被删除。</p></div></div>' +
+    '<div class="card"><div class="card-head"><h2>学习情况分析</h2><span class="small muted">最近 7 天 / 30 天</span></div>' +
+      SK.map(s => statsRow(SUBJ[s].name, info.s7.bySubj[s], info.s30.bySubj[s], (cfg.subjectMinutes[s] || 0) * 7)).join("") +
+      '<div class="row small" style="gap:12px;flex-wrap:wrap;margin-top:6px"><span>7天完成率 <b>' + info.s7.completionRate + '%</b></span><span>7天任务 <b>' + info.s7.tasksDone + ' / ' + info.s7.tasksTotal + '</b></span><span>30天完成率 <b>' + info.s30.completionRate + '%</b></span><span>今日任务 <b>' + info.load.open + ' 未完成 / ' + info.load.count + ' 条</b></span><span>长期未学习 <b>' + (info.s7.longAbsent.length ? info.s7.longAbsent.map(s => SUBJ[s].name).join("、") : "无") + '</b></span></div></div>' +
+    '<div class="grid g2">' + subjectCards + '</div>' +
+    '<div class="card"><div class="card-head"><h2>今日学习建议</h2><span class="small muted">每条建议附生成依据</span></div>' + suggestionHtml + '</div>' +
+    '<div class="card"><div class="card-head"><h2>优先复习科目</h2></div>' + info.subjectScores.slice(0, 3).map(x => '<div class="li"><div class="grow"><div class="t">' + SUBJ[x.s].name + '</div><div class="small muted">' + esc(x.reason) + '</div></div><span class="num">' + x.score + '</span></div>').join("") + '</div>' +
+    '<div class="card"><div class="card-head"><h2>优先处理薄弱知识点</h2></div>' + (info.weakTop.length ? info.weakTop.slice(0, 5).map(x => '<div class="li"><span class="grow">' + SUBJ[x.subj].name + ' · ' + esc(x.name) + '</span><span class="num">' + x.index + '</span></div>').join("") : '<div class="empty">当前没有薄弱指数达到 60 的知识点。</div>') + '</div>' +
+    '<div class="card"><div class="card-head"><h2>手动设置每日科目时间与优先级</h2><span class="small muted">保存后立即生效</span></div><div class="grid g2" style="gap:8px">' + SK.map(s => '<label class="f"><span>' + SUBJ[s].name + ' 每日分钟</span><input type="number" id="smartMin_' + s + '" min="0" max="1440" value="' + (cfg.subjectMinutes[s] || 0) + '"></label><label class="f"><span>' + SUBJ[s].name + ' 优先级</span><select id="smartPriority_' + s + '">' + [[1, "低"], [2, "中"], [3, "高"]].map(([k, n]) => '<option value="' + k + '"' + ((cfg.subjectPriority[s] || 1) === k ? " selected" : "") + '>' + n + '</option>').join("") + '</select></label>').join("") + '</div><button class="btn pri" data-act="smartSaveSettings">保存手动设置</button></div>' +
+    '<div class="card"><div class="card-head"><h2>调整预览</h2><span class="small muted">仅预览，点击后才会应用</span></div><div class="row small" style="gap:12px;flex-wrap:wrap"><span>今日预计 <b>' + fmtMin(info.load.total) + '</b></span><span>调整后 <b>' + fmtMin(p.afterPlanned) + '</b></span><span>新增 <b>' + p.actions.filter(a => a.type === "add").length + '</b></span><span>降低任务 <b>' + p.actions.filter(a => a.type === "reduce").length + '</b></span></div>' + actionHtml + '<div class="row" style="margin-top:8px"><button class="btn pri" data-act="smartPlanApply"' + (p.actions.length ? "" : " disabled") + '>一键应用智能调整</button><button class="btn" data-act="smartPlanUndo">撤销最近一次调整</button></div><p class="small muted" style="margin:8px 0 0">只会降低自动任务时长或新增智能任务，不会删除或覆盖手动任务；相同来源任务不会重复生成。</p></div>' +
+    '<div class="card"><div class="card-head"><h2>计划调整历史</h2></div>' + historyHtml + '</div>';
+}
+
 function vPhase() {
   const ps = phaseDates(); const t = today(); const cp = curPhase();
   const exp = expectedAt(t); const gaps = gapList().slice(0, 15); const ci = ps.findIndex(p => p.key === cp.key);
@@ -5820,9 +5950,16 @@ document.addEventListener("click", async e => {
     case "smartReviewDelete": { const x = DB.get("todos", id); if (!x) break; DB.del("todos", id); closeSheet(); render(); toastUndo("已删除复习任务", () => { x.deleted = false; DB.put("todos", x); render(); }); break; }
     case "saveStudyGoals": {
       const subjectMinutes = {}; SK.forEach(s => subjectMinutes[s] = Math.max(0, Math.min(1440, +$("#gSubj_" + s).value || 0)));
-      const cfg = { id: "goalCfg", dailyMinutes: Math.max(0, Math.min(1440, +$("#gDaily").value || 0)), weeklyMinutes: Math.max(0, Math.min(10080, +$("#gWeekly").value || 0)), subjectMinutes, dailyQuestions: Math.max(0, Math.min(1000, +$("#gQuestions").value || 0)), dailyCards: Math.max(0, Math.min(1000, +$("#gCards").value || 0)), updatedAt: Date.now() };
+      const cfg = { id: "goalCfg", dailyMinutes: Math.max(0, Math.min(1440, +$("#gDaily").value || 0)), weeklyMinutes: Math.max(0, Math.min(10080, +$("#gWeekly").value || 0)), subjectMinutes, subjectPriority: studyGoalCfg().subjectPriority, dailyQuestions: Math.max(0, Math.min(1000, +$("#gQuestions").value || 0)), dailyCards: Math.max(0, Math.min(1000, +$("#gCards").value || 0)), updatedAt: Date.now() };
       DB.put("studyGoals", cfg); render(); toast("学习目标已保存"); break;
     }
+    case "smartSaveSettings": {
+      const cfg = studyGoalCfg();
+      SK.forEach(s => { cfg.subjectMinutes[s] = Math.max(0, Math.min(1440, +$("#smartMin_" + s).value || 0)); cfg.subjectPriority[s] = Math.max(1, Math.min(3, +$("#smartPriority_" + s).value || 1)); });
+      cfg.updatedAt = Date.now(); DB.put("studyGoals", cfg); render(); toast("每日科目时间和优先级已保存"); break;
+    }
+    case "smartPlanApply": { smartPlanApply(); break; }
+    case "smartPlanUndo": { smartPlanUndoLast(); break; }
     case "studyPlanEdit": { const p = DB.get("studyPlans", id); if (p) sheetStudyPlan(p); break; }
     case "studyPlanSave": {
       const pid = id, date = $("#spDate").value, subj = $("#spSubj").value, minutes = Math.max(1, Math.min(1440, +$("#spMinutes").value || 30));
