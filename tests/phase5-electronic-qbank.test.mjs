@@ -21,7 +21,7 @@ const server = createServer(async (req, res) => {
 await new Promise(done => server.listen(0, "127.0.0.1", done));
 const url = `http://127.0.0.1:${server.address().port}/index.html`;
 const browser = await launchBrowser();
-const context = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, deviceScaleFactor: 2 });
+const context = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, deviceScaleFactor: 2, acceptDownloads: true });
 const page = await context.newPage();
 const errors = [];
 page.on("pageerror", e => errors.push(String(e)));
@@ -138,10 +138,21 @@ await page.locator('[data-act="qSave"]').click();
 await page.waitForTimeout(150);
 assert.equal(await page.evaluate((id) => questionById(id).stem, added.id), "测试电子题库题目（已修改）");
 
-const backupJson = await page.evaluate(() => {
-  const docs = {}; DB.cols.forEach(c => docs[c] = DB.raw(c).filter(o => backupAllowed(c, o)));
-  return JSON.stringify({ app: "kaoyan-desk", version: 1, exportedAt: new Date().toISOString(), docs, photos: [] });
-});
+const [download] = await Promise.all([
+  page.waitForEvent("download"),
+  page.evaluate(async () => { await doExport(); }),
+]);
+const exportPath = await download.path();
+const backupJson = await readFile(exportPath, "utf8");
+const exported = JSON.parse(backupJson);
+const exportedQuestions = exported.docs.questions.filter(q => !q.deleted);
+assert.equal(exportedQuestions.length, 28);
+assert.ok(["legacy-math", "legacy-eng", "legacy-pol", added.id, "eq-ec2-3"].every(id => exportedQuestions.some(q => q.id === id)));
+const exportedEq = exportedQuestions.find(q => q.id === "eq-ec2-3");
+assert.equal(exportedEq.favorite, true);
+assert.equal(exportedEq.kpId, "cs-ch-4-kp-5");
+assert.equal(exportedEq.answer, "4.3 mA");
+assert.ok(exported.docs.qWrong.some(w => w.id === "eq-ec2-3" && w.questionSnapshot && w.questionSnapshot.stem.includes("5 V 电源串联硅二极管")));
 
 await page.locator('[data-act="qDel"][data-id="eq-ec2-3"]').click();
 await page.waitForTimeout(150);
