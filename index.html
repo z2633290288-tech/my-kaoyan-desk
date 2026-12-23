@@ -1962,7 +1962,7 @@ const PHASES = [
 const DB = (() => {
   const mem = {}; let idb = null; let persistent = true;
   let writeChain = Promise.resolve(); let writeError = null;
-  const COLS = ["progress","customKp","mistakes","exams","sessions","materials","schools","todos","meta","mentor","questions","quiz","qWrong","cards","cardReviewLogs","studyPlans","studyGoals","examConfigs","knowledgeTrees","knowledgeVersions","electronicLessons"];
+  const COLS = ["progress","customKp","mistakes","exams","sessions","materials","schools","todos","meta","mentor","questions","quiz","qWrong","cards","cardReviewLogs","studyPlans","studyGoals","examConfigs","knowledgeTrees","knowledgeVersions","electronicLessons","weakSnapshots"];
   COLS.forEach(c => mem[c] = {});
   function showFailure(err) {
     if (typeof document === "undefined") return;
@@ -2348,7 +2348,7 @@ const VIEWS = [
   ["home","总览"],["focus","专注"],["today","今日"],["progress","进度"],["kb","知识库"],["knowledge","知识体系"],["electronic","电子技术基础"],["qbank","题库"],["mistakes","错题本"],["report","周报"],["stats","统计"],["plan","规划"],["exams","套卷"],["materials","资料"],["graph","图谱"],["school","院校"],["summary","总结"],["examMode","考试模式"],["setup","设置"],["notices","通知"],
 ];
 const VIEW_KEYS = VIEWS.map(v => v[0]);
-const ui = { view: "home", kbSubj: "math", kbFilter: "all", kbQuery: "", open: new Set(), ksOpen: new Set(["math", "eng", "pol", "cs"]), ksQuery: "", ksStatusFilter: "all", ksMasteryFilter: "all", ecClosed: new Set(), ecQuery: "", ecShowPractice: new Set(), mf: { subj: "all", state: "open", reason: "all", chapter: "all", kp: "all", mastery: "all" }, examSubj: "math", draft: null, sheet: null, confirm: null, taskFilter: { state: "all", subj: "all" }, matTab: "materials", noteQuery: "", notifFilter: "all", reportPeriod: "week", repDay: "", repMonth: "", qbankTab: "bank", qf: { subj: "all", chapter: "all", difficulty: "all", type: "all", query: "" }, ef: { module: "all", chapter: "all", kpId: "all", type: "all", difficulty: "all", importance: "all", query: "" }, qwFilter: "open", qwSubj: "all", qwChapter: "all", qwKp: "all", qwWrongCount: "all", qwImportant: "all", qwSort: "recent", qwSelected: new Set(), qwQuery: "", qfavoriteQuery: "", qrevSubj: "all", qrevFrom: "", qrevTo: "", cf: { subj: "all", chapter: "all", kind: "all", mastery: "all", query: "" }, cardFlip: new Set(), cardRun: null, cHisSubj: "all", cHisFrom: "", cHisTo: "", cHisLimit: 100, cardRandomId: "", quizResultId: "", epResultId: "", epDetailId: "", epDetailIndex: 0, examResultId: "", examConfirm: false, examFrom: "", examTo: "", eexamForm: null, quizConfirm: false };
+const ui = { view: "home", kbSubj: "math", kbFilter: "all", kbQuery: "", open: new Set(), ksOpen: new Set(["math", "eng", "pol", "cs"]), ksQuery: "", ksStatusFilter: "all", ksMasteryFilter: "all", ecClosed: new Set(), ecQuery: "", ecShowPractice: new Set(), mf: { subj: "all", state: "open", reason: "all", chapter: "all", kp: "all", mastery: "all" }, examSubj: "math", draft: null, sheet: null, confirm: null, taskFilter: { state: "all", subj: "all" }, matTab: "materials", noteQuery: "", notifFilter: "all", reportPeriod: "week", repDay: "", repMonth: "", qbankTab: "bank", qf: { subj: "all", chapter: "all", difficulty: "all", type: "all", query: "" }, ef: { module: "all", chapter: "all", kpId: "all", type: "all", difficulty: "all", importance: "all", query: "" }, qwFilter: "open", qwSubj: "all", qwChapter: "all", qwKp: "all", qwWrongCount: "all", qwImportant: "all", qwSort: "recent", qwSelected: new Set(), qwQuery: "", weakSubj: "all", weakSort: "index", qfavoriteQuery: "", qrevSubj: "all", qrevFrom: "", qrevTo: "", cf: { subj: "all", chapter: "all", kind: "all", mastery: "all", query: "" }, cardFlip: new Set(), cardRun: null, cHisSubj: "all", cHisFrom: "", cHisTo: "", cHisLimit: 100, cardRandomId: "", quizResultId: "", epResultId: "", epDetailId: "", epDetailIndex: 0, examResultId: "", examConfirm: false, examFrom: "", examTo: "", eexamForm: null, quizConfirm: false };
 const ALIAS = { todo: "today", review: "today" };
 function go(v) { v = ALIAS[v] || v; if (!VIEW_KEYS.includes(v) && v !== "more") v = "home"; ui.view = v; try { if (location.hash !== "#" + v) history.replaceState(null, "", "#" + v); } catch (e) {} render(); window.scrollTo(0, 0); }
 window.addEventListener("hashchange", () => { let h = location.hash.slice(1); h = ALIAS[h] || h; if (h && h !== ui.view) { ui.view = VIEW_KEYS.includes(h) || h === "more" ? h : "home"; render(); window.scrollTo(0, 0); } });
@@ -3048,6 +3048,121 @@ function qWrongApplyMastery(w, v) {
     }
   }
 }
+
+function weakKpCatalog() {
+  const byId = new Map(), byName = new Map();
+  for (const subj of SK) for (const c of (knowledgeTree(subj).chapters || [])) for (const k of (c.kps || [])) {
+    const x = { subj, chapter: c.name, kpId: k.id, name: k.name };
+    byId.set(k.id, x); byName.set(subj + "|" + k.name, x);
+  }
+  return { byId, byName };
+}
+function weakKpForQuestion(q, cat) {
+  if (!q) return null;
+  if (q.kpId && cat.byId.has(q.kpId)) return cat.byId.get(q.kpId);
+  return cat.byName.get(q.subj + "|" + (q.kp || "")) || null;
+}
+function weakAnalysis() {
+  const cat = weakKpCatalog(), items = new Map();
+  for (const [id, x] of cat.byId) items.set(id, { ...x, attempts: 0, correct: 0, wrongCount: 0, activeWrongCount: 0, repeatWrong: 0, mastery: 0, lastReviewAt: 0, nextReview: "", accuracy: null, forgetRisk: 0, index: null, reasons: [], dataSufficient: false });
+  for (const p of DB.all("progress")) { const it = items.get(p.id); if (it) { it.mastery = p.status || 0; it.nextReview = p.nextReview || ""; it.lastReviewAt = Math.max(it.lastReviewAt, p.updatedAt || 0); } }
+  for (const q of allQuestions()) { const kp = weakKpForQuestion(q, cat); if (!kp || !q.lastReview) continue; const it = items.get(kp.kpId), t = new Date(q.lastReview + "T00:00:00").getTime(); if (it && t > it.lastReviewAt) it.lastReviewAt = t; }
+  for (const w of qWrongRecords()) {
+    const kp = weakKpForQuestion(w.q, cat); if (!kp) continue;
+    const it = items.get(kp.kpId), wc = w.wrongCount || 1, open = w.mastered ? 0 : wc;
+    it.wrongCount += wc; it.activeWrongCount += open; it.repeatWrong += Math.max(0, open - 1);
+  }
+  for (const s of DB.all("quiz")) {
+    if (!s.submitted || !s.results) continue;
+    for (const r of Object.values(s.results)) {
+      const q = r.questionSnapshot, ans = String(r.answer == null ? "" : r.answer).trim(); if (!q || !ans) continue;
+      if (r.graded === false && (r.selfEval === null || r.selfEval === undefined)) continue;
+      const kp = weakKpForQuestion(q, cat); if (!kp) continue;
+      const it = items.get(kp.kpId); it.attempts++;
+      const ok = r.graded === false ? r.selfEval === true : !!r.correct; if (ok) it.correct++;
+    }
+  }
+  for (const it of items.values()) {
+    it.dataSufficient = it.attempts > 0 || it.wrongCount > 0;
+    if (!it.dataSufficient) { it.index = null; it.reasons = ["数据不足"]; continue; }
+    it.accuracy = it.attempts ? it.correct / it.attempts : null;
+    const wrongScore = Math.min(100, it.activeWrongCount * 8), repeatScore = Math.min(100, it.repeatWrong * 12);
+    const accuracyScore = it.attempts ? (1 - it.accuracy) * 100 : 0, masteryScore = (3 - it.mastery) / 3 * 100;
+    const overdue = it.nextReview ? Math.max(0, daysBetween(it.nextReview, today())) : 0;
+    const since = it.lastReviewAt ? Math.max(0, daysBetween(ymd(new Date(it.lastReviewAt)), today())) : null;
+    const forgetRisk = it.nextReview ? Math.min(100, overdue * 12) : (since !== null ? Math.min(100, since * 4) : 0);
+    it.forgetRisk = forgetRisk;
+    const parts = [[wrongScore, 0.25], [repeatScore, 0.2]]; if (it.attempts) parts.push([accuracyScore, 0.25]); parts.push([masteryScore, 0.2], [forgetRisk, 0.1]);
+    const weight = parts.reduce((n, x) => n + x[1], 0);
+    it.index = Math.round(parts.reduce((n, x) => n + x[0] * x[1], 0) / weight * 10) / 10;
+    const reasons = [];
+    if (it.activeWrongCount >= 3) reasons.push("未掌握错题较多");
+    if (it.repeatWrong > 0) reasons.push("重复答错");
+    if (it.attempts && it.accuracy < 0.6) reasons.push("正确率偏低");
+    if (it.mastery <= 1) reasons.push("掌握程度低");
+    if (forgetRisk >= 40) reasons.push("遗忘风险高");
+    it.reasons = reasons.length ? reasons : ["掌握较好"];
+  }
+  const list = [...items.values()];
+  return { items: list, bySubj: Object.fromEntries(SK.map(s => [s, list.filter(x => x.subj === s)])), dataCount: list.filter(x => x.dataSufficient).length, insufficientCount: list.filter(x => !x.dataSufficient).length };
+}
+function weakSnapshotList() { return DB.all("weakSnapshots").slice().sort((a, b) => String(a.date || a.id).localeCompare(String(b.date || b.id))); }
+function weakSaveSnapshot(analysis) {
+  const a = analysis || weakAnalysis(), items = a.items.filter(x => x.index != null).map(x => ({ kpId: x.kpId, subj: x.subj, index: x.index }));
+  const date = today(), old = DB.get("weakSnapshots", date);
+  if (old && JSON.stringify(old.items || []) === JSON.stringify(items)) return;
+  DB.put("weakSnapshots", { id: date, date, items, updatedAt: Date.now() });
+}
+function weakSnapshotBefore(date) { let found = null; for (const s of weakSnapshotList()) if (String(s.date || s.id) <= date) found = s; return found; }
+function weakDelta(item, days) {
+  if (!item || item.index == null) return null;
+  const old = weakSnapshotBefore(addDays(today(), -days)); if (!old) return null;
+  const x = (old.items || []).find(y => y.kpId === item.kpId); return x && x.index != null ? Math.round((item.index - x.index) * 10) / 10 : null;
+}
+function weakQuestionsForKp(subj, kpId, kpName) { return allQuestions().filter(q => q.subj === subj && (q.kpId === kpId || q.kp === kpName)).map(q => q.id); }
+function weakStartQuestions(ids, title) {
+  const list = [...new Set(ids)].filter(id => questionById(id));
+  if (!list.length) { toast("没有可练习的题目"); return false; }
+  startQuizWithIds(list, title || "薄弱知识点练习"); render(); toast("已开始" + (title || "薄弱知识点练习")); return true;
+}
+function weakStartWeak() { const a = weakAnalysis(); return weakStartQuestions(a.items.filter(x => x.index != null && x.index >= 60).flatMap(x => weakQuestionsForKp(x.subj, x.kpId, x.name)), "薄弱知识点"); }
+function weakStartRepeatWrong() { return weakStartQuestions(qWrongRecords().filter(w => (w.wrongCount || 1) >= 2 && !w.questionDeleted).map(w => w.id), "重复答错题"); }
+function weakStartUnmastered() { const a = weakAnalysis(); return weakStartQuestions(a.items.filter(x => x.dataSufficient && x.mastery <= 1).flatMap(x => weakQuestionsForKp(x.subj, x.kpId, x.name)), "未掌握知识点"); }
+function weakStartKp(subj, kpId, kpName) { return weakStartQuestions(weakQuestionsForKp(subj, kpId, kpName), "知识点重新检测"); }
+function vWeakAnalysis() {
+  ensureElectronicQuestions();
+  const a = weakAnalysis(); weakSaveSnapshot(a);
+  const subj = SK.includes(ui.weakSubj) ? ui.weakSubj : "all", sort = ui.weakSort || "index";
+  let list = a.items.filter(x => subj === "all" || x.subj === subj);
+  const sortList = arr => arr.sort((x, y) => sort === "wrong" ? y.wrongCount - x.wrongCount || (y.index ?? -1) - (x.index ?? -1) : sort === "accuracy" ? (x.accuracy ?? 1) - (y.accuracy ?? 1) || (y.index ?? -1) - (x.index ?? -1) : (y.index ?? -1) - (x.index ?? -1) || y.wrongCount - x.wrongCount);
+  const data = sortList(list.filter(x => x.index != null)), top = data.slice(0, 10), insufficient = list.filter(x => x.index == null);
+  const subjOpts = '<option value="all">四科综合</option>' + SK.map(s => '<option value="' + s + '"' + (subj === s ? " selected" : "") + ">" + SUBJ[s].name + "</option>").join("");
+  const sortOpts = [["index", "薄弱指数"], ["wrong", "错误次数"], ["accuracy", "正确率"]].map(([k, n]) => '<option value="' + k + '"' + (sort === k ? " selected" : "") + ">" + n + "</option>").join("");
+  const row = (it) => {
+    const d7 = weakDelta(it, 7), d30 = weakDelta(it, 30), acc = it.accuracy == null ? "数据不足" : Math.round(it.accuracy * 100) + "%";
+    const fmt = d => d == null ? "数据不足" : (d > 0 ? "+" : "") + d;
+    return '<div class="card"><div class="card-head"><h2>' + esc(it.name) + '</h2><span class="small muted">薄弱指数 <b class="num">' + it.index + '</b></span></div>' +
+      '<div class="small muted">' + SUBJ[it.subj].name + ' · ' + esc(it.chapter) + '</div>' +
+      '<div class="row small" style="gap:12px;flex-wrap:wrap;margin-top:6px"><span>错误次数 <b class="num">' + it.wrongCount + '</b></span><span>重复答错 <b class="num">' + it.repeatWrong + '</b></span><span>正确率 <b class="num">' + acc + '</b></span><span>掌握程度 <b>' + KNOWLEDGE_MASTERY[it.mastery] + '</b></span><span>最近复习 <b>' + (it.lastReviewAt ? ymd(new Date(it.lastReviewAt)) : "暂无") + '</b></span><span>近7天 <b>' + fmt(d7) + '</b></span><span>近30天 <b>' + fmt(d30) + '</b></span></div>' +
+      '<div class="small" style="margin-top:6px">薄弱原因：' + it.reasons.map(esc).join("、") + '</div>' +
+      '<div class="row" style="margin-top:6px"><button class="btn sm pri" data-act="weakPracticeKp" data-subj="' + esc(it.subj) + '" data-kpid="' + esc(it.kpId) + '" data-name="' + esc(it.name) + '">练习此知识点</button><button class="btn sm" data-act="weakPracticeKp" data-subj="' + esc(it.subj) + '" data-kpid="' + esc(it.kpId) + '" data-name="' + esc(it.name) + '">重新检测</button></div></div>';
+  };
+  const trend = data.map(x => ({ ...x, d7: weakDelta(x, 7), d30: weakDelta(x, 30) })), d7s = trend.map(x => x.d7).filter(x => x != null), d30s = trend.map(x => x.d30).filter(x => x != null);
+  const avg = vals => vals.length ? Math.round(vals.reduce((n, v) => n + v, 0) / vals.length * 10) / 10 : null;
+  const improved = trend.filter(x => x.d7 != null && x.d7 <= -5).sort((x, y) => x.d7 - y.d7).slice(0, 5);
+  const persistent = trend.filter(x => x.d7 != null && x.index >= 60 && (x.index - x.d7) >= 60).sort((x, y) => y.index - x.index).slice(0, 5);
+  const trendLine = arr => arr.length ? arr.map(x => esc(x.name) + "（" + (x.d7 > 0 ? "+" : "") + x.d7 + "）").join("；") : "数据不足";
+  const subjLine = SK.map(s => '<span>' + SUBJ[s].name + ' <b class="num">' + a.bySubj[s].filter(x => x.index != null && x.index >= 60).length + '</b></span>').join("");
+  return '<div class="card"><div class="card-head"><h2>薄弱知识点分析</h2><span class="small muted">基于真实答题、错题和掌握程度实时计算</span></div>' +
+    '<div class="row small" style="gap:12px;flex-wrap:wrap"><span>知识点总数 <b class="num">' + a.items.length + '</b></span><span>有数据 <b class="num">' + a.dataCount + '</b></span><span>数据不足 <b class="num">' + a.insufficientCount + '</b></span><span>薄弱 <b class="num">' + a.items.filter(x => x.index != null && x.index >= 60).length + '</b></span></div>' +
+    '<div class="row small" style="gap:12px;flex-wrap:wrap;margin-top:6px">' + subjLine + '</div>' +
+    '<div class="grid g2" style="gap:8px;margin-top:10px"><label class="f"><span>科目</span><select id="weakSubj">' + subjOpts + '</select></label><label class="f"><span>排序</span><select id="weakSort">' + sortOpts + '</select></label></div>' +
+    '<div class="row" style="margin-top:8px;flex-wrap:wrap"><button class="btn pri sm" data-act="weakPracticeWeak">只练薄弱知识点</button><button class="btn sm" data-act="weakPracticeRepeatWrong">只练重复答错</button><button class="btn sm" data-act="weakPracticeUnmastered">只练未掌握知识点</button></div>' +
+    '<p class="small muted" style="margin:8px 0 0">薄弱指数只是学习辅助指标，不代表考试实际得分；没有答题或错题记录的知识点显示“数据不足”，不会判定为薄弱。</p></div>' +
+    '<div class="card"><div class="card-head"><h2>' + (subj === "all" ? "四科综合最薄弱前10" : SUBJ[subj].name + "薄弱知识点排行榜") + '</h2><span class="small muted">' + top.length + ' 个</span></div>' + (top.length ? top.map(row).join("") : '<div class="empty">当前筛选没有足够的答题数据。</div>') + '</div>' +
+    '<div class="card"><div class="card-head"><h2>变化趋势</h2></div><div class="row small" style="gap:12px;flex-wrap:wrap"><span>近7天平均变化 <b class="num">' + (avg(d7s) == null ? "数据不足" : (avg(d7s) > 0 ? "+" : "") + avg(d7s)) + '</b></span><span>近30天平均变化 <b class="num">' + (avg(d30s) == null ? "数据不足" : (avg(d30s) > 0 ? "+" : "") + avg(d30s)) + '</b></span></div><div class="small" style="margin-top:6px">已改善：' + trendLine(improved) + '</div><div class="small">持续薄弱：' + trendLine(persistent) + '</div></div>' +
+    '<div class="card"><div class="card-head"><h2>数据不足知识点</h2><span class="small muted">' + insufficient.length + ' 个</span></div>' + (insufficient.length ? '<div class="row small" style="gap:10px;flex-wrap:wrap">' + insufficient.slice(0, 20).map(x => '<span>' + esc(x.name) + '</span>').join("") + '</div>' : '<div class="empty">所有知识点都有答题数据。</div>') + '</div>';
+}
 function quizActive() { return DB.raw("quiz").filter(s => !s.electronic && !s.submitted && !s.abandoned && !s.deleted).sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0))[0] || null; }
 function quizSessions() { return DB.all("quiz").filter(s => !s.electronic && s.submitted).sort((a, b) => (b.submittedAt || b.updatedAt || 0) - (a.submittedAt || a.updatedAt || 0)); }
 function quizStats() {
@@ -3223,7 +3338,7 @@ function submitQuiz(s) {
     if (ok) correct++; else markWrong(q);
   }
   s.results = results; s.submitted = true; s.submittedAt = Date.now(); s.correct = correct; s.total = Object.keys(results).length; s.updatedAt = Date.now();
-  DB.put("quiz", s); ui.quizResultId = s.id; ui.quizConfirm = false;
+  DB.put("quiz", s); ui.quizResultId = s.id; ui.quizConfirm = false; weakSaveSnapshot();
 }
 function sheetQuestion(q) {
   const isEc = ui.qbankTab === "electronic";
@@ -3254,10 +3369,10 @@ function sheetQuestion(q) {
 function vQBank() {
   const tab = ui.qbankTab || "bank";
   const reviewCount = qReviewDue().length;
-  const tabs = [["bank", "题库"], ["electronic", "电子题库"], ["epractice", "电子练习"], ["eexam", "电子模考"], ["review", "智能复习" + (reviewCount ? " (" + reviewCount + ")" : "")], ["cards", "记忆卡片"], ["cardHistory", "卡片历史"], ["quiz", "刷题"], ["wrong", "错题"], ["favorites", "收藏"], ["stats", "统计"]];
+  const tabs = [["bank", "题库"], ["electronic", "电子题库"], ["epractice", "电子练习"], ["eexam", "电子模考"], ["weak", "薄弱分析"], ["review", "智能复习" + (reviewCount ? " (" + reviewCount + ")" : "")], ["cards", "记忆卡片"], ["cardHistory", "卡片历史"], ["quiz", "刷题"], ["wrong", "错题"], ["favorites", "收藏"], ["stats", "统计"]];
   return '<div class="page-head"><div><div class="eyebrow">QUESTION BANK · 题库</div><h1>题库与刷题</h1><p class="muted small">四科独立题库、电子技术专项题库、答题判分、错题记录和练习统计。</p></div></div>' +
     '<div class="seg" style="margin-bottom:12px">' + tabs.map(([k, n]) => '<button class="' + (tab === k ? "on" : "") + '" data-act="qTab" data-v="' + k + '">' + n + "</button>").join("") + '</div>' +
-    (tab === "eexam" ? vElectronicExam() : tab === "epractice" ? vElectronicPractice() : tab === "electronic" ? qElectronicBankView() : tab === "quiz" ? qQuizView() : tab === "review" ? qReviewView() : tab === "cards" ? vCardsView() : tab === "cardHistory" ? vCardHistoryView() : tab === "wrong" ? qWrongView() : tab === "favorites" ? qFavoritesView() : tab === "stats" ? qStatsView() : qBankListView());
+    (tab === "weak" ? vWeakAnalysis() : tab === "eexam" ? vElectronicExam() : tab === "epractice" ? vElectronicPractice() : tab === "electronic" ? qElectronicBankView() : tab === "quiz" ? qQuizView() : tab === "review" ? qReviewView() : tab === "cards" ? vCardsView() : tab === "cardHistory" ? vCardHistoryView() : tab === "wrong" ? qWrongView() : tab === "favorites" ? qFavoritesView() : tab === "stats" ? qStatsView() : qBankListView());
 }
 function qBankListView() {
   const c = qCounts(), f = ui.qf, list = qFiltered();
@@ -3481,7 +3596,7 @@ function submitElectronicPractice(s) {
   }
   s.results = results; s.answered = answered; s.correct = correct; s.objectiveTotal = objectiveTotal; s.wrongIds = wrongIds; s.markedIds = markedIds;
   s.submitted = true; s.submittedAt = Date.now(); s.elapsedMs = Math.max(0, s.submittedAt - (s.startedAt || s.submittedAt)); s.updatedAt = s.submittedAt;
-  ui.epResultId = s.id; DB.put("quiz", s);
+  ui.epResultId = s.id; DB.put("quiz", s); weakSaveSnapshot();
 }
 function electronicPracticeRunner(s) {
   const id = s.questionIds[s.index], q = s.snapshots[id];
@@ -3621,7 +3736,7 @@ function submitElectronicExam(s, auto) {
   }
   s.results = results; s.answered = answered; s.unanswered = s.questionIds.length - answered; s.correct = correct; s.score = Math.round(score * 100) / 100;
   s.wrongIds = wrongIds; s.submitted = true; s.submittedAt = Date.now(); s.elapsedMs = Math.max(0, s.submittedAt - (s.startedAt || s.submittedAt)); s.autoSubmitted = !!auto; s.updatedAt = s.submittedAt;
-  ui.examResultId = s.id; ui.examConfirm = false; DB.put("quiz", s);
+  ui.examResultId = s.id; ui.examConfirm = false; DB.put("quiz", s); weakSaveSnapshot();
 }
 function electronicExamStats(s) {
   const results = s.questionIds.map(id => s.results && s.results[id]).filter(Boolean);
@@ -6159,6 +6274,10 @@ document.addEventListener("click", async e => {
       toastUndo("已批量移出错题本", () => { for (const w of recs) { DB.put("qWrong", w); const q = questionById(w.id); if (q) qReviewSetSource(q, "wrong", true); } render(); });
       break;
     }
+    case "weakPracticeWeak": { weakStartWeak(); break; }
+    case "weakPracticeRepeatWrong": { weakStartRepeatWrong(); break; }
+    case "weakPracticeUnmastered": { weakStartUnmastered(); break; }
+    case "weakPracticeKp": { weakStartKp(el.dataset.subj || "", el.dataset.kpid || "", el.dataset.name || ""); break; }
     case "qWrongRemove": { const w = DB.get("qWrong", id); if (!w) break; const snap = JSON.parse(JSON.stringify(w)), q = questionById(id); DB.del("qWrong", id); if (q) qReviewSetSource(q, "wrong", false); render(); toastUndo("已移出错题本", () => { DB.put("qWrong", snap); if (q) qReviewSetSource(q, "wrong", true); render(); }); break; }
     case "qFavoritePracticeAll": { const ids = allQuestions().filter(q => q.favorite).map(q => q.id); if (!ids.length) { toast("还没有收藏题目"); break; } startQuizWithIds(ids, "收藏题练习"); render(); toast("已开始收藏题练习"); break; }
     case "qViewResult": { const s = DB.get("quiz", id); if (s && s.submitted) { ui.quizResultId = s.id; ui.qbankTab = "quiz"; render(); } break; }
@@ -6222,6 +6341,8 @@ document.addEventListener("change", e => {
   if (e.target.id === "qwWrongCount") { ui.qwWrongCount = e.target.value; render(); }
   if (e.target.id === "qwImportant") { ui.qwImportant = e.target.value; render(); }
   if (e.target.id === "qwSort") { ui.qwSort = e.target.value; render(); }
+  if (e.target.id === "weakSubj") { ui.weakSubj = e.target.value; render(); }
+  if (e.target.id === "weakSort") { ui.weakSort = e.target.value; render(); }
   if (e.target.classList.contains("qw-select")) { const id = e.target.dataset.id; ui.qwSelected ||= new Set(); if (e.target.checked) ui.qwSelected.add(id); else ui.qwSelected.delete(id); render(); }
   if (e.target.id === "qwStatus") { ui.qwFilter = e.target.value; render(); }
   if (e.target.id === "qrevSubj") { ui.qrevSubj = e.target.value; render(); }

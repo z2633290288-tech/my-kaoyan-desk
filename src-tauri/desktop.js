@@ -1,7 +1,7 @@
 // This bridge is included only in the installed application.
 const invokeDesk = window.__TAURI__.core.invoke;
 const DB = (() => {
-  const cols = ["progress","customKp","mistakes","exams","sessions","materials","schools","todos","meta","mentor","questions","quiz","qWrong","cards","cardReviewLogs","studyPlans","studyGoals","examConfigs","knowledgeTrees","knowledgeVersions","electronicLessons"];
+  const cols = ["progress","customKp","mistakes","exams","sessions","materials","schools","todos","meta","mentor","questions","quiz","qWrong","cards","cardReviewLogs","studyPlans","studyGoals","examConfigs","knowledgeTrees","knowledgeVersions","electronicLessons","weakSnapshots"];
   const mem = Object.fromEntries(cols.map(c => [c, Object.create(null)]));
   const committed = Object.fromEntries(cols.map(c => [c, Object.create(null)]));
   const versions = Object.fromEntries(cols.map(c => [c, Object.create(null)]));
