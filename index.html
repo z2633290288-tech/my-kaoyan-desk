@@ -985,7 +985,7 @@ const DEFAULT_KNOWLEDGE_OUTLINE = {
     ["直流电路", ["基尔霍夫电流定律（KCL）", "节点电压法", "网孔电流法", "叠加定理", "戴维南定理", "基尔霍夫电压定律（KVL）"]],
     ["半导体基础", ["本征半导体", "杂质半导体", "PN结", "导体、绝缘体与半导体", "载流子的运动与温度影响", "PN结的偏置与伏安特性"]],
     ["二极管与三极管", ["二极管伏安特性", "二极管应用", "三极管电流关系", "三极管工作状态", "二极管结构、符号与模型", "二极管整流电路", "稳压二极管与限幅钳位", "三极管结构与类型", "三极管放大原理与静态工作点", "三极管基本偏置电路"]],
-    ["基本放大电路", ["共射放大电路", "静态工作点", "动态分析", "共集与共基"]],
+    ["基本放大电路", ["共射放大电路", "静态工作点", "动态分析", "共集电极放大电路", "共基极放大电路", "三种放大电路比较", "直流通路、交流通路与耦合旁路电容", "放大电路失真与工作点调整"]],
     ["集成运算放大器", ["理想运放", "比例运算", "加减运算", "积分与微分"]],
     ["数字逻辑基础", ["进制转换", "逻辑门", "逻辑代数化简"]],
     ["组合逻辑电路", ["组合逻辑分析", "编码器与译码器", "数据选择器"]],
@@ -1216,9 +1216,73 @@ const DEFAULT_ELECTRONIC_LESSONS = [
     example: { question: "固定偏置：VCC=12 V，RB=300 kΩ，β=100，RC=2 kΩ，忽略 RE，求 Q 点。", steps: ["IB = (12 - 0.7) / 300000 ≈ 37.7 μA。", "IC = βIB = 100 × 37.7 μA ≈ 3.77 mA。", "VCE = 12 - 3.77 mA × 2 kΩ ≈ 4.46 V。", "检查 VCE 大于饱和电压，三极管处于放大区。"], answer: "IB≈37.7 μA，IC≈3.77 mA，VCE≈4.46 V" },
     practice: { question: "VCC=9 V，RB=200 kΩ，β=100，RC=1 kΩ，求 IB、IC 和 VCE。", answer: "IB=(9-0.7)/200k≈41.5 μA，IC≈4.15 mA，VCE≈4.85 V", analysis: "先按硅管 UBE≈0.7 V 求 IB，再求 IC；最后用 VCE=VCC-IC×RC 检查是否在放大区。" },
   },
+  {
+    id: "cs-ch-5-kp-1", title: "共射放大电路", chapterId: "cs-ch-5", diagramKey: "commonEmitter",
+    explanation: "共射放大电路以发射极为输入和输出的公共端。输入信号从基极输入，输出信号从集电极取出。静态时三极管工作在放大区；输入信号改变基极电流，集电极电流随之变化，集电极电阻把电流变化转换成较大的电压变化，所以输出信号被放大。共射电路的输出电压与输入电压相位相反。",
+    formula: "ΔIC = βΔIB\nΔUo = ΔIC × RC\nAu = ΔUo / ΔUi（共射为反相放大）",
+    symbols: ["Ui：输入信号", "Uo：输出信号", "RC：集电极电阻", "Au：电压放大倍数", "β：电流放大倍数"],
+    example: { question: "共射电路中 ΔIB = 10 μA，β=100，RC=2 kΩ，输入 ΔUi=10 mV。求输出变化和电压放大倍数。", steps: ["ΔIC = βΔIB = 100 × 10 μA = 1 mA。", "ΔUo = ΔIC × RC = 1 mA × 2 kΩ = 2 V。", "|Au| = ΔUo / ΔUi = 2 V / 10 mV = 200。", "共射电路输出与输入反相，所以输出变化方向与输入相反。"], answer: "ΔUo = 2 V，|Au| = 200，输出反相" },
+    practice: { question: "ΔIB=20 μA，β=80，RC=1 kΩ，ΔUi=10 mV，求 |Au|。", answer: "ΔIC=1.6 mA，ΔUo=1.6 V，|Au|=160", analysis: "先算集电极电流变化，再乘 RC 得到输出电压变化；最后除以输入电压得到放大倍数。" },
+  },
+  {
+    id: "cs-ch-5-kp-2", title: "静态工作点", chapterId: "cs-ch-5", diagramKey: "amplifierQ",
+    explanation: "静态工作点 Q 是没有输入信号时三极管的直流状态，主要看 IBQ、ICQ 和 VCEQ。Q 点必须放在放大区中间，输入信号才能上下摆动而不失真。固定偏置电路的 Q 点由 VCC、RB、RC 和 β 决定；温度或 β 改变时，Q 点可能漂移。",
+    formula: "IBQ ≈ (VCC - UBE) / RB\nICQ = βIBQ\nVCEQ = VCC - ICQ × RC",
+    symbols: ["IBQ、ICQ：静态基极、集电极电流", "VCEQ：静态集电极-发射极电压", "UBE：硅管约 0.7 V", "Q 点：静态工作点"],
+    example: { question: "VCC=12 V，RB=300 kΩ，β=100，RC=2 kΩ，求 Q 点。", steps: ["IBQ = (12 - 0.7) / 300000 ≈ 37.7 μA。", "ICQ = βIBQ = 100 × 37.7 μA = 3.77 mA。", "VCEQ = 12 - 3.77 mA × 2 kΩ ≈ 4.46 V。", "VCEQ 接近电源电压的一半，Q 点位置较合适。"], answer: "IBQ≈37.7 μA，ICQ≈3.77 mA，VCEQ≈4.46 V" },
+    practice: { question: "VCC=9 V，RB=200 kΩ，β=100，RC=1 kΩ，求 Q 点。", answer: "IBQ≈41.5 μA，ICQ≈4.15 mA，VCEQ≈4.85 V", analysis: "先按硅管 0.7 V 求 IBQ，再用 β 求 ICQ，最后用 VCC 减去 RC 压降。" },
+  },
+  {
+    id: "cs-ch-5-kp-3", title: "动态分析", chapterId: "cs-ch-5", diagramKey: "commonEmitter",
+    explanation: "动态分析研究有交流输入信号时电路的变化。先画交流通路：耦合电容和旁路电容在中频时可视为短路，直流电源视为交流地。输入信号通过基极改变 IB，经三极管放大成 IC 变化，再在 RC 上形成输出电压变化。动态分析关注电压放大倍数、输入电阻、输出电阻和输出相位。",
+    formula: "Au = ΔUo / ΔUi\nΔIB = ΔUi / rbe\nΔIC = βΔIB",
+    symbols: ["rbe：三极管基极-发射极交流输入电阻", "Au：电压放大倍数", "Ri：输入电阻", "Ro：输出电阻"],
+    example: { question: "ΔUi=20 mV，rbe=1 kΩ，β=100，RC=2 kΩ，求 ΔUo 和 |Au|。", steps: ["ΔIB = ΔUi / rbe = 20 mV / 1 kΩ = 20 μA。", "ΔIC = βΔIB = 100 × 20 μA = 2 mA。", "ΔUo = ΔIC × RC = 2 mA × 2 kΩ = 4 V。", "|Au| = 4 V / 20 mV = 200，共射电路输出反相。"], answer: "ΔUo=4 V，|Au|=200，输出反相" },
+    practice: { question: "ΔUi=10 mV，rbe=1 kΩ，β=80，RC=2 kΩ，求 |Au|。", answer: "ΔIB=10 μA，ΔIC=0.8 mA，ΔUo=1.6 V，|Au|=160", analysis: "先由输入电压和 rbe 求基极电流变化，再用 β 求集电极电流变化，最后乘 RC 得输出电压。" },
+  },
+  {
+    id: "cs-ch-5-kp-4", title: "共集电极放大电路", chapterId: "cs-ch-5", diagramKey: "commonCollector",
+    explanation: "共集电极放大电路从基极输入、从发射极输出，集电极接交流地，所以又叫射极跟随器。它的电压放大倍数接近 1，输出电压跟随输入电压变化，输出与输入同相；但电流放大倍数较大，输入电阻高、输出电阻低，常用来做缓冲级，减少后级电路对前级的影响。",
+    formula: "Au ≈ 1（同相）\nAi 较大\nRi 高，Ro 低",
+    symbols: ["Au：电压放大倍数", "Ai：电流放大倍数", "Ri：输入电阻", "Ro：输出电阻"],
+    example: { question: "射极跟随器输入 5 V，三极管 UBE≈0.7 V，忽略其他压降，输出约是多少？", steps: ["输出从发射极取出，发射极电压比基极低约 0.7 V。", "Uo ≈ Ui - 0.7 V。", "Uo ≈ 5 - 0.7 = 4.3 V。", "输出与输入同相，电压放大倍数接近 1。"], answer: "Uo ≈ 4.3 V" },
+    practice: { question: "射极跟随器输入 3.3 V，UBE≈0.7 V，输出约为多少？", answer: "Uo ≈ 3.3 - 0.7 = 2.6 V", analysis: "共集电路输出电压跟随输入电压，但要减去发射结压降；它的主要作用是阻抗变换，而不是提高电压。" },
+  },
+  {
+    id: "cs-ch-5-kp-5", title: "共基极放大电路", chapterId: "cs-ch-5", diagramKey: "commonBase",
+    explanation: "共基极放大电路从发射极输入、从集电极输出，基极接交流地。它的电压放大倍数较高，输出与输入同相；电流放大倍数接近 1，输入电阻低，输出电阻高。由于基极交流接地，输入输出之间电容耦合小，适合高频放大。",
+    formula: "Au 较高（同相）\nAi ≈ 1\nRi 低，Ro 高",
+    symbols: ["Au：电压放大倍数", "Ai：电流放大倍数", "Ri：输入电阻", "Ro：输出电阻"],
+    example: { question: "共基电路输入信号 10 mV，电压放大倍数为 150，输出约是多少？", steps: ["Au = Uo / Ui，因此 Uo = Au × Ui。", "Uo = 150 × 10 mV = 1.5 V。", "共基电路输出与输入同相。", "电压放大倍数较高，但电流放大倍数接近 1。"], answer: "Uo ≈ 1.5 V，输出同相" },
+    practice: { question: "共基电路输入 20 mV，电压放大倍数 100，输出约为多少？", answer: "Uo = 100 × 20 mV = 2 V", analysis: "用 Uo=Au×Ui 计算。共基电路电压放大高，但输入电阻低，不能直接当作高输入阻抗缓冲级。" },
+  },
+  {
+    id: "cs-ch-5-kp-6", title: "三种放大电路比较", chapterId: "cs-ch-5", diagramKey: "amplifierCompare",
+    explanation: "共射：电压和电流放大倍数都较高，输入输出电阻中等，输出反相，最常用于一般放大。共集：电压放大倍数约等于 1，电流放大倍数大，输入电阻高、输出电阻低，输出同相，常用作缓冲。共基：电压放大倍数较高，电流放大倍数约等于 1，输入电阻低、输出电阻高，输出同相，常用于高频。选择电路要看输入电阻、输出电阻、增益和相位要求。",
+    formula: "共射：Au高、Ai高、反相\n共集：Au≈1、Ai大、同相、Ri高、Ro低\n共基：Au高、Ai≈1、同相、Ri低、Ro高",
+    symbols: ["Au：电压放大倍数", "Ai：电流放大倍数", "Ri：输入电阻", "Ro：输出电阻"],
+    example: { question: "需要把高输出电阻的信号送入低输入电阻的后级，应优先选哪种电路？", steps: ["前级输出电阻高、后级输入电阻低，直接连接会损失信号。", "需要输入电阻高、输出电阻低的电路作为缓冲。", "共集电极电路的输入电阻高、输出电阻低。", "因此优先选择共集电极电路。"], answer: "共集电极放大电路" },
+    practice: { question: "需要较高的电压放大倍数且希望输出与输入反相，选哪种？", answer: "共射放大电路。", analysis: "共射电路同时具有较高的电压、电流放大倍数，并且输出反相；共集和共基的电压放大特性不同。" },
+  },
+  {
+    id: "cs-ch-5-kp-7", title: "直流通路、交流通路与耦合旁路电容", chapterId: "cs-ch-5", diagramKey: "dcAcPath",
+    explanation: "直流通路用于分析静态工作点：电容对直流相当于开路，所以耦合电容和旁路电容在直流通路中不参与。交流通路用于分析动态信号：中频时耦合电容和旁路电容可视为短路，直流电源视为交流地。耦合电容隔离前后级的直流电位，旁路电容把发射极电阻在交流中短接，从而提高交流放大倍数。",
+    formula: "直流通路：电容开路\n交流通路：电容短路，直流电源置为交流地",
+    symbols: ["耦合电容：隔离直流、通过交流", "旁路电容：在交流中旁路发射极电阻", "直流通路：静态分析", "交流通路：动态分析"],
+    example: { question: "为什么在发射极电阻两端并联旁路电容后，交流电压放大倍数会提高？", steps: ["没有旁路电容时，发射极电阻对交流也产生负反馈。", "负反馈会抵消一部分输入信号，使电压放大倍数下降。", "加上旁路电容后，中频交流中电阻被短路。", "交流负反馈减小，电压放大倍数提高。"], answer: "旁路电容在交流中短接发射极电阻，减小交流负反馈，从而提高增益。" },
+    practice: { question: "耦合电容对直流和交流分别相当于什么？", answer: "对直流相当于开路，对中频交流相当于短路。", analysis: "电容隔直通交：直流不能持续通过电容，交流中频时容抗很小，可近似看作短路。" },
+  },
+  {
+    id: "cs-ch-5-kp-8", title: "放大电路失真与工作点调整", chapterId: "cs-ch-5", diagramKey: "distortion",
+    explanation: "放大电路失真是指输出波形与输入波形形状不同。常见原因有 Q 点过低进入截止区、Q 点过高进入饱和区，或者输入信号太大。Q 点过低时，输出容易在截止区削波；应减小基极电阻，增大 IB，使 Q 点上移。Q 点过高时，输出容易在饱和区削波；应增大基极电阻，减小 IB，使 Q 点下移。调整后还要检查 VCE 和 IC 是否回到放大区中间。",
+    formula: "Q 点过低 → 截止失真\nQ 点过高 → 饱和失真\n调整 RB 可改变 IB 和 Q 点",
+    symbols: ["Q 点：静态工作点", "截止失真：输出靠近截止区", "饱和失真：输出靠近饱和区", "RB：基极偏置电阻"],
+    example: { question: "共射放大器输出波形顶部被削平，检查发现 Q 点过低，应如何调整？", steps: ["Q 点过低说明三极管容易进入截止区。", "需要增大静态基极电流 IB。", "固定偏置中，减小 RB 可以增大 IB。", "调整后再观察输出是否恢复完整波形，并确认没有进入饱和区。"], answer: "减小 RB，增大 IB，使 Q 点上移。" },
+    practice: { question: "Q 点过高，输出靠近饱和区出现削波，应如何调整 RB？", answer: "增大 RB，减小 IB，使 Q 点下移。", analysis: "Q 点过高时要减小 IB；Q 点过低时要增大 IB。调整后要同时检查 IC 和 VCE，避免进入另一个失真区。" },
+  },
 ];
 function defaultElectronicLesson(kpId) { return DEFAULT_ELECTRONIC_LESSONS.find(x => x.id === kpId) || null; }
-const ALLOWED_LESSON_DIAGRAMS = ["", "circuit", "seriesParallel", "kcl", "kvl", "node", "mesh", "superposition", "thevenin", "semiconductor", "intrinsic", "carrier", "doping", "pnFormation", "pnBias", "diodeStructure", "diodeIV", "diodeApplication", "rectifier", "zenerClamp", "transistorStructure", "transistorCurrent", "transistorRegions", "amplifierQ", "bias"];
+const ALLOWED_LESSON_DIAGRAMS = ["", "circuit", "seriesParallel", "kcl", "kvl", "node", "mesh", "superposition", "thevenin", "semiconductor", "intrinsic", "carrier", "doping", "pnFormation", "pnBias", "diodeStructure", "diodeIV", "diodeApplication", "rectifier", "zenerClamp", "transistorStructure", "transistorCurrent", "transistorRegions", "amplifierQ", "bias", "commonEmitter", "commonCollector", "commonBase", "amplifierCompare", "dcAcPath", "distortion"];
 function isElectronicLessonShape(x) {
   if (!x || typeof x !== "object" || Array.isArray(x)) return false;
   if (typeof x.id !== "string" || !x.id) return false;
@@ -1278,6 +1342,15 @@ function ensureElectronicCourseKps() {
     }
     const order = ["二极管结构、符号与模型", "二极管伏安特性", "二极管应用", "二极管整流电路", "稳压二极管与限幅钳位", "三极管结构与类型", "三极管电流关系", "三极管工作状态", "三极管放大原理与静态工作点", "三极管基本偏置电路"], ordered = order.map(n => c4.kps.find(k => k.name === n)).filter(Boolean), extras = c4.kps.filter(k => !ordered.includes(k));
     if (JSON.stringify(c4.kps.map(k => k.name)) !== JSON.stringify([...ordered, ...extras].map(k => k.name))) { c4.kps = [...ordered, ...extras]; changed = true; }
+  }
+  const c5 = tree.chapters.find(x => x.id === "cs-ch-5" || x.name === "基本放大电路");
+  if (c5) {
+    const cc = c5.kps.find(k => k.id === "cs-ch-5-kp-4" || k.name === "共集与共基"); if (cc && cc.name === "共集与共基") { cc.name = "共集电极放大电路"; changed = true; }
+    for (const [id, name, difficulty, importance, minutes, tags] of [["cs-ch-5-kp-5", "共基极放大电路", "medium", "key", 25, ["共基"]], ["cs-ch-5-kp-6", "三种放大电路比较", "easy", "key", 20, ["比较"]], ["cs-ch-5-kp-7", "直流通路、交流通路与耦合旁路电容", "medium", "key", 25, ["通路"]], ["cs-ch-5-kp-8", "放大电路失真与工作点调整", "medium", "normal", 25, ["失真"]]]) {
+      if (!c5.kps.some(k => k.name === name)) { c5.kps.push({ id, name, difficulty, importance, estimatedMin: minutes, tags, prereq: [], zeroBased: false, createdAt: Date.now() }); changed = true; }
+    }
+    const order = ["共射放大电路", "静态工作点", "动态分析", "共集电极放大电路", "共基极放大电路", "三种放大电路比较", "直流通路、交流通路与耦合旁路电容", "放大电路失真与工作点调整"], ordered = order.map(n => c5.kps.find(k => k.name === n)).filter(Boolean), extras = c5.kps.filter(k => !ordered.includes(k));
+    if (JSON.stringify(c5.kps.map(k => k.name)) !== JSON.stringify([...ordered, ...extras].map(k => k.name))) { c5.kps = [...ordered, ...extras]; changed = true; }
   }
   if (changed) saveKnowledgeTree("cs", tree); return changed;
 }
@@ -3847,6 +3920,12 @@ function lessonDiagram(key) {
   if (key === "transistorRegions") return '<svg viewBox="0 0 560 180" role="img" aria-label="三极管工作区示意图"><rect x="35" y="35" width="150" height="90" rx="6" fill="none" stroke="currentColor" stroke-width="2"/><rect x="205" y="35" width="150" height="90" rx="6" fill="none" stroke="currentColor" stroke-width="2"/><rect x="375" y="35" width="150" height="90" rx="6" fill="none" stroke="currentColor" stroke-width="2"/><text x="80" y="85" font-size="14">截止区</text><text x="250" y="85" font-size="14">放大区</text><text x="420" y="85" font-size="14">饱和区</text><text x="60" y="155" font-size="12">开关断开</text><text x="250" y="155" font-size="12">线性放大</text><text x="425" y="155" font-size="12">开关闭合</text></svg>';
   if (key === "amplifierQ") return '<svg viewBox="0 0 520 170" role="img" aria-label="共射放大电路静态工作点示意图"><line x1="70" y1="40" x2="70" y2="130" stroke="currentColor" stroke-width="3"/><rect x="150" y="50" width="70" height="30" rx="4" fill="none" stroke="currentColor" stroke-width="2"/><line x1="70" y1="70" x2="150" y2="70" stroke="currentColor" stroke-width="2"/><line x1="220" y1="70" x2="310" y2="70" stroke="currentColor" stroke-width="2"/><circle cx="330" cy="70" r="25" fill="none" stroke="currentColor" stroke-width="2"/><text x="45" y="165" font-size="12">VCC</text><text x="160" y="45" font-size="12">RC</text><text x="340" y="45" font-size="12">Q 点</text></svg>';
   if (key === "bias") return '<svg viewBox="0 0 520 170" role="img" aria-label="分压式偏置电路示意图"><line x1="80" y1="35" x2="80" y2="140" stroke="currentColor" stroke-width="2"/><rect x="55" y="60" width="50" height="30" rx="4" fill="none" stroke="currentColor" stroke-width="2"/><rect x="55" y="105" width="50" height="30" rx="4" fill="none" stroke="currentColor" stroke-width="2"/><line x1="80" y1="135" x2="80" y2="155" stroke="currentColor" stroke-width="2"/><text x="115" y="80" font-size="13">分压电阻</text><text x="300" y="80" font-size="13">三极管基极偏置</text></svg>';
+  if (key === "commonEmitter") return '<svg viewBox="0 0 520 170" role="img" aria-label="共射放大电路示意图"><line x1="70" y1="40" x2="70" y2="130" stroke="currentColor" stroke-width="3"/><rect x="140" y="50" width="70" height="25" rx="4" fill="none" stroke="currentColor" stroke-width="2"/><line x1="70" y1="70" x2="140" y2="70" stroke="currentColor" stroke-width="2"/><line x1="210" y1="70" x2="310" y2="70" stroke="currentColor" stroke-width="2"/><circle cx="330" cy="70" r="26" fill="none" stroke="currentColor" stroke-width="2"/><text x="20" y="160" font-size="12">VCC</text><text x="155" y="45" font-size="12">RC</text><text x="330" y="40" font-size="12">输出</text><text x="55" y="95" font-size="12">输入</text></svg>';
+  if (key === "commonCollector") return '<svg viewBox="0 0 520 170" role="img" aria-label="共集电极放大电路示意图"><circle cx="300" cy="80" r="28" fill="none" stroke="currentColor" stroke-width="2"/><line x1="100" y1="80" x2="270" y2="80" stroke="currentColor" stroke-width="2"/><line x1="272" y1="80" x2="330" y2="120" stroke="currentColor" stroke-width="2"/><line x1="330" y1="120" x2="430" y2="120" stroke="currentColor" stroke-width="2"/><line x1="300" y1="50" x2="300" y2="20" stroke="currentColor" stroke-width="2"/><text x="75" y="70" font-size="12">输入基极</text><text x="370" y="145" font-size="12">输出发射极</text></svg>';
+  if (key === "commonBase") return '<svg viewBox="0 0 520 170" role="img" aria-label="共基极放大电路示意图"><circle cx="300" cy="80" r="28" fill="none" stroke="currentColor" stroke-width="2"/><line x1="100" y1="110" x2="270" y2="80" stroke="currentColor" stroke-width="2"/><line x1="300" y1="80" x2="430" y2="80" stroke="currentColor" stroke-width="2"/><line x1="300" y1="108" x2="300" y2="145" stroke="currentColor" stroke-width="2"/><text x="75" y="130" font-size="12">输入发射极</text><text x="370" y="70" font-size="12">输出集电极</text><text x="320" y="160" font-size="12">基极交流接地</text></svg>';
+  if (key === "amplifierCompare") return '<svg viewBox="0 0 520 170" role="img" aria-label="三种放大电路比较示意图"><text x="35" y="35" font-size="14">共射：反相，Au/Ai 较高</text><text x="35" y="80" font-size="14">共集：同相，Au≈1，缓冲</text><text x="35" y="125" font-size="14">共基：同相，高频</text></svg>';
+  if (key === "dcAcPath") return '<svg viewBox="0 0 520 170" role="img" aria-label="直流通路和交流通路示意图"><rect x="40" y="45" width="180" height="70" rx="6" fill="none" stroke="currentColor" stroke-width="2"/><rect x="280" y="45" width="180" height="70" rx="6" fill="none" stroke="currentColor" stroke-width="2"/><text x="80" y="85" font-size="14">直流通路</text><text x="320" y="85" font-size="14">交流通路</text><text x="70" y="145" font-size="12">电容开路</text><text x="300" y="145" font-size="12">电容短路、电源交流地</text></svg>';
+  if (key === "distortion") return '<svg viewBox="0 0 520 170" role="img" aria-label="放大电路失真示意图"><text x="25" y="30" font-size="13">Q 点过低：截止失真</text><text x="25" y="100" font-size="13">Q 点过高：饱和失真</text><path d="M40 60 Q90 30 140 60 T240 60" fill="none" stroke="currentColor" stroke-width="2"/><path d="M280 130 Q330 100 380 130 T480 130" fill="none" stroke="currentColor" stroke-width="2"/></svg>';
   return "";
 }
 function sheetElectronicLesson(kpId) {
@@ -3859,7 +3938,7 @@ function sheetElectronicLesson(kpId) {
     '<div class="card"><div class="card-head"><h2>公式与符号</h2></div><div class="lesson-formula">' + esc(lesson.formula) + '</div><div class="small" style="margin-top:8px">' + lesson.symbols.map(x => "<div>" + esc(x) + "</div>").join("") + '</div></div>' +
     (lesson.diagramKey ? '<div class="card"><div class="card-head"><h2>电路示意图</h2></div><div class="lesson-svg">' + lessonDiagram(lesson.diagramKey) + "</div></div>" : "") +
     '<div class="card"><div class="card-head"><h2>基础例题</h2></div><div class="lesson-body"><div>' + esc(lesson.example.question) + '</div><ol class="lesson-steps">' + lesson.example.steps.map(x => "<li>" + esc(x) + "</li>").join("") + '</ol><div><b>答案：</b>' + esc(lesson.example.answer) + "</div></div></div>" +
-    '<div class="card"><div class="card-head"><h2>练习</h2></div><div class="lesson-body"><div>' + esc(lesson.practice.question) + '</div><div class="row" style="margin-top:8px"><button class="btn sm" data-act="ecToggleAnswer" data-k="' + esc(kpId) + '">' + (show ? "隐藏答案与解析" : "显示答案与解析") + "</button></div>" + (show ? '<div class="note-banner" style="margin-top:8px"><b>答案：</b>' + esc(lesson.practice.answer) + '<div class="small" style="margin-top:6px">' + esc(lesson.practice.analysis) + "</div></div>" : "") + "</div></div>" : '<div class="card empty">当前阶段只完成了电路基础课程内容，这个知识点的教学内容将在后续阶段补充。</div>';
+    '<div class="card"><div class="card-head"><h2>练习</h2></div><div class="lesson-body"><div>' + esc(lesson.practice.question) + '</div><div class="row" style="margin-top:8px"><button class="btn sm" data-act="ecToggleAnswer" data-k="' + esc(kpId) + '">' + (show ? "隐藏答案与解析" : "显示答案与解析") + "</button></div>" + (show ? '<div class="note-banner" style="margin-top:8px"><b>答案：</b>' + esc(lesson.practice.answer) + '<div class="small" style="margin-top:6px">' + esc(lesson.practice.analysis) + "</div></div>" : "") + "</div></div>" : '<div class="card empty">这个知识点的教学内容将在后续阶段补充。</div>';
   openSheet(sheetHead("电子技术基础 · " + esc(kp.name)) + chapterSelect + '<div class="small muted" style="margin:6px 0">' + esc(KNOWLEDGE_MASTERY[status] || "完全不会") + " · 难度 " + esc(knowledgeDifficultyName(kp.difficulty)) + " · " + esc(knowledgeImportanceName(kp.importance)) + (kp.zeroBased ? " · 零基础" : "") + "</div>" + mastery + content +
     '<div class="card"><div class="card-head"><h2>学习笔记</h2></div><label class="f"><span>记录这个知识点的理解、公式或易错点</span><textarea id="ecLessonNote" rows="4">' + esc(kp.note || "") + '</textarea></label><button class="btn pri" data-act="ecSaveLessonNote" data-k="' + esc(kpId) + '">保存笔记</button></div>');
 }

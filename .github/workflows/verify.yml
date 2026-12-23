@@ -129,6 +129,9 @@ jobs:
       - name: Phase 5 electronic diode transistor lesson tests
         env: { PLAYWRIGHT_CHANNEL: chrome }
         run: node tests/phase5-electronic-diode-transistor-lessons.test.mjs
+      - name: Phase 5 electronic amplifier lesson tests
+        env: { PLAYWRIGHT_CHANNEL: chrome }
+        run: node tests/phase5-electronic-amplifier-lessons.test.mjs
   rust:
     runs-on: ubuntu-latest
     timeout-minutes: 30

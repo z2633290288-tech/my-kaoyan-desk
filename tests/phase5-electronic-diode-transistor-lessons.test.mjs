@@ -36,7 +36,7 @@ const content = await page.evaluate(() => {
   return { order: c.kps.map(k => k.name), count: DB.all("electronicLessons").length, lessons: c.kps.map(k => { const x = electronicLesson(k.id); return { title: x.title, valid: isElectronicLessonValid(x, k.id), answer: x.practice.answer }; }) };
 });
 assert.deepEqual(content.order, ["二极管结构、符号与模型", "二极管伏安特性", "二极管应用", "二极管整流电路", "稳压二极管与限幅钳位", "三极管结构与类型", "三极管电流关系", "三极管工作状态", "三极管放大原理与静态工作点", "三极管基本偏置电路"]);
-assert.equal(content.count, 27);
+assert.equal(content.count, 35);
 assert.ok(content.lessons.every(x => x.valid));
 assert.match(content.lessons[0].answer, /4\.89 mA/);
 assert.match(content.lessons[1].answer, /5\.3 mA/);
