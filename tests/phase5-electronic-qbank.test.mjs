@@ -34,6 +34,8 @@ await page.evaluate(async () => {
   saveS({ mode: "zsb", examDate: "", major: "电子信息工程" });
   applyMode("zsb");
   DB.put("questions", { id: "legacy-math", subj: "math", type: "judge", chapter: "函数、极限与连续", kp: "连续性", difficulty: "basic", stem: "连续函数一定可导。", options: ["正确", "错误"], answer: "错误", analysis: "连续不一定可导。", source: "自编题", favorite: false, createdAt: 1, updatedAt: Date.now() });
+  DB.put("questions", { id: "legacy-eng", subj: "eng", type: "fill", chapter: "基础", kp: "词汇", difficulty: "basic", stem: "legacy eng question", options: [], answer: "answer", analysis: "", source: "自编题", favorite: false, createdAt: 2, updatedAt: Date.now() });
+  DB.put("questions", { id: "legacy-pol", subj: "pol", type: "fill", chapter: "基础", kp: "概念", difficulty: "basic", stem: "legacy pol question", options: [], answer: "answer", analysis: "", source: "自编题", favorite: false, createdAt: 3, updatedAt: Date.now() });
   await DB.flush();
   ui.view = "qbank"; ui.qbankTab = "electronic"; render();
 });
@@ -55,7 +57,7 @@ assert.deepEqual(initial.typeCounts, { single: 6, multi: 1, judge: 3, fill: 7, c
 assert.equal(initial.invalid, 0);
 assert.equal(initial.badKp, 0);
 assert.equal(initial.legacy, true);
-assert.equal(initial.totalAll, 25);
+assert.equal(initial.totalAll, 27);
 assert.equal(initial.kpCount, 74);
 assert.match(await page.locator("#main").textContent(), /总题数 24/);
 assert.match(await page.locator("#main").textContent(), /各章节题目数量/);
@@ -121,7 +123,7 @@ assert.equal(added.answerData.kind, "single");
 assert.deepEqual(added.answerData.letters, "A");
 assert.deepEqual(added.steps, ["第一步", "第二步"]);
 assert.equal(added.commonError, "这是测试常见错误。");
-assert.equal(await page.evaluate(() => allQuestions().length), 26);
+assert.equal(await page.evaluate(() => allQuestions().length), 28);
 
 await page.reload();
 await page.waitForFunction(() => document.querySelector("#main")?.innerHTML.length > 50, null, { timeout: 15000 });
@@ -136,11 +138,65 @@ await page.locator('[data-act="qSave"]').click();
 await page.waitForTimeout(150);
 assert.equal(await page.evaluate((id) => questionById(id).stem, added.id), "测试电子题库题目（已修改）");
 
+const backupJson = await page.evaluate(() => {
+  const docs = {}; DB.cols.forEach(c => docs[c] = DB.raw(c).filter(o => backupAllowed(c, o)));
+  return JSON.stringify({ app: "kaoyan-desk", version: 1, exportedAt: new Date().toISOString(), docs, photos: [] });
+});
+
+await page.locator('[data-act="qDel"][data-id="eq-ec2-3"]').click();
+await page.waitForTimeout(150);
+const deletedHistory = await page.evaluate(() => {
+  const w = DB.get("qWrong", "eq-ec2-3");
+  const rec = qWrongRecords().find(x => x.id === "eq-ec2-3");
+  return { live: !!questionById("eq-ec2-3"), hasSnapshot: !!(w && w.questionSnapshot), snapshotStem: w && w.questionSnapshot ? w.questionSnapshot.stem : "", snapshotAnswer: w && w.questionSnapshot ? w.questionSnapshot.answer : "", deleted: rec ? rec.questionDeleted : null, stem: rec ? rec.q.stem : "" };
+});
+assert.equal(deletedHistory.live, false);
+assert.equal(deletedHistory.hasSnapshot, true);
+assert.equal(deletedHistory.deleted, true);
+assert.match(deletedHistory.snapshotStem, /5 V 电源串联硅二极管/);
+assert.equal(deletedHistory.snapshotAnswer, "4.3 mA");
+assert.match(deletedHistory.stem, /5 V 电源串联硅二极管/);
+await page.evaluate(() => { ui.qbankTab = "wrong"; render(); });
+await page.waitForTimeout(150);
+assert.match(await page.locator("#main").textContent(), /题目已删除，仅保留历史快照/);
+await page.locator("#undoBtn").click();
+await page.waitForTimeout(150);
+assert.equal(await page.evaluate(() => !!questionById("eq-ec2-3")), true);
+assert.equal(await page.evaluate(() => qWrongRecords().find(x => x.id === "eq-ec2-3").questionDeleted), false);
+await page.evaluate(() => { ui.qbankTab = "electronic"; render(); });
+await page.waitForTimeout(150);
+await page.locator('[data-act="qDel"][data-id="eq-ec2-3"]').click();
+await page.waitForTimeout(150);
 await page.locator(`[data-act="qDel"][data-id="${added.id}"]`).click();
 await page.waitForTimeout(150);
-assert.equal(await page.evaluate((id) => !!questionById(id), added.id), false);
+await page.locator('[data-act="qDel"][data-id="eq-ec5-1"]').click();
+await page.waitForTimeout(150);
 assert.equal(await page.evaluate(() => allQuestions().length), 25);
-assert.equal(await page.evaluate(() => !!questionById("legacy-math")), true);
+assert.equal(await page.evaluate(() => !!questionById("eq-ec2-3") || !!questionById("eq-ec5-1")), false);
+assert.equal(await page.evaluate(() => !!questionById("legacy-math") && !!questionById("legacy-eng") && !!questionById("legacy-pol")), true);
+
+await page.evaluate(async (json) => { await doImport(json); }, backupJson);
+await page.waitForTimeout(350);
+const restored = await page.evaluate((id) => ({
+  total: allQuestions().length,
+  eq: questionById("eq-ec2-3"),
+  added: questionById(id),
+  legacy: ["legacy-math", "legacy-eng", "legacy-pol"].every(x => !!questionById(x)),
+  wrong: qWrongRecords().find(x => x.id === "eq-ec2-3"),
+}), added.id);
+assert.equal(restored.total, 28);
+assert.ok(restored.eq);
+assert.equal(restored.eq.favorite, true);
+assert.equal(restored.eq.answer, "4.3 mA");
+assert.equal(restored.eq.kpId, "cs-ch-4-kp-5");
+assert.equal(restored.eq.questionSnapshot, undefined);
+assert.ok(restored.added);
+assert.equal(restored.added.stem, "测试电子题库题目（已修改）");
+assert.equal(restored.added.formula, "Y=A");
+assert.deepEqual(restored.added.steps, ["第一步", "第二步"]);
+assert.ok(restored.wrong);
+assert.equal(restored.wrong.questionDeleted, false);
+assert.equal(restored.legacy, true);
 
 await page.locator('[data-act="qAdd"]').first().click();
 await page.locator("#qSubj").selectOption("cs");
@@ -157,15 +213,19 @@ assert.equal(await page.evaluate(() => allQuestions().filter(q => q.stem === "�
 await page.locator('[data-act="close"]').first().click();
 assert.equal(await page.evaluate(() => isQuestionRecordValid({ id: "bad", subj: "cs", module: "ec1", chapter: "电路基础", kpId: "bad", kp: "bad", type: "single", difficulty: "basic", importance: "normal", stem: "坏题", options: ["A", "B"], answer: "C", answerData: { kind: "single", letters: "C" }, analysis: "", commonError: "" })), false);
 
-const backupCheck = await page.evaluate(() => {
-  const docs = {}; DB.cols.forEach(c => docs[c] = DB.raw(c).filter(o => backupAllowed(c, o)));
-  const data = { app: "kaoyan-desk", version: 1, exportedAt: new Date().toISOString(), docs, photos: [] };
-  const parsed = validateBackup(data);
-  return { questions: docs.questions.filter(q => !q.deleted).length, parsed: parsed.records.length, legacy: !!docs.questions.find(q => q.id === "legacy-math") };
-});
-assert.equal(backupCheck.questions, 25);
-assert.equal(backupCheck.legacy, true);
-assert.ok(backupCheck.parsed >= 25);
+const badBackup = JSON.parse(backupJson);
+const badQuestion = badBackup.docs.questions.find(q => q.id === "eq-ec2-3");
+badQuestion.kpId = "cs-ch-99-kp-99";
+let invalidRejected = false;
+await page.evaluate((json) => { try { validateBackup(JSON.parse(json)); } catch (e) { window.__badBackupRejected = true; } }, JSON.stringify(badBackup));
+invalidRejected = await page.evaluate(() => !!window.__badBackupRejected);
+assert.equal(invalidRejected, true);
+const beforeBadImport = await page.evaluate(() => allQuestions().length);
+await page.evaluate(async (json) => { await doImport(json); }, JSON.stringify(badBackup));
+await page.waitForTimeout(150);
+assert.equal(await page.evaluate(() => allQuestions().length), beforeBadImport);
+assert.equal(await page.evaluate(() => questionById("eq-ec2-3").kpId), "cs-ch-4-kp-5");
+assert.equal(await page.evaluate(() => questionById("eq-ec2-3").chapter), "二极管与三极管");
 assert.equal(await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth + 2), false);
 assert.deepEqual(errors, []);
 

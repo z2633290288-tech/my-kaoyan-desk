@@ -2825,6 +2825,16 @@ const EC_MODULES = [
   ["ec7", "时序逻辑电路与触发器"],
   ["ec8", "电子技术综合题"],
 ];
+const EC_MODULE_RANGES = {
+  ec1: ["电路基础", "直流电路"],
+  ec2: ["半导体基础", "二极管与三极管"],
+  ec3: ["二极管与三极管", "基本放大电路"],
+  ec4: ["集成运算放大器"],
+  ec5: ["数字逻辑基础"],
+  ec6: ["组合逻辑电路"],
+  ec7: ["时序逻辑电路"],
+  ec8: ["电路基础", "直流电路", "半导体基础", "二极管与三极管", "基本放大电路", "集成运算放大器", "数字逻辑基础", "组合逻辑电路", "时序逻辑电路"],
+};
 const EC_IMPORTANCE = [["normal", "普通"], ["key", "重点"], ["hf", "高频"]];
 const ecModuleName = k => (EC_MODULES.find(x => x[0] === k) || ["", "电子技术综合题"])[1];
 const ecImportanceName = k => (EC_IMPORTANCE.find(x => x[0] === k) || ["", "普通"])[1];
@@ -2891,6 +2901,10 @@ function isElectronicQuestionValid(q) {
   if (!q || typeof q !== "object" || Array.isArray(q)) return false;
   if (!EC_MODULES.some(x => x[0] === q.module) || q.subj !== "cs") return false;
   if (typeof q.chapter !== "string" || !q.chapter.trim() || typeof q.kpId !== "string" || !q.kpId.trim() || typeof q.kp !== "string" || !q.kp.trim()) return false;
+  const info = csKpInfo(q.kpId);
+  if (!info || info.chapter !== q.chapter || info.kp !== q.kp) return false;
+  const range = EC_MODULE_RANGES[q.module];
+  if (!range || !range.includes(info.chapter)) return false;
   if (!QDIFFS.some(x => x[0] === q.difficulty) || !EC_IMPORTANCE.some(x => x[0] === q.importance)) return false;
   if (typeof q.stem !== "string" || !q.stem.trim() || typeof q.answer !== "string" || !q.answer.trim()) return false;
   if (typeof q.analysis !== "string" || !q.analysis.trim() || typeof q.commonError !== "string" || !q.commonError.trim()) return false;
@@ -2937,7 +2951,7 @@ function qCounts() {
   return { total: all.length, counts, favorite: all.filter(q => q.favorite).length, wrong: DB.all("qWrong").length };
 }
 function qFiltered() { return allQuestions().filter(q => qMatch(q, ui.qf)); }
-function qWrongRecords() { return DB.all("qWrong").map(w => { const q = questionById(w.id); return q ? { ...w, q } : null; }).filter(Boolean); }
+function qWrongRecords() { return DB.all("qWrong").map(w => { const live = questionById(w.id); const q = live || w.questionSnapshot; return q ? { ...w, q, questionDeleted: !live } : null; }).filter(Boolean); }
 function qWrongFiltered() {
   const w = qWrongRecords();
   return w.filter(x => {
@@ -2973,14 +2987,14 @@ function quizStats() {
 function markWrong(q) {
   if (!q) return;
   const now = Date.now(); const old = DB.get("qWrong", q.id);
-  if (old) DB.put("qWrong", { ...old, subj: q.subj, chapter: q.chapter || "", wrongCount: (old.wrongCount || 0) + 1, firstWrongAt: old.firstWrongAt || now, lastWrongAt: now, mastered: false, updatedAt: now });
-  else DB.put("qWrong", { id: q.id, questionId: q.id, subj: q.subj, chapter: q.chapter || "", wrongCount: 1, firstWrongAt: now, lastWrongAt: now, note: "", mastered: false, createdAt: now, updatedAt: now });
+  if (old) DB.put("qWrong", { ...old, questionSnapshot: q, questionDeleted: false, subj: q.subj, chapter: q.chapter || "", wrongCount: (old.wrongCount || 0) + 1, firstWrongAt: old.firstWrongAt || now, lastWrongAt: now, mastered: false, updatedAt: now });
+  else DB.put("qWrong", { id: q.id, questionId: q.id, questionSnapshot: q, questionDeleted: false, subj: q.subj, chapter: q.chapter || "", wrongCount: 1, firstWrongAt: now, lastWrongAt: now, note: "", mastered: false, createdAt: now, updatedAt: now });
   qReviewSetSource(q, "wrong", true);
 }
 function qWrongAddManual(q) {
   if (!q) return;
   if (DB.get("qWrong", q.id)) { toast("这题已经在错题本里"); return; }
-  DB.put("qWrong", { id: q.id, questionId: q.id, subj: q.subj, chapter: q.chapter || "", wrongCount: 1, firstWrongAt: Date.now(), lastWrongAt: Date.now(), note: "", mastered: false, createdAt: Date.now(), updatedAt: Date.now() });
+  DB.put("qWrong", { id: q.id, questionId: q.id, questionSnapshot: q, questionDeleted: false, subj: q.subj, chapter: q.chapter || "", wrongCount: 1, firstWrongAt: Date.now(), lastWrongAt: Date.now(), note: "", mastered: false, createdAt: Date.now(), updatedAt: Date.now() });
   qReviewSetSource(q, "wrong", true);
 }
 function qReviewSetSource(q, source, on) {
@@ -3307,7 +3321,7 @@ function qWrongView() {
   const stateOpts = [["open", "未掌握"], ["mastered", "已掌握"], ["all", "全部"]].map(([k, n]) => '<option value="' + k + '"' + (ui.qwFilter === k ? " selected" : "") + ">" + n + "</option>").join("");
   return '<div class="card"><div class="card-head"><h2>错题本</h2><button class="btn pri sm" data-act="qWrongPracticeAll">练习当前未掌握</button></div><div class="row small" style="gap:12px"><span>全部 <b class="num">' + all.length + '</b></span><span>未掌握 <b class="num">' + all.filter(x => !x.mastered).length + '</b></span><span>已掌握 <b class="num">' + all.filter(x => x.mastered).length + '</b></span></div>' +
     '<div class="grid g2" style="gap:8px;margin-top:10px"><label class="f"><span>搜索错题</span><input id="qwSearch" value="' + esc(ui.qwQuery) + '" placeholder="题干、章节、笔记"></label><label class="f"><span>科目</span><select id="qwSubj">' + subjOpts + '</select></label><label class="f"><span>章节</span><select id="qwChapter">' + chapterOpts + '</select></label><label class="f"><span>掌握状态</span><select id="qwStatus">' + stateOpts + '</select></label></div></div>' +
-    (list.length ? list.map(w => '<div class="card"><div class="card-head"><h2>' + esc(w.q.stem.slice(0, 140)) + '</h2><span class="small muted">错 ' + (w.wrongCount || 1) + ' 次</span></div><div class="small muted">' + SUBJ[w.q.subj].name + (w.q.chapter ? " · " + esc(w.q.chapter) : "") + " · 首次 " + ymd(new Date(w.firstWrongAt || w.createdAt || Date.now())) + " · 最近 " + ymd(new Date(w.lastWrongAt || w.updatedAt || Date.now())) + '</div><div class="small muted">正确答案：' + esc(answerDisplay(w.q)) + '</div><div class="small" style="margin:6px 0">解析：' + esc(w.q.analysis || "暂无解析") + '</div><label class="f"><span>个人笔记</span><textarea class="qwrong-note" data-qid="' + esc(w.id) + '" rows="2" placeholder="写错因、注意事项">' + esc(w.note || "") + '</textarea></label><div class="row"><button class="btn sm" data-act="qWrongPractice" data-id="' + esc(w.id) + '">练这题</button><button class="btn sm" data-act="qWrongMastered" data-id="' + esc(w.id) + '">' + (w.mastered ? "标记为未掌握" : "标记为已掌握") + '</button><button class="btn sm danger" data-act="qWrongRemove" data-id="' + esc(w.id) + '">移出错题本</button></div></div>').join("") : '<div class="card empty">' + (all.length ? "没有符合筛选条件的错题。" : "错题本还是空的。答题时答错的题目会自动出现在这里。") + "</div>");
+    (list.length ? list.map(w => '<div class="card"><div class="card-head"><h2>' + esc(w.q.stem.slice(0, 140)) + '</h2><span class="small muted">错 ' + (w.wrongCount || 1) + ' 次</span></div><div class="small muted">' + SUBJ[w.q.subj].name + (w.q.chapter ? " · " + esc(w.q.chapter) : "") + " · 首次 " + ymd(new Date(w.firstWrongAt || w.createdAt || Date.now())) + " · 最近 " + ymd(new Date(w.lastWrongAt || w.updatedAt || Date.now())) + '</div>' + (w.questionDeleted ? '<div class="note-banner small">题目已删除，仅保留历史快照。</div>' : "") + '<div class="small muted">正确答案：' + esc(answerDisplay(w.q)) + '</div><div class="small" style="margin:6px 0">解析：' + esc(w.q.analysis || "暂无解析") + '</div><label class="f"><span>个人笔记</span><textarea class="qwrong-note" data-qid="' + esc(w.id) + '" rows="2" placeholder="写错因、注意事项">' + esc(w.note || "") + '</textarea></label><div class="row"><button class="btn sm" data-act="qWrongPractice" data-id="' + esc(w.id) + '"' + (w.questionDeleted ? " disabled" : "") + '>练这题</button><button class="btn sm" data-act="qWrongMastered" data-id="' + esc(w.id) + '">' + (w.mastered ? "标记为未掌握" : "标记为已掌握") + '</button><button class="btn sm danger" data-act="qWrongRemove" data-id="' + esc(w.id) + '">移出错题本</button></div></div>').join("") : '<div class="card empty">' + (all.length ? "没有符合筛选条件的错题。" : "错题本还是空的。答题时答错的题目会自动出现在这里。") + "</div>");
 }
 function qFavoritesView() {
   const query = (ui.qfavoriteQuery || "").trim().toLowerCase();
@@ -5495,7 +5509,15 @@ document.addEventListener("click", async e => {
       if (!isQuestionRecordValid(rec)) { toast("题目数据校验失败，请检查题型、答案、选项和解析"); return; }
       DB.put("questions", rec); closeSheet(); render(); toast("题目已保存"); break;
     }
-    case "qDel": { const q = questionById(id); if (!q) break; const w = DB.get("qWrong", id); DB.del("questions", id); if (w) DB.del("qWrong", id); render(); toastUndo("已删除题目", () => { DB.put("questions", q); if (w) DB.put("qWrong", w); render(); }); break; }
+    case "qDel": {
+      const q = questionById(id); if (!q) break;
+      const snapshot = JSON.parse(JSON.stringify(q));
+      const w = DB.get("qWrong", id);
+      if (w) { w.questionSnapshot = snapshot; w.questionDeleted = true; w.deletedAt = Date.now(); w.updatedAt = Date.now(); DB.put("qWrong", w); }
+      DB.del("questions", id); render();
+      toastUndo("已删除题目，错题历史已保留", () => { DB.put("questions", snapshot); const w2 = DB.get("qWrong", id); if (w2) { delete w2.questionDeleted; delete w2.deletedAt; w2.updatedAt = Date.now(); DB.put("qWrong", w2); } render(); });
+      break;
+    }
     case "qFav": { const q = questionById(id); if (!q) break; q.favorite = !q.favorite; qReviewSetSource(q, "favorite", q.favorite); render(); toast(q.favorite ? "已收藏并加入复习计划" : "已取消收藏"); break; }
     case "qToWrong": { const q = questionById(id); if (q) { qWrongAddManual(q); render(); } break; }
     case "qPracticeOne": { const q = questionById(id); if (!q) break; startQuizWithQuestions([q], "special", "单题练习"); render(); toast("已开始练习"); break; }
@@ -5532,8 +5554,8 @@ document.addEventListener("click", async e => {
       if (unanswered && !ui.quizConfirm) { ui.quizConfirm = true; toast("还有 " + unanswered + " 题未答，再点一次交卷"); render(); break; }
       submitQuiz(s); render(); toast("已交卷"); break;
     }
-    case "qWrongPractice": { if (id) { startQuizWithIds([id], "错题练习"); render(); toast("已开始错题练习"); } break; }
-    case "qWrongPracticeAll": { const ids = qWrongFiltered().filter(w => !w.mastered).map(w => w.id); if (!ids.length) { toast("没有未掌握错题"); break; } startQuizWithIds(ids, "错题复习"); render(); toast("已开始错题复习"); break; }
+    case "qWrongPractice": { if (!questionById(id)) { toast("题目已删除，仅保留历史快照"); break; } if (id) { startQuizWithIds([id], "错题练习"); render(); toast("已开始错题练习"); } break; }
+    case "qWrongPracticeAll": { const ids = qWrongFiltered().filter(w => !w.mastered && !w.questionDeleted).map(w => w.id); if (!ids.length) { toast("没有可练习的未掌握错题"); break; } startQuizWithIds(ids, "错题复习"); render(); toast("已开始错题复习"); break; }
     case "qWrongMastered": { const w = DB.get("qWrong", id); if (!w) break; w.mastered = !w.mastered; w.updatedAt = Date.now(); DB.put("qWrong", w); render(); toast(w.mastered ? "已标记为掌握" : "已标记为未掌握"); break; }
     case "qWrongRemove": { const w = DB.get("qWrong", id); if (!w) break; const q = questionById(id); DB.del("qWrong", id); if (q) qReviewSetSource(q, "wrong", false); render(); toastUndo("已移出错题本", () => { DB.put("qWrong", w); if (q) qReviewSetSource(q, "wrong", true); render(); }); break; }
     case "qFavoritePracticeAll": { const ids = allQuestions().filter(q => q.favorite).map(q => q.id); if (!ids.length) { toast("还没有收藏题目"); break; } startQuizWithIds(ids, "收藏题练习"); render(); toast("已开始收藏题练习"); break; }
