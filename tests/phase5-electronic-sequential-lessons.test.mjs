@@ -92,6 +92,11 @@ assert.match(extra, /Q1/);
 assert.match(extra, /Q2/);
 assert.match(extra, /逐级/);
 assert.match(extra, /CP/);
+assert.match(extra, /每 2 个脉冲/);
+assert.match(extra, /每 4 个脉冲/);
+assert.match(extra, /下降沿/);
+const asyncWaves = await page.evaluate(() => [...document.querySelectorAll(".lesson-svg svg polyline")].map(p => p.getAttribute("points").trim().split(/\s+/).length));
+assert.ok(asyncWaves[1] > asyncWaves[2] && asyncWaves[2] > asyncWaves[3]);
 await page.locator('[data-act="close"]').first().click();
 
 await page.locator('[data-act="ecOpenLesson"][data-k="cs-ch-9-kp-10"]').click();
@@ -99,6 +104,10 @@ extra = await page.locator(".sheet").textContent();
 assert.match(extra, /Q0、Q1、Q2/);
 assert.match(extra, /同时/);
 assert.match(extra, /公共时钟/);
+assert.match(extra, /每 2 个脉冲/);
+assert.match(extra, /每 4 个脉冲/);
+const syncWaves = await page.evaluate(() => [...document.querySelectorAll(".lesson-svg svg polyline")].map(p => p.getAttribute("points").trim().split(/\s+/).length));
+assert.ok(syncWaves[1] > syncWaves[2] && syncWaves[2] > syncWaves[3]);
 await page.locator('[data-act="close"]').first().click();
 
 await page.locator('[data-act="ecOpenLesson"][data-k="cs-ch-9-kp-1"]').click();
