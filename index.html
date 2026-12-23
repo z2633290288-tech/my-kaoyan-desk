@@ -983,7 +983,7 @@ const DEFAULT_KNOWLEDGE_OUTLINE = {
   cs: [
     ["电路基础", ["电压与电流", "电阻与欧姆定律", "串联与并联", "电功率", "电路的基本组成"]],
     ["直流电路", ["基尔霍夫电流定律（KCL）", "节点电压法", "网孔电流法", "叠加定理", "戴维南定理", "基尔霍夫电压定律（KVL）"]],
-    ["半导体基础", ["本征半导体", "杂质半导体", "PN结"]],
+    ["半导体基础", ["本征半导体", "杂质半导体", "PN结", "导体、绝缘体与半导体", "载流子的运动与温度影响", "PN结的偏置与伏安特性"]],
     ["二极管与三极管", ["二极管伏安特性", "二极管应用", "三极管电流关系", "三极管工作状态"]],
     ["基本放大电路", ["共射放大电路", "静态工作点", "动态分析", "共集与共基"]],
     ["集成运算放大器", ["理想运放", "比例运算", "加减运算", "积分与微分"]],
@@ -1088,9 +1088,57 @@ const DEFAULT_ELECTRONIC_LESSONS = [
     example: { question: "12 V 电压源与 R1 = 2 Ω、R2 = 4 Ω 串联成闭合回路，求电流和两个电阻的电压。", steps: ["设电流沿顺时针方向。", "列 KVL：12 = I × 2 + I × 4。", "合并：12 = 6I，所以 I = 2 A。", "U1 = 2 × 2 = 4 V，U2 = 2 × 4 = 8 V。", "检查：4 + 8 = 12 V，满足 KVL。"], answer: "I = 2 A，U1 = 4 V，U2 = 8 V" },
     practice: { question: "10 V 电压源与 2 Ω、3 Ω 串联，求电流和 3 Ω 电阻电压。", answer: "I = 10/(2+3) = 2 A，U3Ω = 2 × 3 = 6 V", analysis: "串联电流相同；先求总电阻，再用欧姆定律求电流，最后用 I×R 求各电阻电压。" },
   },
+  {
+    id: "cs-ch-3-kp-4", title: "导体、绝缘体与半导体", chapterId: "cs-ch-3", diagramKey: "semiconductor",
+    explanation: "导体容易导电，例如铜、铝，内部有大量自由电子；绝缘体不容易导电，例如橡胶、玻璃，内部几乎没有自由电子；半导体的导电能力介于导体和绝缘体之间，常见材料有硅和锗。半导体的导电能力会随温度、光照和掺杂明显变化，这是它能够做成电子器件的重要原因。",
+    formula: "导电能力：导体 > 半导体 > 绝缘体",
+    symbols: ["自由电子：能参与导电的电子", "载流子：能携带电荷移动的粒子", "掺杂：向半导体中加入少量杂质"],
+    example: { question: "为什么硅可以做成二极管，而铜通常只用来做导线？", steps: ["铜是导体，自由电子很多，主要用来传输电流。", "硅是半导体，导电能力会随温度和掺杂改变。", "在硅中加入特定杂质后，可以形成 P 型和 N 型半导体。", "把 P 型和 N 型半导体结合在一起，就能形成具有单向导电性的 PN 结。"], answer: "铜主要导电，硅可以通过掺杂和 PN 结制成电子器件。" },
+    practice: { question: "下列材料中，哪一类导电能力最弱？铜、硅、橡胶。", answer: "橡胶是绝缘体，导电能力最弱。", analysis: "导体内部自由电子很多；半导体介于导体和绝缘体之间；绝缘体内部几乎没有可自由移动的电子。" },
+  },
+  {
+    id: "cs-ch-3-kp-1", title: "本征半导体", chapterId: "cs-ch-3", diagramKey: "intrinsic",
+    explanation: "本征半导体是不含杂质、结构完整的纯净半导体，例如纯净的硅或锗。半导体原子之间形成共价键，温度升高时，少量价电子可以获得能量挣脱共价键，成为自由电子，同时在原来的位置留下一个空位，叫空穴。自由电子和空穴总是成对产生，称为电子-空穴对。",
+    formula: "本征激发：电子-空穴对\n本征半导体中：自由电子浓度 = 空穴浓度",
+    symbols: ["自由电子：带负电", "空穴：共价键中留下的空位，等效为带正电", "电子-空穴对：成对产生的自由电子和空穴", "本征半导体：纯净、无故意掺杂的半导体"],
+    example: { question: "本征硅温度升高后，导电能力会怎样变化？", steps: ["温度升高，价电子获得更多能量。", "更多电子挣脱共价键，产生更多电子-空穴对。", "载流子浓度增加，导电能力增强。", "所以本征半导体的电阻随温度升高而减小。"], answer: "温度升高，本征半导体导电能力增强。" },
+    practice: { question: "本征半导体中，自由电子和空穴的数量关系是什么？", answer: "自由电子浓度等于空穴浓度。", analysis: "本征激发总是成对产生一个自由电子和一个空穴，没有掺杂时两者数量相等。" },
+  },
+  {
+    id: "cs-ch-3-kp-5", title: "载流子的运动与温度影响", chapterId: "cs-ch-3", diagramKey: "carrier",
+    explanation: "半导体中有两种载流子：自由电子和空穴。载流子的运动主要有两种：扩散运动是载流子从浓度高的区域向浓度低的区域运动；漂移运动是载流子在电场作用下定向运动。自由电子和空穴相遇时可能复合，重新回到共价键中。温度升高会增加本征激发，使载流子浓度增加。",
+    formula: "扩散：高浓度 → 低浓度\n漂移：受电场作用定向移动\n温度升高 → 本征载流子增加",
+    symbols: ["扩散：由浓度差引起的运动", "漂移：由电场引起的运动", "复合：电子和空穴重新配对", "本征激发：热激发产生电子-空穴对"],
+    example: { question: "一块半导体的温度升高时，为什么电阻通常会减小？", steps: ["温度升高，本征激发增强。", "自由电子和空穴浓度增加。", "参与导电的载流子增多，电流更容易形成。", "因此半导体电阻随温度升高而减小。"], answer: "载流子浓度增加，导电能力增强，电阻减小。" },
+    practice: { question: "载流子从浓度高的区域向浓度低的区域运动，这种运动叫什么？", answer: "扩散运动。", analysis: "扩散由浓度差引起；漂移由电场引起，两者不要混淆。" },
+  },
+  {
+    id: "cs-ch-3-kp-2", title: "杂质半导体", chapterId: "cs-ch-3", diagramKey: "doping",
+    explanation: "向纯净半导体中加入少量杂质叫掺杂。掺入五价元素（如磷）时，多数载流子是自由电子，形成 N 型半导体；掺入三价元素（如硼）时，多数载流子是空穴，形成 P 型半导体。提供电子的杂质叫施主杂质，提供空穴的杂质叫受主杂质。N 型半导体中电子是多数载流子，空穴是少数载流子；P 型半导体相反。",
+    formula: "N 型：多数载流子 = 自由电子，少数载流子 = 空穴\nP 型：多数载流子 = 空穴，少数载流子 = 自由电子",
+    symbols: ["施主杂质：能提供自由电子的杂质，如磷", "受主杂质：能提供空穴的杂质，如硼", "多数载流子：数量较多的载流子", "少数载流子：数量较少的载流子"],
+    example: { question: "在硅中掺入磷后，形成什么类型的半导体？多数载流子是什么？", steps: ["磷是五价元素，除了形成共价键外，还多出一个电子。", "这个多出的电子容易成为自由电子。", "自由电子数量增加，因此形成 N 型半导体。", "N 型半导体中自由电子是多数载流子，空穴是少数载流子。"], answer: "形成 N 型半导体，多数载流子是自由电子。" },
+    practice: { question: "在硅中掺入硼后，多数载流子是什么？", answer: "空穴。硼是受主杂质，形成 P 型半导体，空穴为多数载流子。", analysis: "三价元素容易形成空位（空穴），五价元素容易提供自由电子；先判断杂质类型，再判断 N/P 型。" },
+  },
+  {
+    id: "cs-ch-3-kp-3", title: "PN结", chapterId: "cs-ch-3", diagramKey: "pnFormation",
+    explanation: "把 P 型半导体和 N 型半导体结合在一起，交界面附近会形成 PN 结。开始时，P 区空穴浓度高，N 区电子浓度高，载流子发生扩散运动；电子和空穴复合后，在交界处留下不能移动的正、负离子，形成空间电荷区。空间电荷区产生内电场，内电场会阻碍扩散、推动少数载流子漂移。当扩散和漂移达到动态平衡时，PN 结形成，并存在势垒电压。",
+    formula: "扩散运动 ⇄ 漂移运动（达到动态平衡）\n硅 PN 结势垒约 0.6～0.7 V；锗约 0.2～0.3 V",
+    symbols: ["扩散：多数载流子由高浓度向低浓度运动", "漂移：少数载流子在内电场作用下运动", "空间电荷区：交界处不能移动的离子区域", "内电场：由 N 区指向 P 区", "势垒电压：阻止多数载流子继续扩散的电压"],
+    example: { question: "PN 结形成后，为什么没有外加电压时不会有持续的大电流？", steps: ["P 区空穴向 N 区扩散，N 区电子向 P 区扩散。", "交界处留下正负离子，形成空间电荷区和内电场。", "内电场阻碍多数载流子继续扩散，同时推动少数载流子漂移。", "扩散电流和漂移电流方向相反，最后达到动态平衡。"], answer: "扩散和漂移达到动态平衡，PN 结内没有持续的大电流。" },
+    practice: { question: "PN 结空间电荷区的内电场方向是怎样的？", answer: "由 N 区指向 P 区。", analysis: "N 区一边带正电、P 区一边带负电，电场方向由正电荷指向负电荷，即 N 区指向 P 区。" },
+  },
+  {
+    id: "cs-ch-3-kp-6", title: "PN结的偏置与伏安特性", chapterId: "cs-ch-3", diagramKey: "pnBias",
+    explanation: "给 PN 结加电压叫偏置。正向偏置时，P 区接电源正极、N 区接负极，外电场削弱内电场，空间电荷区变窄，多数载流子容易通过，PN 结导通；反向偏置时，P 区接负极、N 区接正极，外电场增强内电场，空间电荷区变宽，多数载流子更难通过，PN 结截止。反向电压过大时会发生反向击穿。",
+    formula: "正向偏置：P 接正、N 接负 → 导通\n反向偏置：P 接负、N 接正 → 截止\n硅管正向导通电压约 0.7 V，锗管约 0.3 V",
+    symbols: ["正向偏置：P 区接高电位、N 区接低电位", "反向偏置：P 区接低电位、N 区接高电位", "导通：正向电流较大", "截止：反向电流很小", "反向击穿：反向电压过大导致电流急剧增大"],
+    example: { question: "一个硅二极管的正极接 5 V、负极接 0 V，它处于什么偏置？", steps: ["二极管正极电位高于负极电位。", "这属于正向偏置。", "硅二极管正向导通电压约为 0.7 V。", "导通后二极管两端电压约为 0.6～0.7 V，其余电压降在外电路上。"], answer: "正向偏置，二极管导通。" },
+    practice: { question: "二极管正极接 0 V、负极接 5 V，它处于什么偏置？", answer: "反向偏置，二极管截止。", analysis: "判断偏置要看 P 区（正极）和 N 区（负极）的电位高低，不能只看电压大小。" },
+  },
 ];
 function defaultElectronicLesson(kpId) { return DEFAULT_ELECTRONIC_LESSONS.find(x => x.id === kpId) || null; }
-const ALLOWED_LESSON_DIAGRAMS = ["", "circuit", "seriesParallel", "kcl", "kvl", "node", "mesh", "superposition", "thevenin"];
+const ALLOWED_LESSON_DIAGRAMS = ["", "circuit", "seriesParallel", "kcl", "kvl", "node", "mesh", "superposition", "thevenin", "semiconductor", "intrinsic", "carrier", "doping", "pnFormation", "pnBias"];
 function isElectronicLessonShape(x) {
   if (!x || typeof x !== "object" || Array.isArray(x)) return false;
   if (typeof x.id !== "string" || !x.id) return false;
@@ -1134,6 +1182,14 @@ function ensureElectronicCourseKps() {
   if (c2) {
     const kcl = c2.kps.find(k => k.id === "cs-ch-2-kp-1" || k.name === "基尔霍夫定律"); if (kcl && kcl.name === "基尔霍夫定律") { kcl.name = "基尔霍夫电流定律（KCL）"; changed = true; }
     if (!c2.kps.some(k => k.name === "基尔霍夫电压定律（KVL）")) { c2.kps.push({ id: "cs-ch-2-kp-6", name: "基尔霍夫电压定律（KVL）", difficulty: "medium", importance: "key", estimatedMin: 25, tags: ["定律"], prereq: [], zeroBased: false, createdAt: Date.now() }); changed = true; }
+  }
+  const c3 = tree.chapters.find(x => x.id === "cs-ch-3" || x.name === "半导体基础");
+  if (c3) {
+    for (const [id, name, importance, minutes, tags] of [["cs-ch-3-kp-4", "导体、绝缘体与半导体", "normal", 15, ["基础"]], ["cs-ch-3-kp-5", "载流子的运动与温度影响", "key", 25, ["载流子"]], ["cs-ch-3-kp-6", "PN结的偏置与伏安特性", "key", 30, ["PN结"]]]) {
+      if (!c3.kps.some(k => k.name === name)) { c3.kps.push({ id, name, difficulty: "medium", importance, estimatedMin: minutes, tags, prereq: [], zeroBased: true, createdAt: Date.now() }); changed = true; }
+    }
+    const order = ["导体、绝缘体与半导体", "本征半导体", "载流子的运动与温度影响", "杂质半导体", "PN结", "PN结的偏置与伏安特性"], ordered = order.map(n => c3.kps.find(k => k.name === n)).filter(Boolean), extras = c3.kps.filter(k => !ordered.includes(k));
+    if (JSON.stringify(c3.kps.map(k => k.name)) !== JSON.stringify([...ordered, ...extras].map(k => k.name))) { c3.kps = [...ordered, ...extras]; changed = true; }
   }
   if (changed) saveKnowledgeTree("cs", tree); return changed;
 }
@@ -3687,6 +3743,12 @@ function lessonDiagram(key) {
   if (key === "mesh") return '<svg viewBox="0 0 520 180" role="img" aria-label="双网孔示意图"><rect x="30" y="45" width="210" height="90" rx="6" fill="none" stroke="currentColor" stroke-width="2"/><rect x="240" y="45" width="210" height="90" rx="6" fill="none" stroke="currentColor" stroke-width="2"/><text x="100" y="95" font-size="14">I1</text><text x="315" y="95" font-size="14">I2</text><text x="10" y="155" font-size="12">10 V</text><text x="455" y="155" font-size="12">5 V</text></svg>';
   if (key === "superposition") return '<svg viewBox="0 0 420 150" role="img" aria-label="叠加定理示意图"><line x1="40" y1="85" x2="360" y2="85" stroke="currentColor" stroke-width="2"/><line x1="40" y1="60" x2="40" y2="110" stroke="currentColor" stroke-width="3"/><line x1="90" y1="60" x2="90" y2="110" stroke="currentColor" stroke-width="3"/><rect x="180" y="70" width="60" height="30" rx="4" fill="none" stroke="currentColor" stroke-width="2"/><text x="20" y="130" font-size="12">10 V</text><text x="70" y="130" font-size="12">5 V</text><text x="195" y="130" font-size="12">3 Ω</text></svg>';
   if (key === "thevenin") return '<svg viewBox="0 0 500 180" role="img" aria-label="戴维南等效示意图"><rect x="40" y="45" width="180" height="90" rx="6" fill="none" stroke="currentColor" stroke-width="2"/><line x1="40" y1="75" x2="40" y2="105" stroke="currentColor" stroke-width="3"/><rect x="90" y="35" width="50" height="20" rx="4" fill="none" stroke="currentColor" stroke-width="2"/><rect x="90" y="125" width="50" height="20" rx="4" fill="none" stroke="currentColor" stroke-width="2"/><text x="300" y="75" font-size="13">Uoc 串联 Req</text><text x="300" y="110" font-size="13">再接负载 RL</text></svg>';
+  if (key === "semiconductor") return '<svg viewBox="0 0 560 150" role="img" aria-label="导体半导体绝缘体分类示意图"><text x="20" y="25" font-size="13">导体</text><text x="210" y="25" font-size="13">半导体</text><text x="410" y="25" font-size="13">绝缘体</text><rect x="20" y="45" width="140" height="60" rx="8" fill="none" stroke="currentColor" stroke-width="2"/><rect x="210" y="45" width="140" height="60" rx="8" fill="none" stroke="currentColor" stroke-width="2"/><rect x="410" y="45" width="130" height="60" rx="8" fill="none" stroke="currentColor" stroke-width="2"/><text x="50" y="80" font-size="12">自由电子多</text><text x="225" y="80" font-size="12">载流子受控</text><text x="425" y="80" font-size="12">自由电子少</text></svg>';
+  if (key === "intrinsic") return '<svg viewBox="0 0 520 150" role="img" aria-label="本征半导体电子空穴对示意图"><rect x="30" y="35" width="460" height="80" rx="8" fill="none" stroke="currentColor" stroke-width="2"/><text x="50" y="75" font-size="13">共价键</text><text x="180" y="75" font-size="13">自由电子 ⊖</text><text x="330" y="75" font-size="13">空穴 ⊕</text></svg>';
+  if (key === "carrier") return '<svg viewBox="0 0 520 150" role="img" aria-label="载流子扩散漂移示意图"><rect x="30" y="35" width="460" height="35" rx="6" fill="none" stroke="currentColor" stroke-width="2"/><text x="110" y="58" font-size="12">高浓度 → 低浓度（扩散）</text><text x="110" y="105" font-size="12">电场作用（漂移）</text><line x1="420" y1="95" x2="470" y2="95" stroke="currentColor" stroke-width="2"/></svg>';
+  if (key === "doping") return '<svg viewBox="0 0 520 160" role="img" aria-label="N型和P型半导体示意图"><rect x="30" y="40" width="210" height="80" rx="6" fill="none" stroke="currentColor" stroke-width="2"/><rect x="280" y="40" width="210" height="80" rx="6" fill="none" stroke="currentColor" stroke-width="2"/><text x="65" y="72" font-size="14">N 型：电子多</text><text x="315" y="72" font-size="14">P 型：空穴多</text><text x="65" y="100" font-size="11">施主杂质</text><text x="315" y="100" font-size="11">受主杂质</text></svg>';
+  if (key === "pnFormation") return '<svg viewBox="0 0 520 160" role="img" aria-label="PN结空间电荷区示意图"><rect x="40" y="35" width="180" height="90" rx="6" fill="none" stroke="currentColor" stroke-width="2"/><rect x="300" y="35" width="180" height="90" rx="6" fill="none" stroke="currentColor" stroke-width="2"/><rect x="220" y="35" width="80" height="90" rx="4" fill="none" stroke="currentColor" stroke-width="2" stroke-dasharray="5 4"/><text x="90" y="85" font-size="15">P 区</text><text x="345" y="85" font-size="15">N 区</text><text x="230" y="85" font-size="11">空间电荷区</text><text x="235" y="150" font-size="12">内电场方向：N → P</text></svg>';
+  if (key === "pnBias") return '<svg viewBox="0 0 520 170" role="img" aria-label="PN结正向和反向偏置示意图"><text x="20" y="20" font-size="13">正向偏置：P 接正、N 接负</text><text x="20" y="100" font-size="13">反向偏置：P 接负、N 接正</text><rect x="30" y="35" width="200" height="35" rx="5" fill="none" stroke="currentColor" stroke-width="2"/><rect x="250" y="35" width="200" height="35" rx="5" fill="none" stroke="currentColor" stroke-width="2"/><rect x="30" y="115" width="200" height="35" rx="5" fill="none" stroke="currentColor" stroke-width="2"/><rect x="250" y="115" width="200" height="35" rx="5" fill="none" stroke="currentColor" stroke-width="2"/><text x="115" y="80" font-size="12">P</text><text x="340" y="80" font-size="12">N</text><text x="115" y="160" font-size="12">P</text><text x="340" y="160" font-size="12">N</text></svg>';
   return "";
 }
 function sheetElectronicLesson(kpId) {

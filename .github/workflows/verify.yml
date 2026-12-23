@@ -123,6 +123,9 @@ jobs:
       - name: Phase 5 electronic DC lesson tests
         env: { PLAYWRIGHT_CHANNEL: chrome }
         run: node tests/phase5-electronic-dc-lessons.test.mjs
+      - name: Phase 5 electronic semiconductor lesson tests
+        env: { PLAYWRIGHT_CHANNEL: chrome }
+        run: node tests/phase5-electronic-semiconductor-lessons.test.mjs
   rust:
     runs-on: ubuntu-latest
     timeout-minutes: 30
