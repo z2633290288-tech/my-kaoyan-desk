@@ -77,6 +77,9 @@ jobs:
       - name: Phase 5 electronic wrong review tests
         env: { PLAYWRIGHT_CHANNEL: chrome }
         run: node tests/phase5-electronic-wrong-review.test.mjs
+      - name: Phase 5 electronic exam tests
+        env: { PLAYWRIGHT_CHANNEL: chrome }
+        run: node tests/phase5-electronic-exam.test.mjs
       - name: Phase 5 memory card tests
         env: { PLAYWRIGHT_CHANNEL: chrome }
         run: node tests/phase5-cards.test.mjs

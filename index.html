@@ -2348,7 +2348,7 @@ const VIEWS = [
   ["home","总览"],["focus","专注"],["today","今日"],["progress","进度"],["kb","知识库"],["knowledge","知识体系"],["electronic","电子技术基础"],["qbank","题库"],["mistakes","错题本"],["report","周报"],["stats","统计"],["plan","规划"],["exams","套卷"],["materials","资料"],["graph","图谱"],["school","院校"],["summary","总结"],["examMode","考试模式"],["setup","设置"],["notices","通知"],
 ];
 const VIEW_KEYS = VIEWS.map(v => v[0]);
-const ui = { view: "home", kbSubj: "math", kbFilter: "all", kbQuery: "", open: new Set(), ksOpen: new Set(["math", "eng", "pol", "cs"]), ksQuery: "", ksStatusFilter: "all", ksMasteryFilter: "all", ecClosed: new Set(), ecQuery: "", ecShowPractice: new Set(), mf: { subj: "all", state: "open", reason: "all", chapter: "all", kp: "all", mastery: "all" }, examSubj: "math", draft: null, sheet: null, confirm: null, taskFilter: { state: "all", subj: "all" }, matTab: "materials", noteQuery: "", notifFilter: "all", reportPeriod: "week", repDay: "", repMonth: "", qbankTab: "bank", qf: { subj: "all", chapter: "all", difficulty: "all", type: "all", query: "" }, ef: { module: "all", chapter: "all", kpId: "all", type: "all", difficulty: "all", importance: "all", query: "" }, qwFilter: "open", qwSubj: "all", qwChapter: "all", qwKp: "all", qwWrongCount: "all", qwQuery: "", qfavoriteQuery: "", qrevSubj: "all", qrevFrom: "", qrevTo: "", cf: { subj: "all", chapter: "all", kind: "all", mastery: "all", query: "" }, cardFlip: new Set(), cardRun: null, cHisSubj: "all", cHisFrom: "", cHisTo: "", cHisLimit: 100, cardRandomId: "", quizResultId: "", epResultId: "", epDetailId: "", epDetailIndex: 0, quizConfirm: false };
+const ui = { view: "home", kbSubj: "math", kbFilter: "all", kbQuery: "", open: new Set(), ksOpen: new Set(["math", "eng", "pol", "cs"]), ksQuery: "", ksStatusFilter: "all", ksMasteryFilter: "all", ecClosed: new Set(), ecQuery: "", ecShowPractice: new Set(), mf: { subj: "all", state: "open", reason: "all", chapter: "all", kp: "all", mastery: "all" }, examSubj: "math", draft: null, sheet: null, confirm: null, taskFilter: { state: "all", subj: "all" }, matTab: "materials", noteQuery: "", notifFilter: "all", reportPeriod: "week", repDay: "", repMonth: "", qbankTab: "bank", qf: { subj: "all", chapter: "all", difficulty: "all", type: "all", query: "" }, ef: { module: "all", chapter: "all", kpId: "all", type: "all", difficulty: "all", importance: "all", query: "" }, qwFilter: "open", qwSubj: "all", qwChapter: "all", qwKp: "all", qwWrongCount: "all", qwQuery: "", qfavoriteQuery: "", qrevSubj: "all", qrevFrom: "", qrevTo: "", cf: { subj: "all", chapter: "all", kind: "all", mastery: "all", query: "" }, cardFlip: new Set(), cardRun: null, cHisSubj: "all", cHisFrom: "", cHisTo: "", cHisLimit: 100, cardRandomId: "", quizResultId: "", epResultId: "", epDetailId: "", epDetailIndex: 0, examResultId: "", examConfirm: false, examFrom: "", examTo: "", eexamForm: null, quizConfirm: false };
 const ALIAS = { todo: "today", review: "today" };
 function go(v) { v = ALIAS[v] || v; if (!VIEW_KEYS.includes(v) && v !== "more") v = "home"; ui.view = v; try { if (location.hash !== "#" + v) history.replaceState(null, "", "#" + v); } catch (e) {} render(); window.scrollTo(0, 0); }
 window.addEventListener("hashchange", () => { let h = location.hash.slice(1); h = ALIAS[h] || h; if (h && h !== ui.view) { ui.view = VIEW_KEYS.includes(h) || h === "more" ? h : "home"; render(); window.scrollTo(0, 0); } });
@@ -3218,10 +3218,10 @@ function sheetQuestion(q) {
 function vQBank() {
   const tab = ui.qbankTab || "bank";
   const reviewCount = qReviewDue().length;
-  const tabs = [["bank", "题库"], ["electronic", "电子题库"], ["epractice", "电子练习"], ["review", "智能复习" + (reviewCount ? " (" + reviewCount + ")" : "")], ["cards", "记忆卡片"], ["cardHistory", "卡片历史"], ["quiz", "刷题"], ["wrong", "错题"], ["favorites", "收藏"], ["stats", "统计"]];
+  const tabs = [["bank", "题库"], ["electronic", "电子题库"], ["epractice", "电子练习"], ["eexam", "电子模考"], ["review", "智能复习" + (reviewCount ? " (" + reviewCount + ")" : "")], ["cards", "记忆卡片"], ["cardHistory", "卡片历史"], ["quiz", "刷题"], ["wrong", "错题"], ["favorites", "收藏"], ["stats", "统计"]];
   return '<div class="page-head"><div><div class="eyebrow">QUESTION BANK · 题库</div><h1>题库与刷题</h1><p class="muted small">四科独立题库、电子技术专项题库、答题判分、错题记录和练习统计。</p></div></div>' +
     '<div class="seg" style="margin-bottom:12px">' + tabs.map(([k, n]) => '<button class="' + (tab === k ? "on" : "") + '" data-act="qTab" data-v="' + k + '">' + n + "</button>").join("") + '</div>' +
-    (tab === "epractice" ? vElectronicPractice() : tab === "electronic" ? qElectronicBankView() : tab === "quiz" ? qQuizView() : tab === "review" ? qReviewView() : tab === "cards" ? vCardsView() : tab === "cardHistory" ? vCardHistoryView() : tab === "wrong" ? qWrongView() : tab === "favorites" ? qFavoritesView() : tab === "stats" ? qStatsView() : qBankListView());
+    (tab === "eexam" ? vElectronicExam() : tab === "epractice" ? vElectronicPractice() : tab === "electronic" ? qElectronicBankView() : tab === "quiz" ? qQuizView() : tab === "review" ? qReviewView() : tab === "cards" ? vCardsView() : tab === "cardHistory" ? vCardHistoryView() : tab === "wrong" ? qWrongView() : tab === "favorites" ? qFavoritesView() : tab === "stats" ? qStatsView() : qBankListView());
 }
 function qBankListView() {
   const c = qCounts(), f = ui.qf, list = qFiltered();
@@ -3370,7 +3370,7 @@ function qElectronicBankView() {
     (list.length ? list.map(q => qElectronicCardHTML(q)).join("") : '<div class="card empty">没有符合筛选条件的电子技术题目。</div>');
 }
 function electronicPracticeSnapshot(q) { const s = JSON.parse(JSON.stringify(q)); delete s.deleted; delete s.questionSnapshot; return s; }
-function electronicPracticeActive() { return DB.raw("quiz").filter(s => s.electronic && !s.submitted && !s.abandoned && !s.deleted).sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0))[0] || null; }
+function electronicPracticeActive() { return DB.raw("quiz").filter(s => s.electronic && !s.electronicExam && !s.submitted && !s.abandoned && !s.deleted).sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0))[0] || null; }
 function electronicWeakKps() {
   const wrongMap = new Map();
   for (const w of qWrongRecords()) {
@@ -3499,7 +3499,7 @@ function electronicPracticeDetailView(s) {
   return '<div class="card"><div class="card-head"><h2>逐题解析</h2><span class="small muted">第 ' + (idx + 1) + " / " + s.questionIds.length + ' 题</span></div>' +
     '<div class="small muted">' + ecModuleName(q.module) + (q.chapter ? " · " + esc(q.chapter) : "") + (q.kp ? " · " + esc(q.kp) : "") + " · " + qTypeName(q.type) + '</div>' +
     '<div style="margin:10px 0;font-weight:600;white-space:pre-wrap">' + esc(q.stem) + '</div>' +
-    '<div class="row small" style="gap:14px;flex-wrap:wrap"><span>我的答案：<b>' + esc(r.answer || "未作答") + '</b></span><span>正确答案：<b>' + esc(answerDisplay(q)) + '</b></span><span>判分：<b>' + grade + '</b></span></div>' +
+    '<div class="row small" style="gap:14px;flex-wrap:wrap"><span>我的答案：<b>' + esc(r.answer || "未作答") + '</b></span><span>正确答案：<b>' + esc(answerDisplay(q)) + '</b></span><span>判分：<b>' + grade + '</b></span>' + (s.electronicExam && r.maxScore !== undefined ? '<span>本题得分：<b>' + Math.round((+r.score || 0) * 100) / 100 + ' / ' + r.maxScore + '</b></span>' : "") + '</div>' +
     (q.type === "short" ? '<div class="row" style="margin-top:8px"><button class="btn sm" data-act="epSelfEval" data-id="' + esc(id) + '" data-v="1">自评正确</button><button class="btn sm" data-act="epSelfEval" data-id="' + esc(id) + '" data-v="0">自评错误</button></div>' : "") +
     '<div class="card" style="margin-top:10px"><div class="card-head"><h2>解析</h2></div><div class="lesson-body" style="white-space:pre-wrap">' + esc(q.analysis || "暂无解析") + '</div></div>' +
     (q.formula ? '<div class="card" style="margin-top:10px"><div class="card-head"><h2>公式与符号</h2></div><div class="lesson-formula">' + esc(q.formula) + '</div>' + (symbols.length ? '<div class="small" style="margin-top:8px">' + symbols.map(x => "<div>" + esc(x) + "</div>").join("") + '</div>' : '<div class="small muted" style="margin-top:8px">符号含义见公式和计算步骤。</div>') + '</div>' : "") +
@@ -3527,6 +3527,168 @@ function vElectronicPractice() {
     '<label class="f"><span>知识点（按知识点练习使用）</span><select id="epKp">' + kpOpts + '</select></label>' +
     '<label class="f"><span>题目数量（留空为全部）</span><input type="number" id="epCount" min="1" max="200" placeholder="全部"></label></div>' +
     '<button class="btn pri" data-act="epStart">开始练习</button><p class="small muted" style="margin:0">支持按章节、知识点、全科、随机、错题、薄弱知识点和收藏题目练习。练习进度会自动保存，退出后可以继续。</p></div>';
+}
+function examFormDefaults() {
+  return { name: "电子技术模拟考试", minutes: 60, fullScore: 200, counts: { single: 5, multi: 1, judge: 2, fill: 3, calc: 2, short: 1 }, chapter: "all", kpId: "all", random: true, manualMode: false, manual: [] };
+}
+function examForm() { if (!ui.eexamForm) ui.eexamForm = examFormDefaults(); return ui.eexamForm; }
+function examPool(f) { return allQuestions().filter(q => q.subj === "cs" && q.module).filter(q => !f.chapter || f.chapter === "all" || q.chapter === f.chapter).filter(q => !f.kpId || f.kpId === "all" || q.kpId === f.kpId); }
+function examShuffle(list) { const a = list.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; }
+function selectElectronicExamQuestions(f) {
+  if (f.manualMode) {
+    const list = (f.manual || []).map(questionById).filter(q => q && q.subj === "cs" && q.module);
+    return f.random ? examShuffle(list) : list;
+  }
+  const pool = examPool(f), selected = [];
+  for (const [type] of QTYPES) {
+    const n = +((f.counts || {})[type] || 0); if (!n) continue;
+    let candidates = pool.filter(q => q.type === type);
+    if (f.random) candidates = examShuffle(candidates);
+    selected.push(...candidates.slice(0, n));
+  }
+  return f.random ? examShuffle(selected) : selected;
+}
+function electronicExamActive() { return DB.raw("quiz").filter(s => s.electronicExam && !s.submitted && !s.abandoned && !s.deleted).sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0))[0] || null; }
+function electronicExamHistory() { return DB.all("quiz").filter(s => s.electronicExam && s.submitted).sort((a, b) => (b.submittedAt || b.updatedAt || 0) - (a.submittedAt || a.updatedAt || 0)); }
+function startElectronicExam(f) {
+  const form = f || examForm();
+  const questions = selectElectronicExamQuestions(form);
+  const requested = form.manualMode ? (form.manual || []).length : QTYPES.reduce((n, [k]) => n + (+((form.counts || {})[k] || 0)), 0);
+  const minutes = +form.minutes || 0, fullScore = +form.fullScore || 0;
+  if (!questions.length) { toast("没有符合条件的电子技术题目"); return null; }
+  if (requested && questions.length < requested) { toast("符合条件的题目不足，请调整题量或筛选条件"); return null; }
+  if (minutes <= 0 || fullScore <= 0) { toast("请填写大于 0 的考试时间和总分"); return null; }
+  const snapshots = {}; questions.forEach(q => snapshots[q.id] = electronicPracticeSnapshot(q));
+  const rec = { id: "exam" + uid(), electronic: true, electronicExam: true, mode: "exam", title: form.name || "电子技术模拟考试", questionIds: questions.map(q => q.id), snapshots, answers: {}, review: {}, index: 0, startedAt: Date.now(), updatedAt: Date.now(), submitted: false, abandoned: false, durationMin: minutes, fullScore, maxScore: fullScore / questions.length, score: 0, results: {}, wrongIds: [], config: JSON.parse(JSON.stringify(form)), autoSubmitted: false };
+  DB.put("quiz", rec); ui.examResultId = ""; ui.epDetailId = ""; ui.examConfirm = false; ui.qbankTab = "eexam"; render(); window.scrollTo(0, 0); return rec;
+}
+function submitElectronicExam(s, auto) {
+  if (!s || s.submitted) return;
+  const results = {}, wrongIds = []; let answered = 0, correct = 0, score = 0;
+  const maxScore = +s.maxScore || (+s.fullScore / Math.max(1, s.questionIds.length));
+  for (const id of s.questionIds) {
+    const q = s.snapshots[id]; if (!q) continue;
+    const ans = String(s.answers[id] == null ? "" : s.answers[id]).trim();
+    if (ans) answered++;
+    const objective = ["single", "multi", "judge", "fill", "calc"].includes(q.type);
+    let graded = false, ok = null, earned = 0;
+    if (objective) {
+      graded = true; ok = !!ans && isAnswerCorrect(q, ans);
+      if (ok) { correct++; earned = maxScore; }
+      else if (ans) { wrongIds.push(id); recordWrongAttempt(questionById(id) || q, false, ans, "electronic-exam"); }
+    }
+    score += earned;
+    results[id] = { answer: ans, correct: ok, graded, answered: !!ans, score: earned, maxScore, selfEval: null, questionSnapshot: q };
+  }
+  s.results = results; s.answered = answered; s.unanswered = s.questionIds.length - answered; s.correct = correct; s.score = Math.round(score * 100) / 100;
+  s.wrongIds = wrongIds; s.submitted = true; s.submittedAt = Date.now(); s.elapsedMs = Math.max(0, s.submittedAt - (s.startedAt || s.submittedAt)); s.autoSubmitted = !!auto; s.updatedAt = s.submittedAt;
+  ui.examResultId = s.id; ui.examConfirm = false; DB.put("quiz", s);
+}
+function electronicExamStats(s) {
+  const results = s.questionIds.map(id => s.results && s.results[id]).filter(Boolean);
+  const byType = {}, byChapter = {}, byKp = {};
+  let score = 0, full = 0, answered = 0, correct = 0, wrong = 0, pending = 0;
+  const add = (map, key, label, r) => { if (!map[key]) map[key] = { key, label, count: 0, max: 0, score: 0, correct: 0 }; map[key].count++; map[key].max += +r.maxScore || 0; map[key].score += +r.score || 0; if ((r.graded && r.correct) || (!r.graded && r.selfEval === true)) map[key].correct++; };
+  for (const r of results) {
+    const q = r.questionSnapshot || {}; const max = +r.maxScore || 0; const earned = +r.score || 0;
+    full += max; score += earned; if (r.answered) answered++;
+    const ok = r.graded ? !!r.correct : r.selfEval === true;
+    const isPending = !r.graded && r.answered && r.selfEval == null;
+    if (ok) correct++; else if (isPending) pending++; else if (r.answered) wrong++;
+    add(byType, q.type || "", qTypeName(q.type), r);
+    add(byChapter, q.chapter || "未分类", q.chapter || "未分类", r);
+    add(byKp, q.kpId || q.kp || "未分类", q.kp || "未分类", r);
+  }
+  const rows = map => Object.values(map).sort((a, b) => (a.score / (a.max || 1)) - (b.score / (b.max || 1)) || b.count - a.count);
+  const kpRows = rows(byKp);
+  return { total: results.length, score: Math.round(score * 100) / 100, full: Math.round(full * 100) / 100, rate: full ? Math.round(score / full * 100) : 0, answered, unanswered: results.length - answered, correct, wrong, pending, byType: rows(byType), byChapter: rows(byChapter), byKp: kpRows, weakKps: kpRows.filter(x => x.score < x.max).slice(0, 5) };
+}
+function electronicExamRunner(s) {
+  const id = s.questionIds[s.index], q = s.snapshots[id];
+  if (!q) return '<div class="card empty">当前考试题目快照不存在。<div class="row" style="margin-top:8px"><button class="btn" data-act="examExit">退出并保存</button></div></div>';
+  const ans = s.answers[id] == null ? "" : s.answers[id];
+  const answered = s.questionIds.filter(x => String(s.answers[x] == null ? "" : s.answers[x]).trim()).length;
+  const reviewCount = s.questionIds.filter(x => s.review && s.review[x]).length;
+  const remaining = Math.max(0, (s.startedAt || 0) + (s.durationMin || 0) * 60000 - Date.now());
+  let answerHtml = "";
+  if (q.type === "single" || q.type === "multi" || q.type === "judge") {
+    const options = q.type === "judge" ? (q.options && q.options.length ? q.options : ["正确", "错误"]) : (q.options || []);
+    answerHtml = '<div class="row" style="flex-wrap:wrap;margin:8px 0">' + options.map((o, i) => {
+      const letter = String.fromCharCode(65 + i); const value = q.type === "judge" ? (judgeValue(o) || o) : letter;
+      const chosen = q.type === "multi" ? answerLetters(ans).includes(letter) : String(ans) === value;
+      const label = q.type === "judge" ? o : letter + ". " + o;
+      return '<button class="btn sm ' + (chosen ? "pri" : "") + '" data-act="examOption" data-v="' + esc(value) + '">' + esc(label) + "</button>";
+    }).join("") + "</div>";
+  } else {
+    answerHtml = '<label class="f"><span>你的答案</span><textarea id="examText" rows="4" placeholder="写下答案">' + esc(ans) + "</textarea></label>";
+  }
+  const grid = s.questionIds.map((qid, i) => {
+    const a = String(s.answers[qid] == null ? "" : s.answers[qid]).trim();
+    const mark = (a ? "✓" : "") + (s.review && s.review[qid] ? "?" : "");
+    return '<button class="btn sm ' + (i === s.index ? "pri" : "") + '" data-act="examJump" data-i="' + i + '">' + (i + 1) + mark + "</button>";
+  }).join("");
+  return '<div class="card"><div class="card-head"><h2>' + esc(s.title || "电子技术模拟考试") + '</h2><span class="small muted">第 ' + (s.index + 1) + " / " + s.questionIds.length + ' 题</span></div>' +
+    '<div class="row small" style="gap:12px;flex-wrap:wrap"><span>倒计时 <b id="examTimer" class="num">' + fmtHMS(remaining) + '</b></span><span>已答 <b class="num">' + answered + '</b></span><span>未答 <b class="num">' + (s.questionIds.length - answered) + '</b></span><span>待检查 <b class="num">' + reviewCount + '</b></span></div>' +
+    '<div class="row small" style="gap:6px;flex-wrap:wrap;margin-top:8px">' + grid + '</div>' +
+    '<div class="small muted" style="margin-top:8px">' + ecModuleName(q.module) + (q.chapter ? " · " + esc(q.chapter) : "") + (q.kp ? " · " + esc(q.kp) : "") + " · " + qTypeName(q.type) + '</div>' +
+    '<div style="margin:12px 0;font-weight:600;white-space:pre-wrap">' + esc(q.stem) + '</div>' + answerHtml +
+    '<div class="row" style="margin-top:12px;flex-wrap:wrap"><button class="btn" data-act="examPrev"' + (s.index <= 0 ? " disabled" : "") + '>上一题</button><button class="btn" data-act="examNext"' + (s.index >= s.questionIds.length - 1 ? " disabled" : "") + '>下一题</button><button class="btn" data-act="examReview" data-id="' + esc(id) + '">' + (s.review && s.review[id] ? "取消待检查" : "标记待检查") + '</button></div>' +
+    '<div class="row" style="margin-top:10px;flex-wrap:wrap"><button class="btn" data-act="examExit">退出并保存</button><button class="btn pri" data-act="examSubmit">' + (ui.examConfirm ? "再次点击交卷" : "交卷") + '</button></div>' +
+    '<p class="small muted" style="margin:8px 0 0">考试中不显示答案和解析。题目右侧标 ✓ 为已答，标 ? 为待检查；时间结束后会自动交卷。</p></div>';
+}
+function electronicExamReportView(s) {
+  const st = electronicExamStats(s);
+  const row = (x) => '<div class="li"><span class="grow">' + esc(x.label) + '</span><span class="num">' + Math.round(x.score * 100) / 100 + " / " + Math.round(x.max * 100) / 100 + '</span></div>';
+  const wrongItems = (s.wrongIds || []).map(id => ({ id, r: s.results && s.results[id] })).filter(x => x.r);
+  const unansweredItems = s.questionIds.filter(id => { const r = s.results && s.results[id]; return r && !r.answered; }).map(id => ({ id, r: s.results[id] }));
+  return '<div class="card"><div class="card-head"><h2>模拟考试成绩报告</h2><span class="small muted">' + esc(s.title || "电子技术模拟考试") + " · " + ymd(new Date(s.submittedAt || s.updatedAt || Date.now())) + (s.autoSubmitted ? " · 自动交卷" : "") + '</span></div>' +
+    '<div class="row small" style="gap:14px;flex-wrap:wrap"><span>总分 <b class="num">' + st.score + ' / ' + st.full + '</b></span><span>得分率 <b class="num">' + st.rate + '%</b></span><span>答题 <b class="num">' + st.answered + ' / ' + st.total + '</b></span><span>正确 <b class="num">' + st.correct + '</b></span><span>错误 <b class="num">' + st.wrong + '</b></span><span>未答 <b class="num">' + st.unanswered + '</b></span><span>待自评 <b class="num">' + st.pending + '</b></span><span>用时 <b class="num">' + fmtHMS(s.elapsedMs || 0) + '</b></span></div>' +
+    '<div class="row" style="margin-top:10px;flex-wrap:wrap"><button class="btn pri" data-act="epDetailStart" data-id="' + esc(s.id) + '">重新查看试卷</button><button class="btn" data-act="epWrongRedo" data-id="' + esc(s.id) + '">错题重做</button><button class="btn" data-act="epWeakRedo">薄弱知识点练习</button><button class="btn" data-act="examNew">开始新考试</button></div></div>' +
+    '<div class="card"><div class="card-head"><h2>各题型得分</h2></div>' + (st.byType.length ? st.byType.map(row).join("") : '<div class="empty">暂无题型统计。</div>') + '</div>' +
+    '<div class="card"><div class="card-head"><h2>各章节得分</h2></div>' + (st.byChapter.length ? st.byChapter.map(row).join("") : '<div class="empty">暂无章节统计。</div>') + '</div>' +
+    '<div class="card"><div class="card-head"><h2>各知识点得分</h2></div>' + (st.byKp.length ? st.byKp.slice(0, 12).map(row).join("") : '<div class="empty">暂无知识点统计。</div>') + '</div>' +
+    '<div class="card"><div class="card-head"><h2>错题及详细解析</h2><span class="small muted">' + wrongItems.length + '</span></div>' + (wrongItems.length ? wrongItems.map(x => '<div class="li"><span class="grow">' + esc((x.r.questionSnapshot && x.r.questionSnapshot.stem || "").slice(0, 120)) + '</span><button class="btn sm" data-act="examDetailJump" data-id="' + esc(s.id) + '" data-i="' + s.questionIds.indexOf(x.id) + '">查看解析</button></div>').join("") : '<div class="empty">本次没有自动判错题目。</div>') + '</div>' +
+    '<div class="card"><div class="card-head"><h2>未答题目</h2><span class="small muted">' + unansweredItems.length + '</span></div>' + (unansweredItems.length ? unansweredItems.map(x => '<div class="li"><span class="grow">' + esc((x.r.questionSnapshot && x.r.questionSnapshot.stem || "").slice(0, 120)) + '</span></div>').join("") : '<div class="empty">没有未答题目。</div>') + '</div>' +
+    '<div class="card"><div class="card-head"><h2>薄弱知识点</h2></div>' + (st.weakKps.length ? st.weakKps.map(x => '<div class="li"><span class="grow">' + esc(x.label) + '</span><span class="num">' + Math.round(x.score / (x.max || 1) * 100) + '%</span></div>').join("") : '<div class="empty">本次没有失分知识点。</div>') + '</div>';
+}
+function electronicExamHistoryView() {
+  const all = electronicExamHistory().filter(s => {
+    const d = ymd(new Date(s.submittedAt || s.updatedAt || Date.now()));
+    if (ui.examFrom && d < ui.examFrom) return false;
+    if (ui.examTo && d > ui.examTo) return false;
+    return true;
+  });
+  const stats = all.map(s => ({ s, st: electronicExamStats(s) }));
+  const scores = stats.map(x => x.st.score);
+  const avg = scores.length ? Math.round(scores.reduce((a, b) => a + b, 0) / scores.length * 100) / 100 : 0;
+  const max = scores.length ? Math.max(...scores) : 0, min = scores.length ? Math.min(...scores) : 0;
+  const kpAgg = {};
+  for (const { st } of stats) for (const x of st.byKp) if (x.score < x.max) { if (!kpAgg[x.key]) kpAgg[x.key] = { label: x.label, max: 0, score: 0, count: 0 }; kpAgg[x.key].max += x.max; kpAgg[x.key].score += x.score; kpAgg[x.key].count++; }
+  const repeatedWeak = Object.values(kpAgg).sort((a, b) => (a.score / (a.max || 1)) - (b.score / (b.max || 1)) || b.count - a.count).slice(0, 5);
+  return '<div class="card"><div class="card-head"><h2>历史考试与成绩趋势</h2><span class="small muted">共 ' + all.length + ' 次</span></div>' +
+    '<div class="row small" style="gap:14px;flex-wrap:wrap"><span>平均分 <b class="num">' + avg + '</b></span><span>最高分 <b class="num">' + max + '</b></span><span>最低分 <b class="num">' + min + '</b></span></div>' +
+    '<div class="grid g2" style="gap:8px;margin-top:8px"><label class="f"><span>开始日期</span><input type="date" id="examFrom" value="' + esc(ui.examFrom || "") + '"></label><label class="f"><span>结束日期</span><input type="date" id="examTo" value="' + esc(ui.examTo || "") + '"></label></div>' +
+    '<div class="row" style="margin-top:8px;flex-wrap:wrap"><button class="btn sm" data-act="epWeakRedo">推荐薄弱知识点练习</button></div>' +
+    '<div class="small" style="margin-top:8px">反复失分知识点：' + (repeatedWeak.length ? repeatedWeak.map(x => esc(x.label) + "（" + Math.round(x.score / (x.max || 1) * 100) + "%）").join("；") : "暂无") + '</div>' +
+    (all.length ? stats.map(({ s, st }) => '<div class="card"><div class="card-head"><h2>' + esc(s.title || "电子技术模拟考试") + '</h2><span class="small muted">' + ymd(new Date(s.submittedAt || s.updatedAt || Date.now())) + ' · ' + st.score + ' / ' + st.full + ' · ' + st.rate + '%</span></div><div class="row" style="margin-top:8px"><button class="btn sm" data-act="examView" data-id="' + esc(s.id) + '">查看成绩</button><button class="btn sm" data-act="epDetailStart" data-id="' + esc(s.id) + '">查看试卷</button></div><details class="fold" style="margin-top:8px"><summary class="small muted">题型与章节得分</summary><div class="small">题型：' + st.byType.map(x => esc(x.label) + " " + Math.round(x.score / (x.max || 1) * 100) + "%").join("；") + '</div><div class="small">章节：' + st.byChapter.map(x => esc(x.label) + " " + Math.round(x.score / (x.max || 1) * 100) + "%").join("；") + '</div></details></div>').join("") : '<div class="empty">还没有完成的模拟考试。</div>') + "</div>";
+}
+function vElectronicExam() {
+  ensureElectronicQuestions();
+  if (ui.epDetailId) { const s = DB.get("quiz", ui.epDetailId); if (s && s.electronicExam && s.submitted) return electronicPracticeDetailView(s); }
+  if (ui.examResultId) { const s = DB.get("quiz", ui.examResultId); if (s && s.submitted) return electronicExamReportView(s); }
+  const active = electronicExamActive(); if (active) return electronicExamRunner(active);
+  const f = examForm(), pool = examPool(f);
+  const requested = f.manualMode ? f.manual.length : QTYPES.reduce((n, [k]) => n + (+((f.counts || {})[k] || 0)), 0);
+  const chapterOpts = '<option value="all">全部章节</option>' + qElectronicChapters().map(x => '<option value="' + esc(x) + '"' + (f.chapter === x ? " selected" : "") + ">" + esc(x) + "</option>").join("");
+  const kpOpts = '<option value="all">全部知识点</option>' + qElectronicKps().map(x => '<option value="' + esc(x.id) + '"' + (f.kpId === x.id ? " selected" : "") + ">" + esc(x.name) + "</option>").join("");
+  const countInput = (k, label) => '<label class="f"><span>' + label + '</span><input type="number" id="exCount' + k.charAt(0).toUpperCase() + k.slice(1) + '" min="0" max="100" value="' + (+((f.counts || {})[k] || 0)) + '"></label>';
+  const manualList = f.manualMode ? '<div class="card"><div class="card-head"><h2>手动选择题目</h2><span class="small muted">已选 ' + f.manual.length + '</span></div><div style="max-height:300px;overflow:auto">' + pool.map(q => '<label class="li" style="cursor:pointer"><input type="checkbox" class="exam-pick" data-id="' + esc(q.id) + '"' + (f.manual.includes(q.id) ? " checked" : "") + '><span class="grow">' + esc(q.stem.slice(0, 80)) + '</span><span class="small muted">' + qTypeName(q.type) + '</span></label>').join("") + '</div></div>' : "";
+  return '<div class="card"><div class="card-head"><h2>电子技术模拟考试</h2><span class="small muted">参考练习，非官方真题</span></div>' +
+    '<div class="grid g2" style="gap:8px"><label class="f"><span>考试名称</span><input id="exName" value="' + esc(f.name) + '"></label><label class="f"><span>考试时间（分钟）</span><input type="number" id="exMinutes" min="1" value="' + (+f.minutes || 60) + '"></label><label class="f"><span>考试总分</span><input type="number" id="exFull" min="1" value="' + (+f.fullScore || 200) + '"></label><label class="f"><span>随机组卷</span><select id="exRandom"><option value="1"' + (f.random ? " selected" : "") + '>是</option><option value="0"' + (!f.random ? " selected" : "") + '>否</option></select></label><label class="f"><span>手动选择题目</span><select id="exManualMode"><option value="0"' + (!f.manualMode ? " selected" : "") + '>否，按题型数量自动组卷</option><option value="1"' + (f.manualMode ? " selected" : "") + '>是，手动勾选题目</option></select></label><label class="f"><span>章节筛选</span><select id="exChapter">' + chapterOpts + '</select></label><label class="f"><span>知识点筛选</span><select id="exKp">' + kpOpts + '</select></label></div>' +
+    (f.manualMode ? '' : '<div class="grid g2" style="gap:8px;margin-top:8px">' + countInput("single", "单选题数量") + countInput("multi", "多选题数量") + countInput("judge", "判断题数量") + countInput("fill", "填空题数量") + countInput("calc", "计算题数量") + countInput("short", "简答题数量") + '</div>') +
+    manualList +
+    '<div class="row small" style="margin-top:8px;gap:12px"><span>本次题目 <b class="num">' + requested + '</b></span><span>可用题目 <b class="num">' + pool.length + '</b></span></div>' +
+    '<button class="btn pri" data-act="examStart">创建并开始考试</button><p class="small muted" style="margin:0">按题型和章节/知识点自动组卷，或手动勾选题目。考试会使用题目快照，题库修改不影响已创建的试卷。</p></div>' + electronicExamHistoryView();
 }
 function qQuizView() {
   const s = quizActive();
@@ -3907,6 +4069,12 @@ function alarm() { chime(); setTimeout(chime, 1300); try { navigator.vibrate && 
 function chime() { try { const A = AC || new (window.AudioContext || window.webkitAudioContext)(); if (A.state === "suspended") A.resume(); [0, .25, .5].forEach((d, i) => { const o = A.createOscillator(), g = A.createGain(); o.frequency.value = [660, 880, 990][i]; g.gain.setValueAtTime(.0001, A.currentTime + d); g.gain.exponentialRampToValueAtTime(.25, A.currentTime + d + .02); g.gain.exponentialRampToValueAtTime(.0001, A.currentTime + d + .4); o.connect(g).connect(A.destination); o.start(A.currentTime + d); o.stop(A.currentTime + d + .45); }); } catch (e) {} }
 function tick() {
   const epTimer = $("#epTimer"); if (epTimer) { const s = electronicPracticeActive(); if (s) epTimer.textContent = fmtHMS(Date.now() - (s.startedAt || Date.now())); }
+  const exam = electronicExamActive();
+  if (exam) {
+    const end = (exam.startedAt || 0) + (exam.durationMin || 0) * 60000;
+    const examTimer = $("#examTimer"); if (examTimer) examTimer.textContent = fmtHMS(Math.max(0, end - Date.now()));
+    if (Date.now() >= end) { submitElectronicExam(exam, true); ui.examResultId = exam.id; if (ui.qbankTab === "eexam") render(); toast("考试时间到，已自动交卷"); return; }
+  }
   const t = timerState(); if (!t || !t.running) return;
   const dur = tDur(t);
   if (dur && tElapsed(t) >= dur) { saveSession(t, Math.round(dur / 60000)); DB.put("meta", { id: "timer", mode: t.mode, subj: t.subj, running: false, acc: 0, todoId: t.todoId || "" }); alarm(); burst(innerWidth / 2, innerHeight / 2, 34); toast("时间到！完成一个番茄，休息 5 分钟吧"); document.body.classList.remove("zen"); render(); return; }
@@ -5733,7 +5901,7 @@ document.addEventListener("click", async e => {
     case "cardRandom": { const cs = allCards(); if (!cs.length) { toast("还没有记忆卡片"); break; } ui.cardRandomId = cs[Math.floor(Math.random() * cs.length)].id; render(); break; }
     case "cardStudy": { if (cardById(id)) { ui.cardRandomId = id; render(); window.scrollTo(0, 0); } break; }
     case "cardReviewRate": { const c = cardById(id); if (!c) break; const rating = Math.max(0, Math.min(3, +el.dataset.v || 0)); const ok = cardReviewRate(id, rating); await DB.flush(); render(); if (ok) toast("已记录：" + QREV_NAMES[rating] + "，下次复习 " + (cardById(id)?.nextReview || "")); break; }
-    case "qTab": ui.qbankTab = el.dataset.v || "bank"; ui.quizConfirm = false; render(); break;
+    case "qTab": ui.qbankTab = el.dataset.v || "bank"; ui.quizConfirm = false; ui.epDetailId = ""; ui.examConfirm = false; render(); break;
     case "epStart": {
       const mode = ($("#epMode") || {}).value || "all";
       const chapter = ($("#epChapter") || {}).value || "all";
@@ -5743,6 +5911,34 @@ document.addEventListener("click", async e => {
       if (s) toast("已开始" + s.questionIds.length + "题练习");
       break;
     }
+    case "examStart": { const s = startElectronicExam(examForm()); if (s) toast("已开始模拟考试"); break; }
+    case "examOption": {
+      const s = electronicExamActive(); if (!s) break;
+      const id = s.questionIds[s.index], q = s.snapshots[id]; if (!q) break;
+      const v = el.dataset.v || "";
+      if (q.type === "multi") { const set = new Set(answerLetters(s.answers[id] || "")); if (set.has(v)) set.delete(v); else set.add(v); s.answers[id] = [...set].sort().join(""); }
+      else s.answers[id] = v;
+      s.updatedAt = Date.now(); ui.examConfirm = false; DB.put("quiz", s); render(); break;
+    }
+    case "examPrev": { const s = electronicExamActive(); if (!s) break; s.index = Math.max(0, s.index - 1); s.updatedAt = Date.now(); ui.examConfirm = false; DB.put("quiz", s); render(); break; }
+    case "examNext": { const s = electronicExamActive(); if (!s) break; s.index = Math.min(s.questionIds.length - 1, s.index + 1); s.updatedAt = Date.now(); ui.examConfirm = false; DB.put("quiz", s); render(); break; }
+    case "examJump": { const s = electronicExamActive(); if (!s) break; s.index = Math.max(0, Math.min(s.questionIds.length - 1, +(el.dataset.i || 0))); s.updatedAt = Date.now(); ui.examConfirm = false; DB.put("quiz", s); render(); break; }
+    case "examReview": {
+      const s = electronicExamActive(); const id = el.dataset.id || (s && s.questionIds[s.index]); if (!s || !id) break;
+      s.review ||= {}; s.review[id] = !s.review[id]; s.updatedAt = Date.now(); DB.put("quiz", s); render(); break;
+    }
+    case "examSubmit": {
+      const s = electronicExamActive(); if (!s) break;
+      if (!ui.examConfirm) { ui.examConfirm = true; render(); break; }
+      submitElectronicExam(s, false); render(); toast("已交卷"); break;
+    }
+    case "examExit": {
+      const s = electronicExamActive(); if (s) { s.updatedAt = Date.now(); DB.put("quiz", s); }
+      ui.qbankTab = "electronic"; render(); toast("考试进度已保存"); break;
+    }
+    case "examNew": { ui.examResultId = ""; ui.epDetailId = ""; ui.examConfirm = false; render(); break; }
+    case "examView": { const s = DB.get("quiz", id); if (s && s.submitted) { ui.examResultId = s.id; ui.epDetailId = ""; render(); } break; }
+    case "examDetailJump": { const s = DB.get("quiz", id); if (s && s.submitted) { ui.epDetailId = s.id; ui.epDetailIndex = Math.max(0, Math.min(s.questionIds.length - 1, +(el.dataset.i || 0))); render(); } break; }
     case "epPrev": { const s = electronicPracticeActive(); if (!s) break; s.index = Math.max(0, s.index - 1); s.updatedAt = Date.now(); DB.put("quiz", s); render(); break; }
     case "epNext": { const s = electronicPracticeActive(); if (!s) break; s.index = Math.min(s.questionIds.length - 1, s.index + 1); s.updatedAt = Date.now(); DB.put("quiz", s); render(); break; }
     case "epOption": {
@@ -5792,6 +5988,7 @@ document.addEventListener("click", async e => {
       const s = DB.get("quiz", ui.epDetailId); const qid = el.dataset.id; if (!s || !qid) break;
       const q = s.snapshots[qid], r = s.results && s.results[qid]; if (!q || !r) break;
       const ok = el.dataset.v === "1"; r.selfEval = ok; s.updatedAt = Date.now();
+      if (s.electronicExam) { r.score = ok ? (+r.maxScore || 0) : 0; s.score = Object.values(s.results || {}).reduce((n, x) => n + (+x.score || 0), 0); }
       if (ok) { s.wrongIds = (s.wrongIds || []).filter(x => x !== qid); const live = questionById(qid); if (live || DB.get("qWrong", qid)) recordWrongAttempt(live || q, true, r.answer, "electronic-self-eval"); }
       else { if (!(s.wrongIds || []).includes(qid)) (s.wrongIds ||= []).push(qid); recordWrongAttempt(questionById(qid) || q, false, r.answer, "electronic-self-eval"); }
       DB.put("quiz", s); render(); toast("已记录自评"); break;
@@ -5911,6 +6108,11 @@ document.addEventListener("input", e => {
   if (e.target.id === "cSearch") { ui.cf.query = e.target.value; const pos = e.target.selectionStart; render(); const q = $("#cSearch"); if (q) { q.focus(); try { q.setSelectionRange(pos, pos); } catch (er) {} } }
   if (e.target.id === "quizText") { const s = quizActive(); if (s) { const q = questionById(s.questionIds[s.index]); if (q) { s.answers[q.id] = e.target.value; s.updatedAt = Date.now(); DB.put("quiz", s); } } }
   if (e.target.id === "epText") { const s = electronicPracticeActive(); if (s) { const q = s.snapshots[s.questionIds[s.index]]; if (q) { s.answers[q.id] = e.target.value; s.updatedAt = Date.now(); DB.put("quiz", s); } } }
+  if (e.target.id === "examText") { const s = electronicExamActive(); if (s) { const q = s.snapshots[s.questionIds[s.index]]; if (q) { s.answers[q.id] = e.target.value; s.updatedAt = Date.now(); ui.examConfirm = false; DB.put("quiz", s); } } }
+  if (e.target.id === "exName") examForm().name = e.target.value;
+  if (e.target.id === "exMinutes") examForm().minutes = +e.target.value || 0;
+  if (e.target.id === "exFull") examForm().fullScore = +e.target.value || 0;
+  if (e.target.id.startsWith("exCount")) { const key = e.target.id.replace("exCount", "").toLowerCase(); examForm().counts[key] = +e.target.value || 0; }
   if (e.target.classList.contains("qwrong-note")) { const w = DB.get("qWrong", e.target.dataset.qid); if (w) { w.note = e.target.value; w.updatedAt = Date.now(); DB.put("qWrong", w); } }
 });
 document.addEventListener("change", e => {
@@ -5934,6 +6136,13 @@ document.addEventListener("change", e => {
   if (e.target.id === "eType") { ui.ef.type = e.target.value; render(); }
   if (e.target.id === "eDifficulty") { ui.ef.difficulty = e.target.value; render(); }
   if (e.target.id === "eImportance") { ui.ef.importance = e.target.value; render(); }
+  if (e.target.id === "exChapter") { examForm().chapter = e.target.value; examForm().manual = []; render(); }
+  if (e.target.id === "exKp") { examForm().kpId = e.target.value; examForm().manual = []; render(); }
+  if (e.target.id === "exRandom") { examForm().random = e.target.value === "1"; }
+  if (e.target.id === "exManualMode") { examForm().manualMode = e.target.value === "1"; render(); }
+  if (e.target.classList.contains("exam-pick")) { const f = examForm(); const id = e.target.dataset.id; f.manual ||= []; if (e.target.checked) { if (!f.manual.includes(id)) f.manual.push(id); } else f.manual = f.manual.filter(x => x !== id); render(); }
+  if (e.target.id === "examFrom") { ui.examFrom = e.target.value; render(); }
+  if (e.target.id === "examTo") { ui.examTo = e.target.value; render(); }
   if (e.target.id === "qwSubj") { ui.qwSubj = e.target.value; ui.qwChapter = "all"; ui.qwKp = "all"; render(); }
   if (e.target.id === "qwChapter") { ui.qwChapter = e.target.value; render(); }
   if (e.target.id === "qwKp") { ui.qwKp = e.target.value; render(); }
