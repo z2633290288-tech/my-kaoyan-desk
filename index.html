@@ -989,7 +989,7 @@ const DEFAULT_KNOWLEDGE_OUTLINE = {
     ["集成运算放大器", ["理想运放", "比例运算", "加减运算", "积分与微分", "运算放大器结构与符号", "虚短与虚断", "反馈的基本概念", "反馈类型识别", "负反馈对放大电路的影响"]],
     ["数字逻辑基础", ["进制转换", "逻辑门", "逻辑代数化简", "数字信号与模拟信号", "二进制加减法", "原码、反码与补码", "逻辑代数基本定律", "卡诺图基础", "逻辑电路与表达式转换"]],
     ["组合逻辑电路", ["组合逻辑分析", "编码器与译码器", "数据选择器", "组合逻辑电路特点与设计", "二进制编码器与优先编码器", "二进制译码器与3线-8线译码器", "七段数码显示译码器", "4选1与8选1数据选择器", "数据分配器", "用数据选择器实现逻辑函数"]],
-    ["时序逻辑电路", ["RS触发器", "D触发器", "JK触发器", "计数器"]],
+    ["时序逻辑电路", ["RS触发器", "D触发器", "JK触发器", "计数器", "时序逻辑基础与时钟", "T触发器与触发器比较", "寄存器基本概念与并行寄存器", "移位寄存器与寄存器应用", "二进制与异步计数器", "同步与十进制计数器", "模N计数器与计数时序图"]],
   ],
 };
 const KNOWLEDGE_DIFFICULTY = [["easy", "简单"], ["medium", "中等"], ["hard", "困难"]];
@@ -1515,9 +1515,108 @@ const DEFAULT_ELECTRONIC_LESSONS = [
     example: { question: "用 4 选 1 数据选择器实现 F=A⊕B。", steps: ["把 A、B 接到选择端 S1、S0。", "查异或真值表：00→0，01→1，10→1，11→0。", "因此令 D0=0、D1=1、D2=1、D3=0。", "选择器输出就等于 A⊕B。"], answer: "D0=0，D1=1，D2=1，D3=0" },
     practice: { question: "用 4 选 1 选择器实现 F=AB，选择端接 A、B，四个数据端应接什么？", answer: "D0=0、D1=0、D2=0、D3=1。", analysis: "AB 只在 A=1、B=1 时为 1，其余输入组合都为 0，所以只有 D3 接 1。" },
   },
+  {
+    id: "cs-ch-9-kp-5", title: "时序逻辑基础与时钟", chapterId: "cs-ch-9", diagramKey: "sequentialBasic",
+    explanation: "组合逻辑的输出只由当前输入决定，没有记忆；时序逻辑的输出不仅取决于当前输入，还取决于电路原来的状态，因此具有记忆功能。时序逻辑通常由组合逻辑和存储元件组成，常见存储元件是触发器。时钟信号是周期性的方波，用来控制什么时候更新状态；时钟周期 T 和频率 f 满足 T=1/f。触发器通常在时钟上升沿或下降沿到来时动作，叫边沿触发。",
+    formula: "T = 1 / f\n上升沿触发：时钟从 0 跳到 1\n下降沿触发：时钟从 1 跳到 0",
+    symbols: ["状态：电路当前保存的信息", "时钟 CP：控制触发器更新的信号", "T：时钟周期", "f：时钟频率", "边沿：电平跳变的瞬间"],
+    truthTable: [["项目", "组合逻辑", "时序逻辑"], ["输出", "只由当前输入决定", "由当前输入和状态决定"], ["记忆", "没有", "有"], ["时钟", "通常不需要", "通常需要"], ["典型器件", "与门、或门、译码器", "触发器、寄存器、计数器"]],
+    example: { question: "某时钟频率 f=10 MHz，求时钟周期。", steps: ["周期 T=1/f。", "f=10 MHz=10×10^6 Hz。", "T=1/(10×10^6)=0.1×10^-6 s=0.1 μs。", "所以每个时钟周期为 0.1 微秒。"], answer: "T = 0.1 μs" },
+    practice: { question: "时钟频率为 50 MHz，周期是多少？", answer: "T=1/(50×10^6)=0.02 μs=20 ns。", analysis: "先把 MHz 换成 Hz，再取倒数；频率越高，周期越短。" },
+  },
+  {
+    id: "cs-ch-9-kp-1", title: "RS触发器", chapterId: "cs-ch-9", diagramKey: "flipFlopRS",
+    explanation: "RS 触发器是最基本的双稳态存储单元，有两个输入 S（置位）和 R（复位）。S=1、R=0 时输出置 1；S=0、R=1 时输出清 0；S=0、R=0 时保持原来的状态；S=1、R=1 时两个输入同时要求置位和复位，输出不确定，因此通常禁止出现。注意触发器状态表描述的是时钟有效沿或使能有效后的次态。",
+    formula: "S=1、R=0 → Q+=1\nS=0、R=1 → Q+=0\nS=0、R=0 → Q+=Q",
+    symbols: ["S：置位输入", "R：复位输入", "Q：现态", "Q+：次态", "禁止：S=1、R=1 的无效输入"],
+    truthTable: [["S", "R", "Q+", "说明"], ["0", "0", "Q", "保持"], ["0", "1", "0", "复位"], ["1", "0", "1", "置位"], ["1", "1", "×", "禁止"]],
+    example: { question: "RS 触发器现态 Q=0，输入 S=1、R=0，次态是什么？", steps: ["S=1、R=0 是置位输入。", "触发器执行置位操作。", "次态 Q+=1。", "输出变为 1 并保持到下一次有效操作。"], answer: "Q+ = 1" },
+    practice: { question: "RS 触发器输入 S=0、R=1，次态是什么？", answer: "Q+=0，执行复位。", analysis: "S=0、R=1 是复位操作；S=1、R=1 才是禁止组合，不能把两者混淆。" },
+  },
+  {
+    id: "cs-ch-9-kp-2", title: "D触发器", chapterId: "cs-ch-9", diagramKey: "flipFlopD",
+    explanation: "D 触发器只有一个数据输入 D，在时钟有效沿到来时把 D 的值送到输出，即 Q+=D。上升沿触发的 D 触发器只在时钟从 0 跳到 1 的瞬间采样；其他时间输出保持。D 触发器结构简单、状态确定，常用于寄存器、移位寄存器和同步电路。",
+    formula: "上升沿：Q+ = D\n其余时间：Q+ = Q",
+    symbols: ["D：数据输入", "CP：时钟", "Q：现态", "Q+：次态", "↑：上升沿"],
+    truthTable: [["CP", "D", "Q+"], ["↑", "0", "0"], ["↑", "1", "1"]],
+    example: { question: "上升沿 D 触发器 Q=0，D=1，时钟上升沿到来后 Q 变为多少？", steps: ["时钟有效沿为上升沿。", "采样输入 D=1。", "Q+=D=1。", "在下一次有效沿之前，Q 保持 1。"], answer: "Q+ = 1" },
+    practice: { question: "上升沿 D 触发器 D=0，时钟上升沿到来后 Q 变为多少？", answer: "Q+=0。", analysis: "D 触发器在有效沿直接采样 D，D 为 0 时次态就是 0。" },
+  },
+  {
+    id: "cs-ch-9-kp-3", title: "JK触发器", chapterId: "cs-ch-9", diagramKey: "flipFlopJK",
+    explanation: "JK 触发器有两个输入 J 和 K，可以完成保持、复位、置位和翻转四种功能。J=0、K=0 时保持；J=0、K=1 时复位；J=1、K=0 时置位；J=1、K=1 时输出翻转，即 Q+=¬Q。因为 J=K=1 不再是禁止状态，所以 JK 触发器比 RS 触发器功能更完整。",
+    formula: "J=0、K=0 → Q+=Q\nJ=0、K=1 → Q+=0\nJ=1、K=0 → Q+=1\nJ=1、K=1 → Q+=¬Q",
+    symbols: ["J、K：控制输入", "Q：现态", "Q+：次态", "翻转：输出变成原来的相反值"],
+    truthTable: [["J", "K", "Q+", "说明"], ["0", "0", "Q", "保持"], ["0", "1", "0", "复位"], ["1", "0", "1", "置位"], ["1", "1", "¬Q", "翻转"]],
+    example: { question: "JK 触发器 Q=0，输入 J=1、K=1，次态是什么？", steps: ["J=1、K=1 为翻转模式。", "次态 Q+=¬Q。", "现态 Q=0，所以次态为 1。", "每来一个有效时钟沿，输出翻转一次。"], answer: "Q+ = 1" },
+    practice: { question: "JK 触发器 Q=1，J=0、K=1，次态是什么？", answer: "Q+=0，执行复位。", analysis: "J=0、K=1 是复位；J=1、K=1 才是翻转，注意区分。" },
+  },
+  {
+    id: "cs-ch-9-kp-6", title: "T触发器与触发器比较", chapterId: "cs-ch-9", diagramKey: "flipFlopT",
+    explanation: "T 触发器只有一个输入 T。T=0 时保持原状态；T=1 时每个有效时钟沿翻转一次，即 Q+=Q⊕T。T 触发器常用于二分频和计数器。比较四种触发器：RS 有禁止状态；D 触发器直接跟随数据输入；JK 功能最全；T 触发器专门做翻转。",
+    formula: "T=0 → Q+=Q\nT=1 → Q+=¬Q\nQ+ = Q ⊕ T",
+    symbols: ["T：翻转控制输入", "Q：现态", "Q+：次态", "⊕：异或"],
+    truthTable: [["T", "Q", "Q+"], ["0", "0", "0"], ["0", "1", "1"], ["1", "0", "1"], ["1", "1", "0"]],
+    example: { question: "T 触发器 Q=0，T=1，时钟有效沿后 Q 变为多少？", steps: ["T=1 表示翻转模式。", "Q+=¬Q。", "Q=0，所以 Q+=1。", "再来一个有效沿又会翻回 0。"], answer: "Q+ = 1" },
+    practice: { question: "T 触发器 Q=1，T=0，次态是什么？", answer: "Q+=1，保持。", analysis: "T=0 时保持；T=1 时才翻转。不要把 T 输入当成直接的数据输入。" },
+  },
+  {
+    id: "cs-ch-9-kp-7", title: "寄存器基本概念与并行寄存器", chapterId: "cs-ch-9", diagramKey: "registerParallel",
+    explanation: "寄存器用来存放一组二进制数据，通常由多个触发器组成。并行输入并行输出寄存器在每个有效时钟沿同时把 D0～D3 送入，并从 Q0～Q3 同时输出。n 位寄存器可以保存 n 位二进制数，常见位宽有 4 位、8 位、16 位和 32 位。",
+    formula: "有效时钟沿：Q_i+ = D_i（i=0～n-1）",
+    symbols: ["D0～D3：并行数据输入", "Q0～Q3：并行数据输出", "CP：时钟", "n 位寄存器：保存 n 位数据"],
+    truthTable: [["CP", "D3D2D1D0", "Q3Q2Q1Q0"], ["↑", "1010", "1010"], ["↑", "0111", "0111"]],
+    example: { question: "4 位并行寄存器时钟上升沿到来前输入 D3D2D1D0=1010，输出 Q 变为多少？", steps: ["并行寄存器在有效沿同时采样 4 位输入。", "D3=1、D2=0、D1=1、D0=0。", "所以 Q3Q2Q1Q0=1010。", "在下一次有效沿前保持这个数据。"], answer: "Q3Q2Q1Q0 = 1010" },
+    practice: { question: "4 位并行寄存器输入 D3D2D1D0=0111，时钟上升沿后输出是什么？", answer: "Q3Q2Q1Q0=0111。", analysis: "并行寄存器同时采样全部输入位，每一位 D_i 对应 Q_i，不会串行移动。" },
+  },
+  {
+    id: "cs-ch-9-kp-8", title: "移位寄存器与寄存器应用", chapterId: "cs-ch-9", diagramKey: "shiftRegister",
+    explanation: "移位寄存器在每个时钟沿把数据向相邻位移动。串行输入串行输出（SISO）一位一位地输入和输出；串行输入并行输出（SIPO）用于串并转换；并行输入串行输出（PISO）用于并串转换。移位方向可以是左移、右移或双向。移位寄存器常用于数据缓冲、延时、串并转换和通信接口。",
+    formula: "左移：Q_i+ = Q_{i-1}（高位方向移动）\n右移：Q_i+ = Q_{i+1}（低位方向移动）",
+    symbols: ["SISO：串入串出", "SIPO：串入并出", "PISO：并入串出", "左移/右移：数据移动方向"],
+    truthTable: [["模式", "功能", "典型应用"], ["SISO", "串行输入、串行输出", "延时、串行缓冲"], ["SIPO", "串行输入、并行输出", "串并转换"], ["PISO", "并行输入、串行输出", "并串转换"]],
+    example: { question: "4 位寄存器内容 1011，向左移一位，空位补 0，结果是什么？", steps: ["左移时各位向高位移动。", "最高位 1 移出丢弃。", "低位补 0。", "新内容为 0110。"], answer: "0110" },
+    practice: { question: "4 位寄存器内容 1011，向右移一位，空位补 0，结果是什么？", answer: "0101。", analysis: "右移时各位向低位移动，最低位 1 移出，最高位补 0，注意左右移方向不要混淆。" },
+  },
+  {
+    id: "cs-ch-9-kp-4", title: "计数器", chapterId: "cs-ch-9", diagramKey: "counterGeneral",
+    explanation: "计数器用来记录时钟脉冲的个数，也用于分频、定时和地址产生。计数器有二进制计数器、十进制计数器、异步计数器、同步计数器和模 N 计数器等。模数 M 表示计数器循环经过 M 个状态；二进制计数器通常按 0、1、2、3……顺序计数，十进制计数器按 0～9 循环。",
+    formula: "模 M 计数器：有 M 个状态，循环计数\n二进制计数器：2^n 个状态\n十进制计数器：10 个状态",
+    symbols: ["M：模数", "CP：计数脉冲", "Q：计数输出", "异步：各级不同步翻转", "同步：各级同时受时钟控制"],
+    truthTable: [["类型", "特点", "常见应用"], ["二进制", "按二进制递增", "计数、分频"], ["十进制", "按 0～9 循环", "数字显示"], ["模 N", "循环 N 个状态", "任意分频"]],
+    example: { question: "3 位二进制计数器最多能表示多少个状态？", steps: ["3 位二进制有 2^3 种组合。", "状态从 000 到 111。", "2^3=8。", "所以最多有 8 个状态。"], answer: "8 个状态" },
+    practice: { question: "模 10 计数器有几个计数状态？", answer: "10 个状态，通常为 0～9。", analysis: "模数表示循环中的状态数，模 10 计数器经过 10 个状态后回到起点。" },
+  },
+  {
+    id: "cs-ch-9-kp-9", title: "二进制与异步计数器", chapterId: "cs-ch-9", diagramKey: "counterAsync",
+    explanation: "3 位二进制计数器按 000、001、010、011、100、101、110、111 循环。异步计数器又叫行波计数器，级与级之间串联触发，后一级以前一级的输出作为时钟，因此各触发器不是同时翻转。异步计数器结构简单，但翻转逐级传递会产生延迟，速度较慢。",
+    formula: "3 位二进制：000 → 001 → … → 111 → 000\n异步：逐级触发，存在传输延迟",
+    symbols: ["Q2 Q1 Q0：三位输出", "CP：计数脉冲", "行波：进位逐级传递", "延迟：各级翻转不同时"],
+    truthTable: [["CP", "Q2 Q1 Q0"], ["0", "000"], ["1", "001"], ["2", "010"], ["3", "011"], ["4", "100"], ["5", "101"], ["6", "110"], ["7", "111"]],
+    example: { question: "3 位异步二进制计数器初始为 000，经过 5 个计数脉冲后状态是什么？", steps: ["每次有效沿按二进制加 1。", "0→1→2→3→4→5。", "5 的二进制是 101。", "所以输出为 101。"], answer: "101" },
+    practice: { question: "3 位异步计数器从 000 开始，经过 7 个脉冲后状态是什么？", answer: "111。", analysis: "3 位二进制计数到 7 为 111；第 8 个脉冲后回到 000。" },
+  },
+  {
+    id: "cs-ch-9-kp-10", title: "同步与十进制计数器", chapterId: "cs-ch-9", diagramKey: "counterSync",
+    explanation: "同步计数器的所有触发器共用同一个时钟，在同一个时钟沿同时翻转，所以速度快、输出整齐。十进制计数器通常采用 8421 BCD 码，状态为 0000～1001；计到 1001 后，下一个时钟沿回到 0000。十进制计数器常用于数字钟、频率计和显示电路。",
+    formula: "同步：所有触发器共用 CP\n8421 BCD：0000～1001 表示 0～9\n十进制计数：9 后回到 0",
+    symbols: ["CP：公共时钟", "Q3～Q0：8421 BCD 输出", "BCD：用 4 位二进制表示十进制数字", "同步：同时翻转"],
+    truthTable: [["CP", "Q3 Q2 Q1 Q0"], ["0", "0000"], ["1", "0001"], ["2", "0010"], ["3", "0011"], ["4", "0100"], ["5", "0101"], ["6", "0110"], ["7", "0111"], ["8", "1000"], ["9", "1001"]],
+    example: { question: "十进制计数器当前为 1001，下一个时钟脉冲后状态是什么？", steps: ["1001 表示十进制 9。", "十进制计数到 9 后回到 0。", "所以下一个状态是 0000。", "这就是模 10 循环。"], answer: "0000" },
+    practice: { question: "十进制计数器输入时钟 20 kHz，输出频率是多少？", answer: "输出频率为 20 kHz/10=2 kHz。", analysis: "十进制计数器每 10 个输入脉冲完成一次循环，因此输出频率是输入频率的 1/10。" },
+  },
+  {
+    id: "cs-ch-9-kp-11", title: "模N计数器与计数时序图", chapterId: "cs-ch-9", diagramKey: "counterModN",
+    explanation: "模 N 计数器循环经过 N 个状态，通常从 0 计到 N-1，再回到 0。实现时可以用二进制计数器加反馈清零，或者检测特定状态后复位。计数时序图把时钟和各位输出按时间顺序画出来，帮助检查每个时钟沿后的状态变化。模 N 计数器也用于得到输入时钟的 1/N 分频。",
+    formula: "模 N：0 → 1 → … → N-1 → 0\n反馈清零：检测到状态 N 时复位\n输出频率 = 输入频率 / N",
+    symbols: ["N：模数", "Q：计数输出", "反馈清零：检测到终态后复位", "时序图：按时间排列的波形"],
+    truthTable: [["CP", "Q2 Q1 Q0（模5）"], ["0", "000"], ["1", "001"], ["2", "010"], ["3", "011"], ["4", "100"], ["5", "000"]],
+    example: { question: "模 5 计数器从 000 开始，经过 5 个脉冲后状态是什么？", steps: ["模 5 计数器状态为 0、1、2、3、4。", "第 5 个脉冲后回到 0。", "0 的 3 位二进制是 000。", "输出为 000。"], answer: "000" },
+    practice: { question: "模 8 计数器输入时钟 8 kHz，输出频率是多少？", answer: "输出频率为 8 kHz/8=1 kHz。", analysis: "模 N 计数器每 N 个输入脉冲循环一次，所以输出完成一次循环的频率是输入频率的 1/N。" },
+  },
 ];
 function defaultElectronicLesson(kpId) { return DEFAULT_ELECTRONIC_LESSONS.find(x => x.id === kpId) || null; }
-const ALLOWED_LESSON_DIAGRAMS = ["", "circuit", "seriesParallel", "kcl", "kvl", "node", "mesh", "superposition", "thevenin", "semiconductor", "intrinsic", "carrier", "doping", "pnFormation", "pnBias", "diodeStructure", "diodeIV", "diodeApplication", "rectifier", "zenerClamp", "transistorStructure", "transistorCurrent", "transistorRegions", "amplifierQ", "bias", "commonEmitter", "commonCollector", "commonBase", "amplifierCompare", "dcAcPath", "distortion", "opAmpStructure", "opAmpIdeal", "virtualShort", "proportional", "summing", "integrator", "feedbackBasic", "feedbackTypes", "negativeFeedback", "numberBases", "digitalSignal", "binaryAdd", "twosComplement", "logicGates", "logicLaws", "karnaugh", "logicConvert", "combDesign", "combAnalysis", "encoderDecoder", "priorityEncoder", "decoder3to8", "sevenSeg", "mux4to1", "mux8to1", "demux", "muxFunction"];
+const ALLOWED_LESSON_DIAGRAMS = ["", "circuit", "seriesParallel", "kcl", "kvl", "node", "mesh", "superposition", "thevenin", "semiconductor", "intrinsic", "carrier", "doping", "pnFormation", "pnBias", "diodeStructure", "diodeIV", "diodeApplication", "rectifier", "zenerClamp", "transistorStructure", "transistorCurrent", "transistorRegions", "amplifierQ", "bias", "commonEmitter", "commonCollector", "commonBase", "amplifierCompare", "dcAcPath", "distortion", "opAmpStructure", "opAmpIdeal", "virtualShort", "proportional", "summing", "integrator", "feedbackBasic", "feedbackTypes", "negativeFeedback", "numberBases", "digitalSignal", "binaryAdd", "twosComplement", "logicGates", "logicLaws", "karnaugh", "logicConvert", "combDesign", "combAnalysis", "encoderDecoder", "priorityEncoder", "decoder3to8", "sevenSeg", "mux4to1", "mux8to1", "demux", "muxFunction", "sequentialBasic", "flipFlopRS", "flipFlopD", "flipFlopJK", "flipFlopT", "registerParallel", "shiftRegister", "counterGeneral", "counterAsync", "counterSync", "counterModN", "timingDiagram"];
 function isElectronicLessonShape(x) {
   if (!x || typeof x !== "object" || Array.isArray(x)) return false;
   if (typeof x.id !== "string" || !x.id) return false;
@@ -1611,6 +1710,14 @@ function ensureElectronicCourseKps() {
     }
     const order = ["组合逻辑电路特点与设计", "组合逻辑分析", "编码器与译码器", "二进制编码器与优先编码器", "二进制译码器与3线-8线译码器", "七段数码显示译码器", "数据选择器", "4选1与8选1数据选择器", "数据分配器", "用数据选择器实现逻辑函数"], ordered = order.map(n => c8.kps.find(k => k.name === n)).filter(Boolean), extras = c8.kps.filter(k => !ordered.includes(k));
     if (JSON.stringify(c8.kps.map(k => k.name)) !== JSON.stringify([...ordered, ...extras].map(k => k.name))) { c8.kps = [...ordered, ...extras]; changed = true; }
+  }
+  const c9 = tree.chapters.find(x => x.id === "cs-ch-9" || x.name === "时序逻辑电路");
+  if (c9) {
+    for (const [id, name, difficulty, importance, minutes, tags] of [["cs-ch-9-kp-5", "时序逻辑基础与时钟", "easy", "key", 20, ["时序基础"]], ["cs-ch-9-kp-6", "T触发器与触发器比较", "medium", "key", 25, ["T触发器"]], ["cs-ch-9-kp-7", "寄存器基本概念与并行寄存器", "medium", "key", 25, ["寄存器"]], ["cs-ch-9-kp-8", "移位寄存器与寄存器应用", "medium", "key", 25, ["移位寄存器"]], ["cs-ch-9-kp-9", "二进制与异步计数器", "medium", "key", 25, ["异步计数"]], ["cs-ch-9-kp-10", "同步与十进制计数器", "medium", "key", 25, ["同步计数"]], ["cs-ch-9-kp-11", "模N计数器与计数时序图", "medium", "key", 25, ["模N"]]]) {
+      if (!c9.kps.some(k => k.name === name)) { c9.kps.push({ id, name, difficulty, importance, estimatedMin: minutes, tags, prereq: [], zeroBased: false, createdAt: Date.now() }); changed = true; }
+    }
+    const order = ["时序逻辑基础与时钟", "RS触发器", "D触发器", "JK触发器", "T触发器与触发器比较", "寄存器基本概念与并行寄存器", "移位寄存器与寄存器应用", "计数器", "二进制与异步计数器", "同步与十进制计数器", "模N计数器与计数时序图"], ordered = order.map(n => c9.kps.find(k => k.name === n)).filter(Boolean), extras = c9.kps.filter(k => !ordered.includes(k));
+    if (JSON.stringify(c9.kps.map(k => k.name)) !== JSON.stringify([...ordered, ...extras].map(k => k.name))) { c9.kps = [...ordered, ...extras]; changed = true; }
   }
   if (changed) saveKnowledgeTree("cs", tree); return changed;
 }
@@ -4213,6 +4320,18 @@ function lessonDiagram(key) {
   if (key === "mux8to1") return '<svg viewBox="0 0 560 180" role="img" aria-label="8选1数据选择器示意图"><polygon points="180,30 340,90 180,150" fill="none" stroke="currentColor" stroke-width="2"/><text x="205" y="95" font-size="13">8选1 MUX</text><text x="20" y="50" font-size="12">I0～I7</text><text x="20" y="90" font-size="12">S2 S1 S0</text><text x="390" y="95" font-size="13">Y</text></svg>';
   if (key === "demux") return '<svg viewBox="0 0 560 180" role="img" aria-label="数据分配器示意图"><polygon points="340,90 180,30 180,150" fill="none" stroke="currentColor" stroke-width="2"/><text x="195" y="95" font-size="13">DEMUX</text><text x="390" y="90" font-size="13">D</text><text x="20" y="50" font-size="12">Y0～Y3</text><text x="20" y="90" font-size="12">S1 S0</text></svg>';
   if (key === "muxFunction") return '<svg viewBox="0 0 560 180" role="img" aria-label="用数据选择器实现逻辑函数示意图"><polygon points="190,40 330,85 190,130" fill="none" stroke="currentColor" stroke-width="2"/><text x="20" y="55" font-size="12">D0=0</text><text x="20" y="85" font-size="12">D1=1</text><text x="20" y="115" font-size="12">D2=1</text><text x="20" y="145" font-size="12">D3=0</text><text x="380" y="90" font-size="13">F</text><text x="215" y="90" font-size="13">4选1</text></svg>';
+  if (key === "sequentialBasic") return '<svg viewBox="0 0 560 180" role="img" aria-label="时序逻辑基本结构示意图"><rect x="180" y="40" width="180" height="60" rx="8" fill="none" stroke="currentColor" stroke-width="2"/><rect x="180" y="115" width="180" height="40" rx="8" fill="none" stroke="currentColor" stroke-width="2"/><text x="235" y="75" font-size="14">组合逻辑</text><text x="225" y="142" font-size="14">存储状态</text><line x1="270" y1="100" x2="270" y2="115" stroke="currentColor" stroke-width="2"/><text x="380" y="75" font-size="13">输出</text><text x="40" y="75" font-size="13">输入</text><text x="400" y="142" font-size="13">时钟</text></svg>';
+  if (key === "flipFlopRS") return '<svg viewBox="0 0 520 180" role="img" aria-label="RS触发器示意图"><rect x="180" y="40" width="180" height="90" rx="8" fill="none" stroke="currentColor" stroke-width="2"/><text x="215" y="78" font-size="15">RS 触发器</text><text x="90" y="70" font-size="14">S</text><text x="90" y="115" font-size="14">R</text><text x="390" y="85" font-size="14">Q</text><line x1="130" y1="65" x2="180" y2="65" stroke="currentColor" stroke-width="2"/><line x1="130" y1="110" x2="180" y2="110" stroke="currentColor" stroke-width="2"/><line x1="360" y1="85" x2="380" y2="85" stroke="currentColor" stroke-width="2"/></svg>';
+  if (key === "flipFlopD") return '<svg viewBox="0 0 520 180" role="img" aria-label="D触发器示意图"><rect x="180" y="40" width="180" height="90" rx="8" fill="none" stroke="currentColor" stroke-width="2"/><text x="220" y="78" font-size="15">D 触发器</text><text x="90" y="70" font-size="14">D</text><text x="80" y="120" font-size="14">CP ↑</text><text x="390" y="85" font-size="14">Q</text><line x1="130" y1="65" x2="180" y2="65" stroke="currentColor" stroke-width="2"/><line x1="140" y1="115" x2="180" y2="115" stroke="currentColor" stroke-width="2"/><line x1="360" y1="85" x2="380" y2="85" stroke="currentColor" stroke-width="2"/></svg>';
+  if (key === "flipFlopJK") return '<svg viewBox="0 0 520 180" role="img" aria-label="JK触发器示意图"><rect x="180" y="40" width="180" height="90" rx="8" fill="none" stroke="currentColor" stroke-width="2"/><text x="220" y="78" font-size="15">JK 触发器</text><text x="90" y="70" font-size="14">J</text><text x="90" y="115" font-size="14">K</text><text x="390" y="85" font-size="14">Q</text><line x1="130" y1="65" x2="180" y2="65" stroke="currentColor" stroke-width="2"/><line x1="130" y1="110" x2="180" y2="110" stroke="currentColor" stroke-width="2"/><line x1="360" y1="85" x2="380" y2="85" stroke="currentColor" stroke-width="2"/></svg>';
+  if (key === "flipFlopT") return '<svg viewBox="0 0 520 180" role="img" aria-label="T触发器示意图"><rect x="180" y="40" width="180" height="90" rx="8" fill="none" stroke="currentColor" stroke-width="2"/><text x="220" y="78" font-size="15">T 触发器</text><text x="90" y="70" font-size="14">T</text><text x="80" y="120" font-size="14">CP</text><text x="390" y="85" font-size="14">Q</text><line x1="130" y1="65" x2="180" y2="65" stroke="currentColor" stroke-width="2"/><line x1="140" y1="115" x2="180" y2="115" stroke="currentColor" stroke-width="2"/><line x1="360" y1="85" x2="380" y2="85" stroke="currentColor" stroke-width="2"/></svg>';
+  if (key === "registerParallel") return '<svg viewBox="0 0 620 180" role="img" aria-label="并行寄存器示意图"><rect x="200" y="40" width="220" height="90" rx="8" fill="none" stroke="currentColor" stroke-width="2"/><text x="260" y="78" font-size="15">4 位寄存器</text><text x="30" y="60" font-size="13">D3 D2 D1 D0</text><text x="460" y="60" font-size="13">Q3 Q2 Q1 Q0</text><line x1="145" y1="55" x2="200" y2="75" stroke="currentColor" stroke-width="2"/><line x1="420" y1="75" x2="455" y2="55" stroke="currentColor" stroke-width="2"/><text x="270" y="110" font-size="12">CP</text></svg>';
+  if (key === "shiftRegister") return '<svg viewBox="0 0 620 180" role="img" aria-label="移位寄存器示意图"><rect x="80" y="55" width="70" height="60" rx="6" fill="none" stroke="currentColor" stroke-width="2"/><rect x="200" y="55" width="70" height="60" rx="6" fill="none" stroke="currentColor" stroke-width="2"/><rect x="320" y="55" width="70" height="60" rx="6" fill="none" stroke="currentColor" stroke-width="2"/><rect x="440" y="55" width="70" height="60" rx="6" fill="none" stroke="currentColor" stroke-width="2"/><text x="110" y="90" font-size="12">Q0</text><text x="230" y="90" font-size="12">Q1</text><text x="350" y="90" font-size="12">Q2</text><text x="470" y="90" font-size="12">Q3</text><line x1="150" y1="85" x2="200" y2="85" stroke="currentColor" stroke-width="2"/><line x1="270" y1="85" x2="320" y2="85" stroke="currentColor" stroke-width="2"/><line x1="390" y1="85" x2="440" y2="85" stroke="currentColor" stroke-width="2"/><text x="180" y="145" font-size="12">每个时钟沿数据向右移动一位</text></svg>';
+  if (key === "counterGeneral") return '<svg viewBox="0 0 520 180" role="img" aria-label="计数器示意图"><rect x="180" y="45" width="180" height="90" rx="8" fill="none" stroke="currentColor" stroke-width="2"/><text x="220" y="80" font-size="15">计数器</text><text x="80" y="95" font-size="14">CP</text><text x="390" y="90" font-size="14">Q</text><line x1="110" y1="90" x2="180" y2="90" stroke="currentColor" stroke-width="2"/><line x1="360" y1="90" x2="390" y2="90" stroke="currentColor" stroke-width="2"/><text x="190" y="155" font-size="12">每来一个时钟沿计数一次</text></svg>';
+  if (key === "counterAsync") return '<svg viewBox="0 0 620 180" role="img" aria-label="异步计数器示意图"><rect x="80" y="50" width="90" height="70" rx="6" fill="none" stroke="currentColor" stroke-width="2"/><rect x="230" y="50" width="90" height="70" rx="6" fill="none" stroke="currentColor" stroke-width="2"/><rect x="380" y="50" width="90" height="70" rx="6" fill="none" stroke="currentColor" stroke-width="2"/><text x="100" y="90" font-size="13">FF0</text><text x="250" y="90" font-size="13">FF1</text><text x="400" y="90" font-size="13">FF2</text><line x1="170" y1="85" x2="230" y2="85" stroke="currentColor" stroke-width="2"/><line x1="320" y1="85" x2="380" y2="85" stroke="currentColor" stroke-width="2"/><text x="30" y="90" font-size="13">CP</text><text x="480" y="90" font-size="13">Q</text></svg>';
+  if (key === "counterSync") return '<svg viewBox="0 0 620 180" role="img" aria-label="同步计数器示意图"><rect x="80" y="50" width="90" height="70" rx="6" fill="none" stroke="currentColor" stroke-width="2"/><rect x="230" y="50" width="90" height="70" rx="6" fill="none" stroke="currentColor" stroke-width="2"/><rect x="380" y="50" width="90" height="70" rx="6" fill="none" stroke="currentColor" stroke-width="2"/><text x="100" y="90" font-size="13">FF0</text><text x="250" y="90" font-size="13">FF1</text><text x="400" y="90" font-size="13">FF2</text><line x1="275" y1="150" x2="275" y2="135" stroke="currentColor" stroke-width="2"/><line x1="125" y1="150" x2="425" y2="150" stroke="currentColor" stroke-width="2"/><text x="30" y="155" font-size="13">公共 CP</text></svg>';
+  if (key === "counterModN") return '<svg viewBox="0 0 560 180" role="img" aria-label="模N计数器示意图"><circle cx="170" cy="90" r="45" fill="none" stroke="currentColor" stroke-width="2"/><text x="145" y="95" font-size="14">0～N-1</text><path d="M215 90 Q280 30 345 90" fill="none" stroke="currentColor" stroke-width="2"/><path d="M345 90 Q280 150 215 90" fill="none" stroke="currentColor" stroke-width="2"/><text x="250" y="35" font-size="12">计数循环</text><text x="380" y="95" font-size="14">回到 0</text></svg>';
+  if (key === "timingDiagram") return '<svg viewBox="0 0 620 190" role="img" aria-label="计数时序图示意图"><text x="20" y="35" font-size="13">CP</text><polyline points="70,35 110,35 110,65 170,65 170,35 230,35 230,65 290,65 290,35 350,35 350,65 410,65 410,35" fill="none" stroke="currentColor" stroke-width="2"/><text x="20" y="105" font-size="13">Q</text><polyline points="70,105 230,105 230,135 350,135 350,105 410,105" fill="none" stroke="currentColor" stroke-width="2"/><line x1="100" y1="30" x2="100" y2="150" stroke="currentColor" stroke-width="1" stroke-dasharray="4 4"/><line x1="220" y1="30" x2="220" y2="150" stroke="currentColor" stroke-width="1" stroke-dasharray="4 4"/><text x="90" y="170" font-size="12">↑</text><text x="210" y="170" font-size="12">↑</text></svg>';
   return "";
 }
 function sheetElectronicLesson(kpId) {

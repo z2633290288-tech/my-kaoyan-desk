@@ -141,6 +141,9 @@ jobs:
       - name: Phase 5 electronic combinational lesson tests
         env: { PLAYWRIGHT_CHANNEL: chrome }
         run: node tests/phase5-electronic-combinational-lessons.test.mjs
+      - name: Phase 5 electronic sequential lesson tests
+        env: { PLAYWRIGHT_CHANNEL: chrome }
+        run: node tests/phase5-electronic-sequential-lessons.test.mjs
   rust:
     runs-on: ubuntu-latest
     timeout-minutes: 30

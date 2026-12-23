@@ -31,7 +31,7 @@ await page.waitForTimeout(350);
 await page.evaluate(() => { const q = document.querySelector(".quote"); if (q) q.click(); });
 await page.waitForTimeout(500);
 await page.evaluate(async () => { saveS({ mode: "zsb", examDate: "", major: "电子信息工程" }); applyMode("zsb"); await DB.flush(); ui.view = "electronic"; render(); });
-assert.equal(await page.evaluate(() => DB.all("electronicLessons").length), 63);
+assert.equal(await page.evaluate(() => DB.all("electronicLessons").length), 74);
 await page.locator('[data-act="ecOpenLesson"][data-k="cs-ch-1-kp-1"]').click();
 let sheet = await page.locator(".sheet").textContent();
 assert.match(sheet, /电压与电流/);
@@ -66,8 +66,7 @@ assert.equal(await page.evaluate(() => knowledgeTree("cs").chapters.find(c => c.
 
 await page.locator("#ecLessonChapter").selectOption("cs-ch-9");
 await page.waitForTimeout(80);
-assert.match(await page.locator(".sheet").textContent(), /RS触发器/);
-assert.match(await page.locator(".sheet").textContent(), /这个知识点的教学内容将在后续阶段补充/);
+assert.match(await page.locator(".sheet").textContent(), /时序逻辑基础与时钟/);
 await page.locator("#ecLessonChapter").selectOption("cs-ch-1");
 await page.waitForTimeout(80);
 await page.locator('[data-act="close"]').first().click();
@@ -83,7 +82,7 @@ const backup = await page.evaluate(() => {
   const parsed = validateBackup({ app: "kaoyan-desk", version: 1, exportedAt: new Date().toISOString(), docs, photos: [] });
   return { lessons: docs.electronicLessons.length, parsed: parsed.records.length };
 });
-assert.equal(backup.lessons, 63);
+assert.equal(backup.lessons, 74);
 assert.ok(backup.parsed >= 5);
 
 await page.reload();

@@ -36,7 +36,7 @@ const content = await page.evaluate(() => {
   return { order: c.kps.map(k => k.name), count: DB.all("electronicLessons").length, lessons: c.kps.map(k => { const x = electronicLesson(k.id); return { title: x.title, valid: isElectronicLessonValid(x, k.id), answer: x.practice.answer }; }) };
 });
 assert.deepEqual(content.order, ["运算放大器结构与符号", "理想运放", "虚短与虚断", "比例运算", "加减运算", "积分与微分", "反馈的基本概念", "反馈类型识别", "负反馈对放大电路的影响"]);
-assert.equal(content.count, 63);
+assert.equal(content.count, 74);
 assert.ok(content.lessons.every(x => x.valid));
 assert.match(content.lessons[0].answer, /10 V/);
 assert.match(content.lessons[1].answer, /0 V/);

@@ -36,7 +36,7 @@ const content = await page.evaluate(() => {
   return { order: c.kps.map(k => k.name), count: DB.all("electronicLessons").length, lessons: c.kps.map(k => { const x = electronicLesson(k.id); return { title: x.title, valid: isElectronicLessonValid(x, k.id), answer: x.practice.answer, table: Array.isArray(x.truthTable) }; }) };
 });
 assert.deepEqual(content.order, ["组合逻辑电路特点与设计", "组合逻辑分析", "编码器与译码器", "二进制编码器与优先编码器", "二进制译码器与3线-8线译码器", "七段数码显示译码器", "数据选择器", "4选1与8选1数据选择器", "数据分配器", "用数据选择器实现逻辑函数"]);
-assert.equal(content.count, 63);
+assert.equal(content.count, 74);
 assert.ok(content.lessons.every(x => x.valid && x.table));
 assert.match(content.lessons[0].answer, /先列真值表/);
 assert.match(content.lessons[1].answer, /Y=0/);
