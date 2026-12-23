@@ -800,6 +800,7 @@ function isRecordFieldTypeSafe(col, obj) {
     return true;
   }
   if (col === "electronicLessons") return isElectronicLessonShape(obj);
+  if (col === "questions") return isQuestionRecordValid(obj);
   if (col === "progress") {
     if (obj.status !== undefined && !(Number.isInteger(obj.status) && obj.status >= 0 && obj.status <= 3)) return false;
     if (obj.stage !== undefined && !(Number.isInteger(obj.stage) && obj.stage >= 0 && obj.stage <= 12)) return false;
@@ -2347,7 +2348,7 @@ const VIEWS = [
   ["home","总览"],["focus","专注"],["today","今日"],["progress","进度"],["kb","知识库"],["knowledge","知识体系"],["electronic","电子技术基础"],["qbank","题库"],["mistakes","错题本"],["report","周报"],["stats","统计"],["plan","规划"],["exams","套卷"],["materials","资料"],["graph","图谱"],["school","院校"],["summary","总结"],["examMode","考试模式"],["setup","设置"],["notices","通知"],
 ];
 const VIEW_KEYS = VIEWS.map(v => v[0]);
-const ui = { view: "home", kbSubj: "math", kbFilter: "all", kbQuery: "", open: new Set(), ksOpen: new Set(["math", "eng", "pol", "cs"]), ksQuery: "", ksStatusFilter: "all", ksMasteryFilter: "all", ecClosed: new Set(), ecQuery: "", ecShowPractice: new Set(), mf: { subj: "all", state: "open", reason: "all", chapter: "all", kp: "all", mastery: "all" }, examSubj: "math", draft: null, sheet: null, confirm: null, taskFilter: { state: "all", subj: "all" }, matTab: "materials", noteQuery: "", notifFilter: "all", reportPeriod: "week", repDay: "", repMonth: "", qbankTab: "bank", qf: { subj: "all", chapter: "all", difficulty: "all", type: "all", query: "" }, qwFilter: "open", qwSubj: "all", qwChapter: "all", qwQuery: "", qfavoriteQuery: "", qrevSubj: "all", qrevFrom: "", qrevTo: "", cf: { subj: "all", chapter: "all", kind: "all", mastery: "all", query: "" }, cardFlip: new Set(), cardRun: null, cHisSubj: "all", cHisFrom: "", cHisTo: "", cHisLimit: 100, cardRandomId: "", quizResultId: "", quizConfirm: false };
+const ui = { view: "home", kbSubj: "math", kbFilter: "all", kbQuery: "", open: new Set(), ksOpen: new Set(["math", "eng", "pol", "cs"]), ksQuery: "", ksStatusFilter: "all", ksMasteryFilter: "all", ecClosed: new Set(), ecQuery: "", ecShowPractice: new Set(), mf: { subj: "all", state: "open", reason: "all", chapter: "all", kp: "all", mastery: "all" }, examSubj: "math", draft: null, sheet: null, confirm: null, taskFilter: { state: "all", subj: "all" }, matTab: "materials", noteQuery: "", notifFilter: "all", reportPeriod: "week", repDay: "", repMonth: "", qbankTab: "bank", qf: { subj: "all", chapter: "all", difficulty: "all", type: "all", query: "" }, ef: { module: "all", chapter: "all", kpId: "all", type: "all", difficulty: "all", importance: "all", query: "" }, qwFilter: "open", qwSubj: "all", qwChapter: "all", qwQuery: "", qfavoriteQuery: "", qrevSubj: "all", qrevFrom: "", qrevTo: "", cf: { subj: "all", chapter: "all", kind: "all", mastery: "all", query: "" }, cardFlip: new Set(), cardRun: null, cHisSubj: "all", cHisFrom: "", cHisTo: "", cHisLimit: 100, cardRandomId: "", quizResultId: "", quizConfirm: false };
 const ALIAS = { todo: "today", review: "today" };
 function go(v) { v = ALIAS[v] || v; if (!VIEW_KEYS.includes(v) && v !== "more") v = "home"; ui.view = v; try { if (location.hash !== "#" + v) history.replaceState(null, "", "#" + v); } catch (e) {} render(); window.scrollTo(0, 0); }
 window.addEventListener("hashchange", () => { let h = location.hash.slice(1); h = ALIAS[h] || h; if (h && h !== ui.view) { ui.view = VIEW_KEYS.includes(h) || h === "more" ? h : "home"; render(); window.scrollTo(0, 0); } });
@@ -2814,6 +2815,19 @@ function vNotices() {
 const QTYPES = [["single", "单选题"], ["multi", "多选题"], ["judge", "判断题"], ["fill", "填空题"], ["calc", "计算题"], ["short", "简答题"]];
 const QDIFFS = [["basic", "基础"], ["medium", "提高"], ["hard", "困难"]];
 const QMODES = [["sequence", "顺序刷题"], ["random", "随机刷题"], ["chapter", "章节刷题"], ["special", "专项刷题"], ["wrong", "错题刷题"], ["unmastered", "只练未掌握"], ["favorite", "收藏题刷题"]];
+const EC_MODULES = [
+  ["ec1", "电路基础与直流电路分析"],
+  ["ec2", "半导体与二极管"],
+  ["ec3", "三极管与模拟电子技术"],
+  ["ec4", "运算放大器与反馈电路"],
+  ["ec5", "数字电子技术基础"],
+  ["ec6", "组合逻辑电路"],
+  ["ec7", "时序逻辑电路与触发器"],
+  ["ec8", "电子技术综合题"],
+];
+const EC_IMPORTANCE = [["normal", "普通"], ["key", "重点"], ["hf", "高频"]];
+const ecModuleName = k => (EC_MODULES.find(x => x[0] === k) || ["", "电子技术综合题"])[1];
+const ecImportanceName = k => (EC_IMPORTANCE.find(x => x[0] === k) || ["", "普通"])[1];
 const QREV_INTERVALS = [1, 3, 7, 15, 30];
 const QREV_NAMES = ["完全不会", "模糊", "基本掌握", "已经掌握"];
 const CARD_KINDS = [["formula", "公式"], ["concept", "概念"], ["definition", "定义"], ["pitfall", "易错点"]];
@@ -2851,6 +2865,56 @@ function answerDisplay(q) {
   }
   if (q.type === "judge") return judgeValue(q.answer) || q.answer || "";
   return q.answer || "";
+}
+function buildAnswerData(type, answer) {
+  const s = String(answer == null ? "" : answer);
+  if (type === "single") return { kind: "single", letters: answerLetters(s).slice(0, 1) };
+  if (type === "multi") return { kind: "multi", letters: answerLetters(s) };
+  if (type === "judge") return { kind: "judge", value: judgeValue(s) || s };
+  if (type === "fill" || type === "calc") return { kind: type, accepted: s.split(/[|\n]/).map(x => x.trim()).filter(Boolean) };
+  if (type === "short") return { kind: "short", reference: s };
+  return { kind: type, reference: s };
+}
+function csKpInfo(kpId) {
+  for (const c of (knowledgeTree("cs").chapters || [])) for (const k of (c.kps || [])) if (k.id === kpId) return { chapter: c.name, kp: k.name };
+  return null;
+}
+function isElectronicAnswerDataValid(type, ad) {
+  if (!ad || typeof ad !== "object" || Array.isArray(ad) || ad.kind !== type) return false;
+  if (type === "single" || type === "multi") return typeof ad.letters === "string" && /^[A-Z]+$/.test(ad.letters) && (type === "multi" || ad.letters.length === 1);
+  if (type === "judge") return ad.value === "正确" || ad.value === "错误";
+  if (type === "fill" || type === "calc") return Array.isArray(ad.accepted) && ad.accepted.length > 0 && ad.accepted.every(x => typeof x === "string" && x.trim());
+  if (type === "short") return typeof ad.reference === "string" && ad.reference.trim().length > 0;
+  return false;
+}
+function isElectronicQuestionValid(q) {
+  if (!q || typeof q !== "object" || Array.isArray(q)) return false;
+  if (!EC_MODULES.some(x => x[0] === q.module) || q.subj !== "cs") return false;
+  if (typeof q.chapter !== "string" || !q.chapter.trim() || typeof q.kpId !== "string" || !q.kpId.trim() || typeof q.kp !== "string" || !q.kp.trim()) return false;
+  if (!QDIFFS.some(x => x[0] === q.difficulty) || !EC_IMPORTANCE.some(x => x[0] === q.importance)) return false;
+  if (typeof q.stem !== "string" || !q.stem.trim() || typeof q.answer !== "string" || !q.answer.trim()) return false;
+  if (typeof q.analysis !== "string" || !q.analysis.trim() || typeof q.commonError !== "string" || !q.commonError.trim()) return false;
+  if (!Array.isArray(q.options) || q.options.some(x => typeof x !== "string")) return false;
+  if (!isElectronicAnswerDataValid(q.type, q.answerData)) return false;
+  if (q.type === "single" || q.type === "multi") {
+    if (q.options.length < 2) return false;
+    const letters = answerLetters(q.answer);
+    if (!letters || (q.type === "single" && letters.length !== 1)) return false;
+    if (letters.split("").some(l => l.charCodeAt(0) - 65 >= q.options.length)) return false;
+  }
+  if (q.type === "judge" && !judgeValue(q.answer)) return false;
+  if (q.type === "calc") {
+    if (typeof q.formula !== "string" || !q.formula.trim()) return false;
+    if (!Array.isArray(q.steps) || !q.steps.length || q.steps.some(x => typeof x !== "string" || !x.trim())) return false;
+  }
+  return true;
+}
+function isQuestionRecordValid(q) {
+  if (!q || typeof q !== "object" || Array.isArray(q)) return false;
+  if (typeof q.id !== "string" || !q.id || typeof q.stem !== "string" || !q.stem.trim()) return false;
+  if (!SUBJ[q.subj] || !QTYPES.some(x => x[0] === q.type) || typeof q.answer !== "string" || !q.answer.trim()) return false;
+  if (q.module) return isElectronicQuestionValid(q);
+  return true;
 }
 function qChaptersFor(subj) {
   const set = new Set();
@@ -3044,29 +3108,36 @@ function submitQuiz(s) {
   DB.put("quiz", s); ui.quizResultId = s.id; ui.quizConfirm = false;
 }
 function sheetQuestion(q) {
-  q = q || { id: "", subj: S().favSubj || "math", type: "single", chapter: "", kp: "", difficulty: "basic", stem: "", options: [], answer: "", analysis: "", source: "自编题" };
+  const isEc = ui.qbankTab === "electronic";
+  q = q || { id: "", subj: isEc ? "cs" : (S().favSubj || "math"), module: isEc && ui.ef.module !== "all" ? ui.ef.module : "", type: "single", chapter: isEc && ui.ef.chapter !== "all" ? ui.ef.chapter : "", kp: "", kpId: isEc && ui.ef.kpId !== "all" ? ui.ef.kpId : "", difficulty: "basic", importance: "normal", stem: "", options: [], answer: "", analysis: "", formula: "", steps: [], commonError: "", source: isEc ? "电子技术基础参考练习（非官方）" : "自编题" };
   const subj = SUBJ[q.subj] ? q.subj : "math";
   openSheet(sheetHead(q.id ? "编辑题目" : "添加题目") + '<div class="form">' +
     '<div class="grid g2" style="gap:10px"><label class="f"><span>科目</span><select id="qSubj">' + SK.map(s => '<option value="' + s + '"' + (subj === s ? " selected" : "") + ">" + SUBJ[s].name + "</option>").join("") + '</select></label>' +
     '<label class="f"><span>题型</span><select id="qType">' + QTYPES.map(([k, n]) => '<option value="' + k + '"' + (q.type === k ? " selected" : "") + ">" + n + "</option>").join("") + '</select></label>' +
+    '<label class="f"><span>电子题库模块</span><select id="qModule"><option value="">未归入电子模块</option>' + EC_MODULES.map(([k, n]) => '<option value="' + k + '"' + (q.module === k ? " selected" : "") + ">" + n + "</option>").join("") + '</select></label>' +
     '<label class="f"><span>章节</span><input id="qChapter" list="qChapterList" value="' + esc(q.chapter || "") + '"></label>' +
     '<label class="f"><span>知识点</span><input id="qKp" value="' + esc(q.kp || "") + '"></label>' +
+    '<label class="f"><span>关联电子知识点</span><select id="qKpId"><option value="">未关联知识点</option>' + qElectronicKps().map(x => '<option value="' + esc(x.id) + '"' + (q.kpId === x.id ? " selected" : "") + ">" + esc(x.name) + "</option>").join("") + '</select></label>' +
     '<label class="f"><span>难度</span><select id="qDifficulty">' + QDIFFS.map(([k, n]) => '<option value="' + k + '"' + (q.difficulty === k ? " selected" : "") + ">" + n + "</option>").join("") + '</select></label>' +
+    '<label class="f"><span>重要程度</span><select id="qImportance">' + EC_IMPORTANCE.map(([k, n]) => '<option value="' + k + '"' + (q.importance === k ? " selected" : "") + ">" + n + "</option>").join("") + '</select></label>' +
     '<label class="f"><span>来源</span><input id="qSource" value="' + esc(q.source || "") + '"></label></div>' +
     '<datalist id="qChapterList">' + qChaptersFor(subj).map(c => '<option value="' + esc(c) + '">').join("") + '</datalist>' +
     '<label class="f"><span>题目内容</span><textarea id="qStem" rows="5" placeholder="题干、条件、需要求解的问题">' + esc(q.stem || "") + '</textarea></label>' +
     '<label class="f"><span>选项（每行一个；判断题留空自动使用“正确 / 错误”）</span><textarea id="qOptions" rows="4">' + esc((q.options || []).join("\n")) + '</textarea></label>' +
     '<label class="f"><span>正确答案（单选填 A；多选填 AB；判断题填正确或错误；填空/计算/简答可用 | 分隔多个可接受答案）</span><input id="qAnswer" value="' + esc(String(q.answer || "")) + '"></label>' +
     '<label class="f"><span>详细解析</span><textarea id="qAnalysis" rows="6" placeholder="解题步骤、易错点、涉及公式">' + esc(q.analysis || "") + '</textarea></label>' +
+    '<label class="f"><span>公式（计算题必填）</span><textarea id="qFormula" rows="3" placeholder="公式、符号和单位">' + esc(q.formula || "") + '</textarea></label>' +
+    '<label class="f"><span>计算步骤（每行一步；计算题必填）</span><textarea id="qSteps" rows="5" placeholder="每一步的计算过程和单位">' + esc((q.steps || []).join("\n")) + '</textarea></label>' +
+    '<label class="f"><span>常见错误（电子题库必填）</span><textarea id="qCommonError" rows="3" placeholder="学生最容易错在哪里">' + esc(q.commonError || "") + '</textarea></label>' +
     '<button class="btn pri" data-act="qSave" data-id="' + esc(q.id || "") + '">保存题目</button></div>');
 }
 function vQBank() {
   const tab = ui.qbankTab || "bank";
   const reviewCount = qReviewDue().length;
-  const tabs = [["bank", "题库"], ["review", "智能复习" + (reviewCount ? " (" + reviewCount + ")" : "")], ["cards", "记忆卡片"], ["cardHistory", "卡片历史"], ["quiz", "刷题"], ["wrong", "错题"], ["favorites", "收藏"], ["stats", "统计"]];
-  return '<div class="page-head"><div><div class="eyebrow">QUESTION BANK · 题库</div><h1>题库与刷题</h1><p class="muted small">四科独立题库、答题判分、错题记录和练习统计。</p></div></div>' +
+  const tabs = [["bank", "题库"], ["electronic", "电子题库"], ["review", "智能复习" + (reviewCount ? " (" + reviewCount + ")" : "")], ["cards", "记忆卡片"], ["cardHistory", "卡片历史"], ["quiz", "刷题"], ["wrong", "错题"], ["favorites", "收藏"], ["stats", "统计"]];
+  return '<div class="page-head"><div><div class="eyebrow">QUESTION BANK · 题库</div><h1>题库与刷题</h1><p class="muted small">四科独立题库、电子技术专项题库、答题判分、错题记录和练习统计。</p></div></div>' +
     '<div class="seg" style="margin-bottom:12px">' + tabs.map(([k, n]) => '<button class="' + (tab === k ? "on" : "") + '" data-act="qTab" data-v="' + k + '">' + n + "</button>").join("") + '</div>' +
-    (tab === "quiz" ? qQuizView() : tab === "review" ? qReviewView() : tab === "cards" ? vCardsView() : tab === "cardHistory" ? vCardHistoryView() : tab === "wrong" ? qWrongView() : tab === "favorites" ? qFavoritesView() : tab === "stats" ? qStatsView() : qBankListView());
+    (tab === "electronic" ? qElectronicBankView() : tab === "quiz" ? qQuizView() : tab === "review" ? qReviewView() : tab === "cards" ? vCardsView() : tab === "cardHistory" ? vCardHistoryView() : tab === "wrong" ? qWrongView() : tab === "favorites" ? qFavoritesView() : tab === "stats" ? qStatsView() : qBankListView());
 }
 function qBankListView() {
   const c = qCounts(), f = ui.qf, list = qFiltered();
@@ -3087,6 +3158,105 @@ function qCardHTML(q) {
   return '<div class="card"><div class="card-head"><h2>' + esc(q.stem.slice(0, 160)) + (q.stem.length > 160 ? "…" : "") + '</h2><span class="small muted">' + qTypeName(q.type) + " · " + qDiffName(q.difficulty) + '</span></div>' +
     '<div class="small muted">' + SUBJ[q.subj].name + (q.chapter ? " · " + esc(q.chapter) : "") + (q.kp ? " · " + esc(q.kp) : "") + (q.source ? " · " + esc(q.source) : "") + '</div>' +
     '<div class="row" style="margin-top:8px"><button class="btn sm" data-act="qEdit" data-id="' + esc(q.id) + '">编辑</button><button class="btn sm" data-act="qFav" data-id="' + esc(q.id) + '">' + (q.favorite ? "取消收藏" : "收藏") + '</button><button class="btn sm" data-act="qToWrong" data-id="' + esc(q.id) + '">加入错题</button><button class="btn sm" data-act="qPracticeOne" data-id="' + esc(q.id) + '">练这题</button><button class="btn sm danger" data-act="qDel" data-id="' + esc(q.id) + '">删除</button></div></div>';
+}
+function ecQuestion(id, module, chapter, kpId, kp, type, difficulty, importance, stem, options, answer, analysis, formula, steps, commonError) {
+  return { id, subj: "cs", module, chapter, kpId, kp, type, difficulty, importance, stem, options, answer, analysis, formula, steps, commonError, source: "电子技术基础参考练习（非官方）", favorite: false };
+}
+const DEFAULT_ELECTRONIC_QUESTIONS = [
+  ecQuestion("eq-ec1-1", "ec1", "电路基础", "cs-ch-1-kp-2", "电阻与欧姆定律", "single", "basic", "normal", "一个 12 V 电压源接在 3 Ω 电阻两端，通过电阻的电流是多少？", ["2 A", "3 A", "4 A", "6 A"], "C", "根据欧姆定律 I=U/R，12 V ÷ 3 Ω = 4 A。", "I = U / R", [], "把 I=U/R 误写成 U×R，或把电流单位写成 V/Ω 却没有计算。"),
+  ecQuestion("eq-ec1-2", "ec1", "电路基础", "cs-ch-1-kp-3", "串联与并联", "calc", "medium", "key", "R1=2 Ω、R2=3 Ω 串联接在 10 V 电源上，求电流和各电阻电压。", [], "I=2 A，U1=4 V，U2=6 V", "串联总电阻 R=2+3=5 Ω，电流 I=10/5=2 A；U1=2×2=4 V，U2=2×3=6 V。", "R=R1+R2，I=U/R，U=IR", ["求串联总电阻：R=2+3=5 Ω。", "求电流：I=10/5=2 A。", "求电压：U1=2×2=4 V，U2=2×3=6 V。", "检查：U1+U2=10 V，等于电源电压。"], "串联电流相同，但把电压按电阻反比分配；或忘记总电阻相加。"),
+  ecQuestion("eq-ec1-3", "ec1", "直流电路", "cs-ch-2-kp-1", "基尔霍夫电流定律（KCL）", "fill", "basic", "key", "节点有 3 A 电流流入，1 A 电流流出，另一条支路电流 I 流出，求 I。", [], "2 A", "KCL：流入电流之和等于流出电流之和，3=1+I，所以 I=2 A。", "ΣI入 = ΣI出", [], "把流入和流出都相加，忘记根据电流方向确定正负。"),
+  ecQuestion("eq-ec2-1", "ec2", "半导体基础", "cs-ch-3-kp-3", "PN结", "judge", "basic", "normal", "PN 结空间电荷区的内电场方向由 N 区指向 P 区。", ["正确", "错误"], "正确", "N 区一侧带正电、P 区一侧带负电，内电场由 N 区指向 P 区。", "内电场方向：N → P", [], "把内电场方向与载流子扩散方向混淆。"),
+  ecQuestion("eq-ec2-2", "ec2", "半导体基础", "cs-ch-3-kp-2", "杂质半导体", "single", "basic", "key", "N 型半导体中多数载流子是？", ["自由电子", "空穴", "正离子", "负离子"], "A", "N 型半导体掺入施主杂质，自由电子是多数载流子，空穴是少数载流子。", "N 型：电子为多子，空穴为少子", [], "把 N 型和 P 型的多数载流子记反。"),
+  ecQuestion("eq-ec2-3", "ec2", "二极管与三极管", "cs-ch-4-kp-5", "二极管结构、符号与模型", "calc", "medium", "key", "5 V 电源串联硅二极管和 1 kΩ 电阻，硅管正向压降取 0.7 V，求电流。", [], "4.3 mA", "二极管正向导通，电阻电压 UR=5-0.7=4.3 V，I=4.3/1000=4.3 mA。", "I = (U - Uon) / R", ["确认硅二极管正向导通，取 Uon=0.7 V。", "求电阻电压：UR=5-0.7=4.3 V。", "求电流：I=4.3/1000=0.0043 A=4.3 mA。"], "忘记减去二极管 0.7 V 压降，直接用 5/1000 计算。"),
+  ecQuestion("eq-ec3-1", "ec3", "二极管与三极管", "cs-ch-4-kp-8", "三极管结构与类型", "judge", "basic", "normal", "NPN 型三极管的发射极箭头向外。", ["正确", "错误"], "正确", "NPN 型发射极箭头向外，PNP 型发射极箭头向内。", "NPN 箭头向外；PNP 箭头向内", [], "把 NPN 和 PNP 的箭头方向记反。"),
+  ecQuestion("eq-ec3-2", "ec3", "二极管与三极管", "cs-ch-4-kp-3", "三极管电流关系", "fill", "medium", "key", "三极管 β=100，IB=20 μA，求 IC。", [], "2 mA", "IC=βIB=100×20 μA=2000 μA=2 mA。", "IC = βIB", [], "单位换算错误，20 μA=0.00002 A，不要把 μA 直接当成 mA。"),
+  ecQuestion("eq-ec3-3", "ec3", "基本放大电路", "cs-ch-5-kp-1", "共射放大电路", "calc", "medium", "key", "共射电路 VCC=12 V，RC=2 kΩ，IC=2 mA，求 VCE。", [], "8 V", "VCE=VCC-ICRC=12-2 mA×2 kΩ=8 V。", "VCE = VCC - IC × RC", ["代入：IC×RC=2 mA×2 kΩ=4 V。", "求 VCE：12-4=8 V。", "检查：VCE 大于饱和压降，三极管在放大区。"], "忘记 RC 上的压降，或把 mA×kΩ 的单位换算错。"),
+  ecQuestion("eq-ec4-1", "ec4", "集成运算放大器", "cs-ch-6-kp-2", "比例运算", "single", "basic", "key", "反相比例电路 Rf/R1=5，ui=1 V，输出是多少？", ["-5 V", "-1 V", "5 V", "1 V"], "A", "反相比例 uo=-(Rf/R1)ui=-5×1=-5 V。", "uo = -(Rf/R1)ui", [], "漏掉反相比例公式中的负号。"),
+  ecQuestion("eq-ec4-2", "ec4", "集成运算放大器", "cs-ch-6-kp-7", "反馈的基本概念", "fill", "medium", "key", "A=1000，F=0.01，负反馈闭环放大倍数约为多少？", [], "90.9", "Af=A/(1+AF)=1000/(1+10)=90.9。", "Af = A / (1 + AF)", [], "忘记分母中 1+AF 的 1，直接把 AF 当作分母。"),
+  ecQuestion("eq-ec4-3", "ec4", "集成运算放大器", "cs-ch-6-kp-6", "虚短与虚断", "judge", "medium", "key", "理想运放的虚短和虚断可以直接用于开环饱和状态。", ["正确", "错误"], "错误", "虚短、虚断成立需要有负反馈且运放未饱和；开环饱和时不能直接使用。", "虚短/虚断条件：负反馈、线性区", [], "把虚短虚断当成任何状态都成立的定理。"),
+  ecQuestion("eq-ec5-1", "ec5", "数字逻辑基础", "cs-ch-7-kp-1", "进制转换", "fill", "basic", "key", "十进制数 45 转成二进制是多少？", [], "101101", "45=32+8+4+1，所以 45₁₀=101101₂。", "按位权展开：Σ 位权 × 2^n", [], "把 45 的二进制位数写少，或漏掉 32 这一位。"),
+  ecQuestion("eq-ec5-2", "ec5", "数字逻辑基础", "cs-ch-7-kp-6", "原码、反码与补码", "single", "medium", "key", "8 位二进制 -5 的补码是？", ["10000101", "11111010", "11111011", "11111101"], "C", "5 的原码 00000101，取反得 11111010，加 1 得 11111011。", "负数补码 = 反码 + 1", [], "只求反码没有加 1，或符号位未参与取反。"),
+  ecQuestion("eq-ec5-3", "ec5", "数字逻辑基础", "cs-ch-7-kp-2", "逻辑门", "short", "basic", "key", "简述与门、或门、非门的输出规律。", [], "与门全 1 才输出 1；或门有 1 就输出 1；非门输出与输入相反。", "与门做逻辑乘法，或门做逻辑加法，非门做取反。", "Y与=AB，Y或=A+B，Y非=¬A", ["与门：所有输入为 1 时输出 1。", "或门：任意输入为 1 时输出 1。", "非门：输入 0 输出 1，输入 1 输出 0。"], "把与门和或门的规则记反。"),
+  ecQuestion("eq-ec6-1", "ec6", "组合逻辑电路", "cs-ch-8-kp-6", "二进制译码器与3线-8线译码器", "single", "medium", "key", "3 线-8 线译码器输入 ABC=101，哪一路输出有效？", ["Y2", "Y3", "Y5", "Y7"], "C", "ABC=101 等于十进制 5，所以 Y5=1，其余输出为 0。", "ABC=101 → 编号 5 → Y5", [], "把 101 当成十进制 5 没错，但输出编号从 0 开始，容易错位。"),
+  ecQuestion("eq-ec6-2", "ec6", "组合逻辑电路", "cs-ch-8-kp-8", "4选1与8选1数据选择器", "fill", "basic", "key", "4 选 1 数据选择器 S1S0=10，输出连接哪一路输入？", [], "I2", "选择端 10 等于十进制 2，所以输出 Y=I2。", "选择端 10 → 编号 2 → I2", [], "把选择端 10 当作十进制 10，而不是二进制 2。"),
+  ecQuestion("eq-ec6-3", "ec6", "组合逻辑电路", "cs-ch-8-kp-5", "二进制编码器与优先编码器", "fill", "medium", "key", "优先编码器 I3I2I1I0=0110，有效输入中优先级最高的是哪一路？输出编码是什么？", [], "I2，Y1Y0=10", "有效输入是 I2 和 I1，I2 优先级更高，所以只对 I2 编码，输出 10。", "编号越大优先级越高", [], "同时把 I2 和 I1 都编码，忽略优先级。"),
+  ecQuestion("eq-ec7-1", "ec7", "时序逻辑电路", "cs-ch-9-kp-3", "JK触发器", "single", "basic", "key", "JK 触发器 Q=0，J=1、K=1，次态是多少？", ["0", "1", "Q", "¬Q"], "B", "J=K=1 时 JK 触发器翻转，Q+=¬Q=1。", "J=K=1 → Q+=¬Q", [], "把 J=K=1 当作禁止状态；JK 触发器与 RS 不同，J=K=1 是翻转。"),
+  ecQuestion("eq-ec7-2", "ec7", "时序逻辑电路", "cs-ch-9-kp-4", "计数器", "fill", "basic", "key", "3 位二进制计数器共有多少个状态？", [], "8", "n 位二进制计数器有 2^n 个状态，3 位有 2^3=8 个。", "n 位二进制：2^n 个状态", [], "把状态数写成 3 或 9，忘记 2^3=8。"),
+  ecQuestion("eq-ec7-3", "ec7", "时序逻辑电路", "cs-ch-9-kp-9", "二进制与异步计数器", "short", "medium", "key", "简述异步计数器与同步计数器的主要区别。", [], "异步计数器后级以前级输出为时钟，逐级翻转并有传播延迟；同步计数器所有触发器共用 CP，在同一时钟沿同时翻转。", "异步行波计数器逐级触发，同步计数器公共时钟同时触发。", "异步：逐级触发；同步：公共 CP", ["说明异步计数器的级联时钟关系。", "说明同步计数器的公共 CP 关系。", "指出异步存在逐级延迟，同步输出更整齐。"], "认为异步计数器各级同时翻转，忽略逐级延迟。"),
+  ecQuestion("eq-ec8-1", "ec8", "基本放大电路", "cs-ch-5-kp-2", "静态工作点", "calc", "hard", "hf", "VCC=12 V，RB=380 kΩ，β=100，RC=2 kΩ，硅管 UBE=0.7 V，求 Q 点。", [], "IB≈29.7 μA，IC≈2.97 mA，VCE≈6.05 V", "IB=(12-0.7)/380 kΩ≈29.7 μA；IC=100×29.7 μA≈2.97 mA；VCE=12-2.97 mA×2 kΩ≈6.05 V。", "IB=(VCC-UBE)/RB，IC=βIB，VCE=VCC-ICRC", ["IB=(12-0.7)/380000≈29.7 μA。", "IC=100×29.7 μA≈2.97 mA。", "VCE=12-2.97 mA×2 kΩ≈6.05 V。", "VCE 约为电源一半，Q 点接近负载线中部。"], "忘记减 UBE，或把 μA/mA 单位算错。"),
+  ecQuestion("eq-ec8-2", "ec8", "半导体基础", "cs-ch-3-kp-6", "PN结的偏置与伏安特性", "short", "medium", "hf", "说明 PN 结正向偏置时为什么导通。", [], "正向偏置时 P 区接正、N 区接负，外电场削弱内电场，空间电荷区变窄，多数载流子容易通过，PN 结导通。", "正向偏置降低势垒，使多数载流子扩散增强。", "P 接正、N 接负；势垒降低", ["说明正向偏置的电源极性。", "指出外电场削弱内电场。", "说明空间电荷区变窄、多数载流子容易通过。"], "把正向偏置说成增强内电场，或把 P/N 电源极性说反。"),
+  ecQuestion("eq-ec8-3", "ec8", "时序逻辑电路", "cs-ch-9-kp-10", "同步与十进制计数器", "multi", "medium", "hf", "下列哪些属于时序逻辑电路？", ["触发器", "寄存器", "计数器", "译码器"], "ABC", "触发器、寄存器和计数器具有记忆或状态，属于时序逻辑；译码器输出只由当前输入决定，是组合逻辑。", "时序逻辑有记忆；组合逻辑无记忆", [], "把译码器误认为时序逻辑；译码器属于组合逻辑电路。"),
+];
+function ensureElectronicQuestions() {
+  const seeded = DB.get("meta", "electronicQuestionBank");
+  const existing = allQuestions().filter(q => q.subj === "cs" && q.module);
+  if (seeded || existing.length) { if (!seeded) DB.put("meta", { id: "electronicQuestionBank", seededAt: Date.now(), count: existing.length }); return existing.length; }
+  const now = Date.now();
+  DEFAULT_ELECTRONIC_QUESTIONS.forEach((q, i) => {
+    if (!questionById(q.id)) DB.put("questions", { ...q, answerData: buildAnswerData(q.type, q.answer), favorite: false, createdAt: now + i, updatedAt: now + i });
+  });
+  DB.put("meta", { id: "electronicQuestionBank", seededAt: now, count: DEFAULT_ELECTRONIC_QUESTIONS.length });
+  return DEFAULT_ELECTRONIC_QUESTIONS.length;
+}
+function qElectronicCounts() {
+  const all = allQuestions().filter(q => q.subj === "cs" && q.module);
+  const byModule = {}; EC_MODULES.forEach(m => byModule[m[0]] = 0);
+  const byChapter = {};
+  all.forEach(q => { if (Object.hasOwn(byModule, q.module)) byModule[q.module]++; if (q.chapter) byChapter[q.chapter] = (byChapter[q.chapter] || 0) + 1; });
+  return { total: all.length, byModule, byChapter, favorite: all.filter(q => q.favorite).length, wrong: all.filter(q => DB.get("qWrong", q.id)).length };
+}
+function qElectronicChapters() { return [...new Set(allQuestions().filter(q => q.subj === "cs" && q.module).map(q => q.chapter).filter(Boolean))].sort(); }
+function qElectronicKps() {
+  const set = new Map();
+  for (const c of knowledgeTree("cs").chapters) for (const k of c.kps) set.set(k.id, c.name + " · " + k.name);
+  return [...set.entries()].map(([id, name]) => ({ id, name }));
+}
+function qElectronicFiltered() {
+  const f = ui.ef || {};
+  return allQuestions().filter(q => {
+    if (q.subj !== "cs" || !q.module) return false;
+    if (f.module && f.module !== "all" && q.module !== f.module) return false;
+    if (f.chapter && f.chapter !== "all" && q.chapter !== f.chapter) return false;
+    if (f.kpId && f.kpId !== "all" && q.kpId !== f.kpId) return false;
+    if (f.type && f.type !== "all" && q.type !== f.type) return false;
+    if (f.difficulty && f.difficulty !== "all" && q.difficulty !== f.difficulty) return false;
+    if (f.importance && f.importance !== "all" && q.importance !== f.importance) return false;
+    const text = (f.query || "").trim().toLowerCase();
+    if (text && ![q.stem, q.module, q.chapter, q.kp, q.kpId, q.analysis, q.source, ...(q.options || [])].join(" ").toLowerCase().includes(text)) return false;
+    return true;
+  });
+}
+function qElectronicCardHTML(q) {
+  const wrong = DB.get("qWrong", q.id);
+  const details = '<details class="fold"><summary class="small muted">查看答案、解析和易错点</summary><div class="small" style="margin-top:6px">正确答案：' + esc(answerDisplay(q)) + '</div><div class="small" style="white-space:pre-wrap">' + esc(q.analysis || "") + '</div>' + (q.formula ? '<div class="small" style="margin-top:6px">公式：' + esc(q.formula) + '</div>' : "") + (Array.isArray(q.steps) && q.steps.length ? '<ol class="lesson-steps">' + q.steps.map(x => "<li>" + esc(x) + "</li>").join("") + "</ol>" : "") + (q.commonError ? '<div class="small" style="margin-top:6px">常见错误：' + esc(q.commonError) + '</div>' : "") + '</details>';
+  return '<div class="card"><div class="card-head"><h2>' + esc(q.stem.slice(0, 160)) + (q.stem.length > 160 ? "…" : "") + '</h2><span class="small muted">' + qTypeName(q.type) + " · " + qDiffName(q.difficulty) + " · " + ecImportanceName(q.importance) + '</span></div>' +
+    '<div class="small muted">' + ecModuleName(q.module) + (q.chapter ? " · " + esc(q.chapter) : "") + (q.kp ? " · " + esc(q.kp) : "") + '</div>' + details +
+    '<div class="row" style="margin-top:8px;flex-wrap:wrap"><button class="btn sm" data-act="qEdit" data-id="' + esc(q.id) + '">编辑</button><button class="btn sm" data-act="qFav" data-id="' + esc(q.id) + '">' + (q.favorite ? "取消收藏" : "收藏") + '</button><button class="btn sm" data-act="qToWrong" data-id="' + esc(q.id) + '">' + (wrong ? "已标记不会" : "标记不会") + '</button><button class="btn sm" data-act="qPracticeOne" data-id="' + esc(q.id) + '">练这题</button><button class="btn sm danger" data-act="qDel" data-id="' + esc(q.id) + '">删除</button></div></div>';
+}
+function qElectronicBankView() {
+  ensureElectronicQuestions();
+  const c = qElectronicCounts(), f = ui.ef || {};
+  const list = qElectronicFiltered();
+  const moduleOpts = '<option value="all">全部模块</option>' + EC_MODULES.map(([k, n]) => '<option value="' + k + '"' + (f.module === k ? " selected" : "") + ">" + n + "</option>").join("");
+  const chapterOpts = '<option value="all">全部章节</option>' + qElectronicChapters().map(x => '<option value="' + esc(x) + '"' + (f.chapter === x ? " selected" : "") + ">" + esc(x) + "</option>").join("");
+  const kpOpts = '<option value="all">全部知识点</option>' + qElectronicKps().map(x => '<option value="' + esc(x.id) + '"' + (f.kpId === x.id ? " selected" : "") + ">" + esc(x.name) + "</option>").join("");
+  const typeOpts = '<option value="all">全部题型</option>' + QTYPES.map(([k, n]) => '<option value="' + k + '"' + (f.type === k ? " selected" : "") + ">" + n + "</option>").join("");
+  const diffOpts = '<option value="all">全部难度</option>' + QDIFFS.map(([k, n]) => '<option value="' + k + '"' + (f.difficulty === k ? " selected" : "") + ">" + n + "</option>").join("");
+  const impOpts = '<option value="all">全部重要程度</option>' + EC_IMPORTANCE.map(([k, n]) => '<option value="' + k + '"' + (f.importance === k ? " selected" : "") + ">" + n + "</option>").join("");
+  return '<div class="card"><div class="card-head"><h2>电子技术基础综合题库</h2><button class="btn pri sm" data-act="qAdd">新增题目</button></div>' +
+    '<p class="small muted" style="margin:0 0 8px">参考学习题库（非官方题库）。题目与电子技术基础课程知识点关联，支持八类模块、六种题型和详细解析。</p>' +
+    '<div class="row small" style="gap:12px;flex-wrap:wrap"><span>总题数 <b class="num">' + c.total + '</b></span><span>收藏 <b class="num">' + c.favorite + '</b></span><span>已标记不会 <b class="num">' + c.wrong + '</b></span><span>科目：电子技术基础</span></div>' +
+    '<div class="row small" style="gap:8px;flex-wrap:wrap;margin-top:8px">' + EC_MODULES.map(([k, n]) => '<span>' + esc(n) + ' <b class="num">' + (c.byModule[k] || 0) + '</b></span>').join("") + '</div></div>' +
+    '<div class="card"><div class="card-head"><h2>各章节题目数量</h2></div><div class="row small" style="gap:12px;flex-wrap:wrap">' + Object.entries(c.byChapter).sort((a, b) => b[1] - a[1]).map(([n, v]) => '<span>' + esc(n) + ' <b class="num">' + v + '</b></span>').join("") + '</div></div>' +
+    '<div class="card"><div class="grid g2" style="gap:8px"><label class="f"><span>搜索题目</span><input id="eSearch" value="' + esc(f.query || "") + '" placeholder="题干、章节、知识点、解析"></label>' +
+    '<label class="f"><span>模块</span><select id="eModule">' + moduleOpts + '</select></label>' +
+    '<label class="f"><span>章节</span><select id="eChapter">' + chapterOpts + '</select></label>' +
+    '<label class="f"><span>知识点</span><select id="eKp">' + kpOpts + '</select></label>' +
+    '<label class="f"><span>题型</span><select id="eType">' + typeOpts + '</select></label>' +
+    '<label class="f"><span>难度</span><select id="eDifficulty">' + diffOpts + '</select></label>' +
+    '<label class="f"><span>重要程度</span><select id="eImportance">' + impOpts + '</select></label></div></div>' +
+    (list.length ? list.map(q => qElectronicCardHTML(q)).join("") : '<div class="card empty">没有符合筛选条件的电子技术题目。</div>');
 }
 function qQuizView() {
   const s = quizActive();
@@ -5303,8 +5473,26 @@ document.addEventListener("click", async e => {
       if (type === "multi") answer = answerLetters(answer);
       if (type === "judge") answer = judgeValue(answer) || answer;
       if (!answer) { toast("请填写正确答案"); return; }
+      const module = ($("#qModule") || {}).value || "";
+      const kpId = ($("#qKpId") || {}).value || "";
+      const importance = ($("#qImportance") || {}).value || "normal";
+      const formula = ($("#qFormula") || {}).value.trim();
+      const steps = (($("#qSteps") || {}).value || "").split(/\r?\n/).map(x => x.trim()).filter(Boolean);
+      const commonError = ($("#qCommonError") || {}).value.trim();
+      const analysis = $("#qAnalysis").value.trim();
+      let chapter = $("#qChapter").value.trim(), kp = $("#qKp").value.trim();
+      if (module) {
+        if (subj !== "cs") { toast("电子题库题目的科目必须是电子技术基础"); return; }
+        if (!EC_MODULES.some(x => x[0] === module)) { toast("电子题库模块不合法"); return; }
+        const info = csKpInfo(kpId); if (!info) { toast("请选择关联的电子技术知识点"); return; }
+        chapter = info.chapter; kp = info.kp;
+        if (!analysis) { toast("电子题库题目必须填写标准解析"); return; }
+        if (!commonError) { toast("电子题库题目必须填写常见错误"); return; }
+        if (type === "calc" && (!formula || !steps.length)) { toast("计算题必须填写公式和完整计算步骤"); return; }
+      }
       const old = qid ? questionById(qid) : null;
-      const rec = { ...(old || {}), id: qid || ("q" + uid()), subj, type, chapter: $("#qChapter").value.trim(), kp: $("#qKp").value.trim(), difficulty, stem, options, answer, analysis: $("#qAnalysis").value.trim(), source: $("#qSource").value.trim() || "自编题", favorite: !!(old && old.favorite), createdAt: old && old.createdAt || Date.now(), updatedAt: Date.now() };
+      const rec = { ...(old || {}), id: qid || ("q" + uid()), subj, module, type, chapter, kp, kpId, difficulty, importance, stem, options, answer, answerData: buildAnswerData(type, answer), analysis, formula, steps, commonError, source: $("#qSource").value.trim() || (module ? "电子技术基础参考练习（非官方）" : "自编题"), favorite: !!(old && old.favorite), createdAt: old && old.createdAt || Date.now(), updatedAt: Date.now() };
+      if (!isQuestionRecordValid(rec)) { toast("题目数据校验失败，请检查题型、答案、选项和解析"); return; }
       DB.put("questions", rec); closeSheet(); render(); toast("题目已保存"); break;
     }
     case "qDel": { const q = questionById(id); if (!q) break; const w = DB.get("qWrong", id); DB.del("questions", id); if (w) DB.del("qWrong", id); render(); toastUndo("已删除题目", () => { DB.put("questions", q); if (w) DB.put("qWrong", w); render(); }); break; }
@@ -5362,6 +5550,7 @@ document.addEventListener("input", e => {
   if (e.target.id === "ecq") { ui.ecQuery = e.target.value; const pos = e.target.selectionStart; render(); const q = $("#ecq"); if (q) { q.focus(); try { q.setSelectionRange(pos, pos); } catch (er) {} } }
   if (e.target.id === "noteSearch") { ui.noteQuery = e.target.value; const pos = e.target.selectionStart; render(); const q = $("#noteSearch"); if (q) { q.focus(); try { q.setSelectionRange(pos, pos); } catch (er) {} } }
   if (e.target.id === "qSearch") { ui.qf.query = e.target.value; const pos = e.target.selectionStart; render(); const q = $("#qSearch"); if (q) { q.focus(); try { q.setSelectionRange(pos, pos); } catch (er) {} } }
+  if (e.target.id === "eSearch") { ui.ef.query = e.target.value; const pos = e.target.selectionStart; render(); const q = $("#eSearch"); if (q) { q.focus(); try { q.setSelectionRange(pos, pos); } catch (er) {} } }
   if (e.target.id === "qwSearch") { ui.qwQuery = e.target.value; const pos = e.target.selectionStart; render(); const q = $("#qwSearch"); if (q) { q.focus(); try { q.setSelectionRange(pos, pos); } catch (er) {} } }
   if (e.target.id === "qFavSearch") { ui.qfavoriteQuery = e.target.value; const pos = e.target.selectionStart; render(); const q = $("#qFavSearch"); if (q) { q.focus(); try { q.setSelectionRange(pos, pos); } catch (er) {} } }
   if (e.target.id === "cSearch") { ui.cf.query = e.target.value; const pos = e.target.selectionStart; render(); const q = $("#cSearch"); if (q) { q.focus(); try { q.setSelectionRange(pos, pos); } catch (er) {} } }
@@ -5383,6 +5572,12 @@ document.addEventListener("change", e => {
   if (e.target.id === "qFilterChapter") { ui.qf.chapter = e.target.value; render(); }
   if (e.target.id === "qFilterDifficulty") { ui.qf.difficulty = e.target.value; render(); }
   if (e.target.id === "qFilterType") { ui.qf.type = e.target.value; render(); }
+  if (e.target.id === "eModule") { ui.ef.module = e.target.value; ui.ef.chapter = "all"; ui.ef.kpId = "all"; render(); }
+  if (e.target.id === "eChapter") { ui.ef.chapter = e.target.value; ui.ef.kpId = "all"; render(); }
+  if (e.target.id === "eKp") { ui.ef.kpId = e.target.value; render(); }
+  if (e.target.id === "eType") { ui.ef.type = e.target.value; render(); }
+  if (e.target.id === "eDifficulty") { ui.ef.difficulty = e.target.value; render(); }
+  if (e.target.id === "eImportance") { ui.ef.importance = e.target.value; render(); }
   if (e.target.id === "qwSubj") { ui.qwSubj = e.target.value; ui.qwChapter = "all"; render(); }
   if (e.target.id === "qwChapter") { ui.qwChapter = e.target.value; render(); }
   if (e.target.id === "qwStatus") { ui.qwFilter = e.target.value; render(); }

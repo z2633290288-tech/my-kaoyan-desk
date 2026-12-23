@@ -62,6 +62,9 @@ jobs:
       - name: Phase 5 question bank desktop tests
         env: { PLAYWRIGHT_CHANNEL: chrome }
         run: node tests/phase5-qbank-desktop.test.mjs
+      - name: Phase 5 electronic question bank tests
+        env: { PLAYWRIGHT_CHANNEL: chrome }
+        run: node tests/phase5-electronic-qbank.test.mjs
       - name: Phase 5 memory card tests
         env: { PLAYWRIGHT_CHANNEL: chrome }
         run: node tests/phase5-cards.test.mjs
