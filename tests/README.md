@@ -21,6 +21,7 @@ node tests/phase4-desktop.test.mjs
 node tests/phase5-qbank.test.mjs
 node tests/phase5-qbank-desktop.test.mjs
 node tests/phase5-electronic-qbank.test.mjs
+node tests/phase5-electronic-practice.test.mjs
 node tests/phase5-cards.test.mjs
 node tests/phase5-acceptance.test.mjs
 node tests/phase5-study-plans.test.mjs
@@ -59,6 +60,7 @@ node tests/phase5-electronic-sequential-lessons.test.mjs
 - `phase5-qbank.test.mjs`：题库增删改、题目筛选搜索、刷题答题、自动判分、错题自动记录、错题笔记与掌握状态、收藏、间隔复习评分和刷新后持久化。
 - `phase5-qbank-desktop.test.mjs`：桌面构建中的题库新增/修改/删除/读取、答题记录、错题记录和复习进度重启后持久化。
 - `phase5-electronic-qbank.test.mjs`：电子技术基础八个模块、六种题型、题目校验、搜索筛选、收藏/标记不会、增删改、删除后错题历史保留、真实 doExport 导出、真实 doImport 导入恢复、无效备份拒绝和刷新持久化。
+- `phase5-electronic-practice.test.mjs`：七种电子练习模式、题量选择、上下题、答题进度、退出继续、答案不泄露、题目快照、客观题初步统计、标记不会/重点、重复提交保护和练习会话备份恢复。
 - `phase5-cards.test.mjs`：记忆卡片新增/编辑/删除、分类搜索、随机抽卡、正反面翻转、连续学习、只学未掌握、掌握筛选、卡片独立历史、四档复习、间隔复习、备份和刷新后持久化。
 - `phase5-acceptance.test.mjs`：损坏/不完整备份不破坏现有数据、旧版本备份迁移兼容、手机视口卡片学习/翻转/评分/刷新/备份恢复。
 - `phase5-study-plans.test.mjs`：每日学习计划新增/编辑/删除、每天/每周重复、自动生成任务、去重、计划更新同步任务、任务备注/完成时间、手机布局、备份恢复和刷新后持久化。
@@ -88,4 +90,4 @@ node tests/phase5-electronic-sequential-lessons.test.mjs
 
 这两个 Playwright 测试会启动本机临时 HTTP 服务，不会修改项目数据文件；桌面桥接测试会先生成被 `.gitignore` 忽略的 `src-tauri/web/`。
 
-GitHub Actions 的 `verify.yml` 会安装 `playwright` 包并使用系统 Chrome（`PLAYWRIGHT_CHANNEL=chrome`）运行全部三十六套测试，避免在 CI 中额外下载 Chromium。
+GitHub Actions 的 `verify.yml` 会安装 `playwright` 包并使用系统 Chrome（`PLAYWRIGHT_CHANNEL=chrome`）运行全部三十七套测试，避免在 CI 中额外下载 Chromium。
