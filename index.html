@@ -1526,11 +1526,11 @@ const DEFAULT_ELECTRONIC_LESSONS = [
   },
   {
     id: "cs-ch-9-kp-1", title: "RS触发器", chapterId: "cs-ch-9", diagramKey: "flipFlopRS",
-    explanation: "RS 触发器是最基本的双稳态存储单元，有两个输入 S（置位）和 R（复位）。S=1、R=0 时输出置 1；S=0、R=1 时输出清 0；S=0、R=0 时保持原来的状态；S=1、R=1 时两个输入同时要求置位和复位，输出不确定，因此通常禁止出现。注意触发器状态表描述的是时钟有效沿或使能有效后的次态。",
-    formula: "S=1、R=0 → Q+=1\nS=0、R=1 → Q+=0\nS=0、R=0 → Q+=Q",
-    symbols: ["S：置位输入", "R：复位输入", "Q：现态", "Q+：次态", "禁止：S=1、R=1 的无效输入"],
+    explanation: "RS 触发器是最基本的双稳态存储单元，有两个输入 S（置位）和 R（复位）。本课状态表采用高电平有效的 RS 锁存器约定：S、R 为高电平时有效，锁存器是电平敏感器件，只要有效电平存在就会响应；若使用边沿触发 RS 触发器，则在时钟有效沿采样 S、R，具体动作仍以器件真值表为准。时序关系为：S=0、R=0 时保持原状态；S=1、R=0 时置位；S=0、R=1 时复位；S=1、R=1 时两个输入同时要求置位和复位，输出不确定，通常作为禁止组合。",
+    formula: "高电平有效 RS 锁存器：S、R 高电平有效\nS=1、R=0 → Q+=1\nS=0、R=1 → Q+=0\nS=0、R=0 → Q+=Q\n边沿触发 RS 触发器：在 CP 有效沿采样 S、R",
+    symbols: ["S：置位输入", "R：复位输入", "Q：现态", "Q+：次态", "锁存器：电平敏感", "边沿触发：只在时钟有效沿动作", "禁止：S=1、R=1 时输出不确定"],
     truthTable: [["S", "R", "Q+", "说明"], ["0", "0", "Q", "保持"], ["0", "1", "0", "复位"], ["1", "0", "1", "置位"], ["1", "1", "×", "禁止"]],
-    example: { question: "RS 触发器现态 Q=0，输入 S=1、R=0，次态是什么？", steps: ["S=1、R=0 是置位输入。", "触发器执行置位操作。", "次态 Q+=1。", "输出变为 1 并保持到下一次有效操作。"], answer: "Q+ = 1" },
+    example: { question: "高电平有效 RS 锁存器现态 Q=0，输入 S=1、R=0，次态是什么？", steps: ["S=1、R=0 是置位输入。", "锁存器执行置位操作。", "次态 Q+=1。", "输出变为 1，S 回到 0、R=0 后继续保持。"], answer: "Q+ = 1" },
     practice: { question: "RS 触发器输入 S=0、R=1，次态是什么？", answer: "Q+=0，执行复位。", analysis: "S=0、R=1 是复位操作；S=1、R=1 才是禁止组合，不能把两者混淆。" },
   },
   {
@@ -1588,18 +1588,18 @@ const DEFAULT_ELECTRONIC_LESSONS = [
     practice: { question: "模 10 计数器有几个计数状态？", answer: "10 个状态，通常为 0～9。", analysis: "模数表示循环中的状态数，模 10 计数器经过 10 个状态后回到起点。" },
   },
   {
-    id: "cs-ch-9-kp-9", title: "二进制与异步计数器", chapterId: "cs-ch-9", diagramKey: "counterAsync",
-    explanation: "3 位二进制计数器按 000、001、010、011、100、101、110、111 循环。异步计数器又叫行波计数器，级与级之间串联触发，后一级以前一级的输出作为时钟，因此各触发器不是同时翻转。异步计数器结构简单，但翻转逐级传递会产生延迟，速度较慢。",
-    formula: "3 位二进制：000 → 001 → … → 111 → 000\n异步：逐级触发，存在传输延迟",
-    symbols: ["Q2 Q1 Q0：三位输出", "CP：计数脉冲", "行波：进位逐级传递", "延迟：各级翻转不同时"],
+    id: "cs-ch-9-kp-9", title: "二进制与异步计数器", chapterId: "cs-ch-9", diagramKey: "counterAsyncTiming",
+    explanation: "3 位二进制计数器按 000、001、010、011、100、101、110、111 循环。异步计数器又叫行波计数器，级与级之间串联触发，后一级以前一级的输出作为时钟，因此各触发器不是同时翻转。时序图中 CP 是计数脉冲，Q0、Q1、Q2 是三位输出；Q0 在 CP 有效沿翻转，Q1 以 Q0 作为时钟，Q2 以 Q1 作为时钟，所以后级相对前级会出现逐级传递延迟。异步计数器结构简单，但级数越多延迟累积越明显，速度较慢。",
+    formula: "3 位二进制：000 → 001 → … → 111 → 000\n异步：Q0 先翻，Q1、Q2 依次逐级翻转\n时序图：CP、Q0、Q1、Q2 的先后延迟",
+    symbols: ["Q2 Q1 Q0：三位输出", "CP：计数脉冲", "行波：进位逐级传递", "延迟：各级翻转不同时", "时序图：标注 CP、Q0、Q1、Q2 的波形"],
     truthTable: [["CP", "Q2 Q1 Q0"], ["0", "000"], ["1", "001"], ["2", "010"], ["3", "011"], ["4", "100"], ["5", "101"], ["6", "110"], ["7", "111"]],
     example: { question: "3 位异步二进制计数器初始为 000，经过 5 个计数脉冲后状态是什么？", steps: ["每次有效沿按二进制加 1。", "0→1→2→3→4→5。", "5 的二进制是 101。", "所以输出为 101。"], answer: "101" },
     practice: { question: "3 位异步计数器从 000 开始，经过 7 个脉冲后状态是什么？", answer: "111。", analysis: "3 位二进制计数到 7 为 111；第 8 个脉冲后回到 000。" },
   },
   {
-    id: "cs-ch-9-kp-10", title: "同步与十进制计数器", chapterId: "cs-ch-9", diagramKey: "counterSync",
-    explanation: "同步计数器的所有触发器共用同一个时钟，在同一个时钟沿同时翻转，所以速度快、输出整齐。十进制计数器通常采用 8421 BCD 码，状态为 0000～1001；计到 1001 后，下一个时钟沿回到 0000。十进制计数器常用于数字钟、频率计和显示电路。",
-    formula: "同步：所有触发器共用 CP\n8421 BCD：0000～1001 表示 0～9\n十进制计数：9 后回到 0",
+    id: "cs-ch-9-kp-10", title: "同步与十进制计数器", chapterId: "cs-ch-9", diagramKey: "counterSyncTiming",
+    explanation: "同步计数器的所有触发器共用同一个时钟，在同一个时钟沿同时翻转，所以速度快、输出整齐。时序图中 CP 是公共时钟，Q0、Q1、Q2 在同一个 CP 有效沿同时改变，不应出现异步计数器那样的逐级延迟。十进制计数器通常采用 8421 BCD 码，状态为 0000～1001；计到 1001 后，下一个时钟沿回到 0000。十进制计数器常用于数字钟、频率计和显示电路。",
+    formula: "同步：所有触发器共用 CP，Q0、Q1、Q2 同时翻转\n8421 BCD：0000～1001 表示 0～9\n十进制计数：9 后回到 0",
     symbols: ["CP：公共时钟", "Q3～Q0：8421 BCD 输出", "BCD：用 4 位二进制表示十进制数字", "同步：同时翻转"],
     truthTable: [["CP", "Q3 Q2 Q1 Q0"], ["0", "0000"], ["1", "0001"], ["2", "0010"], ["3", "0011"], ["4", "0100"], ["5", "0101"], ["6", "0110"], ["7", "0111"], ["8", "1000"], ["9", "1001"]],
     example: { question: "十进制计数器当前为 1001，下一个时钟脉冲后状态是什么？", steps: ["1001 表示十进制 9。", "十进制计数到 9 后回到 0。", "所以下一个状态是 0000。", "这就是模 10 循环。"], answer: "0000" },
@@ -1616,7 +1616,7 @@ const DEFAULT_ELECTRONIC_LESSONS = [
   },
 ];
 function defaultElectronicLesson(kpId) { return DEFAULT_ELECTRONIC_LESSONS.find(x => x.id === kpId) || null; }
-const ALLOWED_LESSON_DIAGRAMS = ["", "circuit", "seriesParallel", "kcl", "kvl", "node", "mesh", "superposition", "thevenin", "semiconductor", "intrinsic", "carrier", "doping", "pnFormation", "pnBias", "diodeStructure", "diodeIV", "diodeApplication", "rectifier", "zenerClamp", "transistorStructure", "transistorCurrent", "transistorRegions", "amplifierQ", "bias", "commonEmitter", "commonCollector", "commonBase", "amplifierCompare", "dcAcPath", "distortion", "opAmpStructure", "opAmpIdeal", "virtualShort", "proportional", "summing", "integrator", "feedbackBasic", "feedbackTypes", "negativeFeedback", "numberBases", "digitalSignal", "binaryAdd", "twosComplement", "logicGates", "logicLaws", "karnaugh", "logicConvert", "combDesign", "combAnalysis", "encoderDecoder", "priorityEncoder", "decoder3to8", "sevenSeg", "mux4to1", "mux8to1", "demux", "muxFunction", "sequentialBasic", "flipFlopRS", "flipFlopD", "flipFlopJK", "flipFlopT", "registerParallel", "shiftRegister", "counterGeneral", "counterAsync", "counterSync", "counterModN", "timingDiagram"];
+const ALLOWED_LESSON_DIAGRAMS = ["", "circuit", "seriesParallel", "kcl", "kvl", "node", "mesh", "superposition", "thevenin", "semiconductor", "intrinsic", "carrier", "doping", "pnFormation", "pnBias", "diodeStructure", "diodeIV", "diodeApplication", "rectifier", "zenerClamp", "transistorStructure", "transistorCurrent", "transistorRegions", "amplifierQ", "bias", "commonEmitter", "commonCollector", "commonBase", "amplifierCompare", "dcAcPath", "distortion", "opAmpStructure", "opAmpIdeal", "virtualShort", "proportional", "summing", "integrator", "feedbackBasic", "feedbackTypes", "negativeFeedback", "numberBases", "digitalSignal", "binaryAdd", "twosComplement", "logicGates", "logicLaws", "karnaugh", "logicConvert", "combDesign", "combAnalysis", "encoderDecoder", "priorityEncoder", "decoder3to8", "sevenSeg", "mux4to1", "mux8to1", "demux", "muxFunction", "sequentialBasic", "flipFlopRS", "flipFlopD", "flipFlopJK", "flipFlopT", "registerParallel", "shiftRegister", "counterGeneral", "counterAsync", "counterSync", "counterModN", "timingDiagram", "counterAsyncTiming", "counterSyncTiming"];
 function isElectronicLessonShape(x) {
   if (!x || typeof x !== "object" || Array.isArray(x)) return false;
   if (typeof x.id !== "string" || !x.id) return false;
@@ -4332,6 +4332,8 @@ function lessonDiagram(key) {
   if (key === "counterSync") return '<svg viewBox="0 0 620 180" role="img" aria-label="同步计数器示意图"><rect x="80" y="50" width="90" height="70" rx="6" fill="none" stroke="currentColor" stroke-width="2"/><rect x="230" y="50" width="90" height="70" rx="6" fill="none" stroke="currentColor" stroke-width="2"/><rect x="380" y="50" width="90" height="70" rx="6" fill="none" stroke="currentColor" stroke-width="2"/><text x="100" y="90" font-size="13">FF0</text><text x="250" y="90" font-size="13">FF1</text><text x="400" y="90" font-size="13">FF2</text><line x1="275" y1="150" x2="275" y2="135" stroke="currentColor" stroke-width="2"/><line x1="125" y1="150" x2="425" y2="150" stroke="currentColor" stroke-width="2"/><text x="30" y="155" font-size="13">公共 CP</text></svg>';
   if (key === "counterModN") return '<svg viewBox="0 0 560 180" role="img" aria-label="模N计数器示意图"><circle cx="170" cy="90" r="45" fill="none" stroke="currentColor" stroke-width="2"/><text x="145" y="95" font-size="14">0～N-1</text><path d="M215 90 Q280 30 345 90" fill="none" stroke="currentColor" stroke-width="2"/><path d="M345 90 Q280 150 215 90" fill="none" stroke="currentColor" stroke-width="2"/><text x="250" y="35" font-size="12">计数循环</text><text x="380" y="95" font-size="14">回到 0</text></svg>';
   if (key === "timingDiagram") return '<svg viewBox="0 0 620 190" role="img" aria-label="计数时序图示意图"><text x="20" y="35" font-size="13">CP</text><polyline points="70,35 110,35 110,65 170,65 170,35 230,35 230,65 290,65 290,35 350,35 350,65 410,65 410,35" fill="none" stroke="currentColor" stroke-width="2"/><text x="20" y="105" font-size="13">Q</text><polyline points="70,105 230,105 230,135 350,135 350,105 410,105" fill="none" stroke="currentColor" stroke-width="2"/><line x1="100" y1="30" x2="100" y2="150" stroke="currentColor" stroke-width="1" stroke-dasharray="4 4"/><line x1="220" y1="30" x2="220" y2="150" stroke="currentColor" stroke-width="1" stroke-dasharray="4 4"/><text x="90" y="170" font-size="12">↑</text><text x="210" y="170" font-size="12">↑</text></svg>';
+  if (key === "counterAsyncTiming") return '<svg viewBox="0 0 640 240" role="img" aria-label="异步计数器时序图"><text x="15" y="30" font-size="13">CP</text><polyline points="70,30 110,30 110,60 170,60 170,30 230,30 230,60 290,60 290,30 350,30 350,60 410,60 410,30" fill="none" stroke="currentColor" stroke-width="2"/><text x="15" y="90" font-size="13">Q0</text><polyline points="70,90 130,90 130,120 250,120 250,90 370,90 370,120 430,120" fill="none" stroke="currentColor" stroke-width="2"/><text x="15" y="150" font-size="13">Q1</text><polyline points="70,150 140,150 140,180 260,180 260,150 380,150 380,180 440,180" fill="none" stroke="currentColor" stroke-width="2"/><text x="15" y="210" font-size="13">Q2</text><polyline points="70,210 150,210 150,235 270,235 270,210 390,210 390,235 450,235" fill="none" stroke="currentColor" stroke-width="2"/><text x="470" y="95" font-size="11">Q0 先变化</text><text x="470" y="155" font-size="11">Q1 滞后</text><text x="470" y="215" font-size="11">Q2 再滞后</text><text x="100" y="170" font-size="11">逐级传递延迟</text></svg>';
+  if (key === "counterSyncTiming") return '<svg viewBox="0 0 640 240" role="img" aria-label="同步计数器时序图"><text x="15" y="30" font-size="13">CP</text><polyline points="70,30 110,30 110,60 170,60 170,30 230,30 230,60 290,60 290,30 350,30 350,60 410,60 410,30" fill="none" stroke="currentColor" stroke-width="2"/><text x="15" y="90" font-size="13">Q0</text><polyline points="70,90 130,90 130,120 250,120 250,90 370,90 370,120 430,120" fill="none" stroke="currentColor" stroke-width="2"/><text x="15" y="150" font-size="13">Q1</text><polyline points="70,150 130,150 130,180 250,180 250,150 370,150 370,180 430,180" fill="none" stroke="currentColor" stroke-width="2"/><text x="15" y="210" font-size="13">Q2</text><polyline points="70,210 130,210 130,235 250,235 250,210 370,210 370,235 430,235" fill="none" stroke="currentColor" stroke-width="2"/><line x1="130" y1="25" x2="130" y2="235" stroke="currentColor" stroke-width="1" stroke-dasharray="4 4"/><line x1="250" y1="25" x2="250" y2="235" stroke="currentColor" stroke-width="1" stroke-dasharray="4 4"/><text x="470" y="95" font-size="11">Q0、Q1、Q2</text><text x="470" y="155" font-size="11">同一个 CP 沿</text><text x="470" y="215" font-size="11">同时翻转</text></svg>';
   return "";
 }
 function sheetElectronicLesson(kpId) {

@@ -74,6 +74,34 @@ for (const [id, first, answer] of pages) {
 }
 
 await page.locator('[data-act="ecOpenLesson"][data-k="cs-ch-9-kp-1"]').click();
+let extra = await page.locator(".sheet").textContent();
+assert.match(extra, /高电平有效/);
+assert.match(extra, /锁存器/);
+assert.match(extra, /边沿触发/);
+assert.match(extra, /保持/);
+assert.match(extra, /置位/);
+assert.match(extra, /复位/);
+assert.match(extra, /禁止/);
+assert.match(await page.locator(".sheet table").innerText(), /保持[\s\S]*复位[\s\S]*置位[\s\S]*禁止/);
+await page.locator('[data-act="close"]').first().click();
+
+await page.locator('[data-act="ecOpenLesson"][data-k="cs-ch-9-kp-9"]').click();
+extra = await page.locator(".sheet").textContent();
+assert.match(extra, /Q0/);
+assert.match(extra, /Q1/);
+assert.match(extra, /Q2/);
+assert.match(extra, /逐级/);
+assert.match(extra, /CP/);
+await page.locator('[data-act="close"]').first().click();
+
+await page.locator('[data-act="ecOpenLesson"][data-k="cs-ch-9-kp-10"]').click();
+extra = await page.locator(".sheet").textContent();
+assert.match(extra, /Q0、Q1、Q2/);
+assert.match(extra, /同时/);
+assert.match(extra, /公共时钟/);
+await page.locator('[data-act="close"]').first().click();
+
+await page.locator('[data-act="ecOpenLesson"][data-k="cs-ch-9-kp-1"]').click();
 await page.locator('[data-act="ecSetMastery"][data-v="3"]').click();
 await page.waitForTimeout(80);
 await page.locator('[data-act="ecToggleFavorite"]').click();
