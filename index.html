@@ -987,7 +987,7 @@ const DEFAULT_KNOWLEDGE_OUTLINE = {
     ["二极管与三极管", ["二极管伏安特性", "二极管应用", "三极管电流关系", "三极管工作状态", "二极管结构、符号与模型", "二极管整流电路", "稳压二极管与限幅钳位", "三极管结构与类型", "三极管放大原理与静态工作点", "三极管基本偏置电路"]],
     ["基本放大电路", ["共射放大电路", "静态工作点", "动态分析", "共集电极放大电路", "共基极放大电路", "三种放大电路比较", "直流通路、交流通路与耦合旁路电容", "放大电路失真与工作点调整"]],
     ["集成运算放大器", ["理想运放", "比例运算", "加减运算", "积分与微分", "运算放大器结构与符号", "虚短与虚断", "反馈的基本概念", "反馈类型识别", "负反馈对放大电路的影响"]],
-    ["数字逻辑基础", ["进制转换", "逻辑门", "逻辑代数化简"]],
+    ["数字逻辑基础", ["进制转换", "逻辑门", "逻辑代数化简", "数字信号与模拟信号", "二进制加减法", "原码、反码与补码", "逻辑代数基本定律", "卡诺图基础", "逻辑电路与表达式转换"]],
     ["组合逻辑电路", ["组合逻辑分析", "编码器与译码器", "数据选择器"]],
     ["时序逻辑电路", ["RS触发器", "D触发器", "JK触发器", "计数器"]],
   ],
@@ -1352,9 +1352,82 @@ const DEFAULT_ELECTRONIC_LESSONS = [
     example: { question: "A=200，F=0.05，负反馈后放大倍数是多少？", steps: ["AF=200×0.05=10。", "Af=200/(1+10)=200/11≈18.18。", "放大倍数降低约 11 倍。", "但放大倍数对 A 的变化更不敏感，稳定性提高。"], answer: "Af ≈ 18.18" },
     practice: { question: "A=100，F=0.1，负反馈闭环放大倍数约为多少？", answer: "Af=100/(1+10)=9.09", analysis: "反馈系数和开环增益先相乘，加 1 后再除。负反馈以降低增益换取稳定性和失真改善。" },
   },
+  {
+    id: "cs-ch-7-kp-4", title: "数字信号与模拟信号", chapterId: "cs-ch-7", diagramKey: "digitalSignal",
+    explanation: "模拟信号的电压或电流在时间上连续变化，例如声音、温度和大多数传感器输出。数字信号只在有限个离散电平之间变化，常用 0 和 1 表示。数字电路只处理高、低两个主要电平，所以抗干扰能力强、便于存储和计算。实际系统中，模拟信号经过模数转换器变成数字信号，处理后再经数模转换器变回模拟信号。",
+    formula: "模拟信号：连续变化\n数字信号：离散的 0 / 1\nADC：模拟 → 数字；DAC：数字 → 模拟",
+    symbols: ["模拟：连续变化的量", "数字：离散的 0 和 1", "ADC：模数转换器", "DAC：数模转换器"],
+    example: { question: "麦克风把声音变成连续变化的电压，电脑要处理它，需要先经过什么电路？", steps: ["麦克风输出的是连续变化的模拟电压。", "电脑内部使用二进制数字信号处理。", "模拟电压先经过 ADC 采样和量化，变成数字信号。", "数字信号处理完后，若要驱动扬声器，还需 DAC 转回模拟信号。"], answer: "先经过 ADC 模数转换器。" },
+    practice: { question: "数字信号最主要的两个电平用什么表示？", answer: "用 0 和 1 表示低电平和高电平。", analysis: "数字电路把连续电压范围划分成逻辑 0 和逻辑 1，避免微小电压波动造成误判。" },
+  },
+  {
+    id: "cs-ch-7-kp-1", title: "进制转换", chapterId: "cs-ch-7", diagramKey: "numberBases",
+    explanation: "常用数制有二进制（0、1）、八进制（0～7）、十进制（0～9）和十六进制（0～9、A～F）。二进制转十进制：按位权展开求和；十进制转二进制：整数部分除 2 取余，逆序排列；八进制和十六进制可以借助二进制分组：每 3 位二进制对应 1 位八进制，每 4 位二进制对应 1 位十六进制。转换时不要漏掉高位或补零。",
+    formula: "二进制转十进制：Σ 位权 × 2^n\n十进制转二进制：除 2 取余，逆序排列\n每 3 位二进制 = 1 位八进制；每 4 位二进制 = 1 位十六进制",
+    symbols: ["二进制：基数 2", "八进制：基数 8", "十六进制：基数 16", "位权：每一位所代表的数值大小"],
+    example: { question: "把十进制 45 转成二进制和十六进制。", steps: ["45 = 32 + 8 + 4 + 1，对应二进制 101101。", "从右向左每 4 位分组：0010 1101。", "0010 = 2，1101 = 13，对应十六进制 2D。", "所以 45₁₀ = 101101₂ = 2D₁₆。"], answer: "45₁₀ = 101101₂ = 2D₁₆" },
+    practice: { question: "二进制 10110 转成十进制是多少？", answer: "10110₂ = 16 + 4 + 2 = 22₁₀", analysis: "按位权展开：从右往左的位权依次是 1、2、4、8、16，遇到 1 就加上对应位权。" },
+  },
+  {
+    id: "cs-ch-7-kp-5", title: "二进制加减法", chapterId: "cs-ch-7", diagramKey: "binaryAdd",
+    explanation: "二进制加法规则是 0+0=0、0+1=1、1+0=1、1+1=10（本位 0，向高位进位 1）。二进制减法规则是 0-0=0、1-0=1、1-1=0、0-1 不够减时要向高位借 1，借来的 1 在本位相当于 2。多位运算要从最低位开始，逐位计算并处理进位或借位。",
+    formula: "1 + 1 = 10（进位 1）\n0 - 1 = 1（向高位借 1）",
+    symbols: ["进位：相加结果超过 1 时向高位进 1", "借位：不够减时向高位借 1 当 2", "LSB：最低有效位", "MSB：最高有效位"],
+    example: { question: "计算二进制 1011 + 0110。", steps: ["从最低位开始：1+0=1。", "下一位：1+1=10，本位写 0，向高位进 1。", "下一位：0+1+进位1=10，本位写 0，向高位进 1。", "最高位：1+0+进位1=10，本位写 0，最高位再写 1。"], answer: "1011₂ + 0110₂ = 10001₂（11+6=17）" },
+    practice: { question: "二进制 1101 + 0011 等于多少？", answer: "1101₂ + 0011₂ = 10000₂（13+3=16）", analysis: "逐位相加并处理进位。最低位 1+1=0 进 1，中间连续进位时要写清每一位。" },
+  },
+  {
+    id: "cs-ch-7-kp-6", title: "原码、反码与补码", chapterId: "cs-ch-7", diagramKey: "twosComplement",
+    explanation: "为了表示有符号数，计算机常用原码、反码和补码。原码最高位是符号位，0 表示正数、1 表示负数，其余位表示数值绝对值；反码对负数把原码的数值位逐位取反；补码在反码末位加 1。正数的原码、反码、补码相同。现代计算机普遍用补码，因为它可以把减法变成加法，并且 0 只有一种编码。",
+    formula: "正数：原码 = 反码 = 补码\n负数反码：原码数值位逐位取反\n负数补码：反码末位加 1",
+    symbols: ["符号位：最高位，0 为正、1 为负", "原码：符号位 + 数值绝对值", "反码：负数数值位取反", "补码：反码加 1"],
+    example: { question: "用 8 位二进制写出 -5 的原码、反码和补码。", steps: ["5 的 8 位二进制数值是 0000 0101。", "原码：符号位为 1，得到 1000 0101。", "反码：负数数值位取反，得到 1111 1010。", "补码：反码末位加 1，得到 1111 1011。"], answer: "-5 的原码 10000101，反码 11111010，补码 11111011" },
+    practice: { question: "用 8 位二进制写出 -3 的补码。", answer: "-3 的补码是 11111101", analysis: "先写 3=00000011，负数取反得到 11111100，再加 1 得 11111101。注意符号位也要参与取反。" },
+  },
+  {
+    id: "cs-ch-7-kp-2", title: "逻辑门", chapterId: "cs-ch-7", diagramKey: "logicGates",
+    explanation: "逻辑门是数字电路的基本单元。与门：只有输入全为 1 时输出才为 1；或门：只要有一个输入为 1 输出就为 1；非门：输出与输入相反；与非门是“与后非”，或非门是“或后非”；异或门：两个输入不同时输出 1；同或门：两个输入相同时输出 1。真值表把输入的所有组合和输出一一列出，是分析逻辑电路的基础。",
+    formula: "与：Y=A·B\n或：Y=A+B\n非：Y=¬A\n与非：Y=¬(A·B)\n异或：Y=A⊕B\n同或：Y=¬(A⊕B)",
+    symbols: ["A、B：输入逻辑变量", "Y：输出逻辑变量", "1：高电平", "0：低电平"],
+    truthTable: [["A", "B", "与", "或", "非A", "与非", "或非", "异或", "同或"], ["0", "0", "0", "0", "1", "1", "1", "0", "1"], ["0", "1", "0", "1", "1", "1", "0", "1", "0"], ["1", "0", "0", "1", "0", "1", "0", "1", "0"], ["1", "1", "1", "1", "0", "0", "0", "0", "1"]],
+    example: { question: "A=1，B=0，求与、或、与非、或非、异或、同或的输出。", steps: ["与：1·0=0。", "或：1+0=1。", "与非：¬(1·0)=1；或非：¬(1+0)=0。", "异或：输入不同，输出 1；同或：输入不同，输出 0。"], answer: "与=0，或=1，与非=1，或非=0，异或=1，同或=0" },
+    practice: { question: "A=1，B=1，求与、或、与非、或非、异或、同或。", answer: "与=1，或=1，与非=0，或非=0，异或=0，同或=1", analysis: "先把 A、B 代入各逻辑表达式，再判断：与非/或非是先做与/或再取反，异或判断不同，同或判断相同。" },
+  },
+  {
+    id: "cs-ch-7-kp-7", title: "逻辑代数基本定律", chapterId: "cs-ch-7", diagramKey: "logicLaws",
+    explanation: "逻辑代数用 0 和 1 表示逻辑状态，基本运算有与、或、非。常用定律包括：同一律 A·1=A、A·0=0；交换律、结合律；分配律 A(B+C)=AB+AC；摩根定律 ¬(A+B)=¬A·¬B、¬(AB)=¬A+¬B；吸收律 A+AB=A、A(A+B)=A。化简时先找可以合并或吸收的项，再使用摩根定律拆括号或合并。",
+    formula: "A + 0 = A，A·1 = A\nA + 1 = 1，A·0 = 0\nA + AB = A，A(A + B) = A\n¬(A + B) = ¬A·¬B\n¬(AB) = ¬A + ¬B",
+    symbols: ["·：与运算", "+：或运算", "¬：非运算", "A、B、C：逻辑变量"],
+    example: { question: "化简 F = A + AB。", steps: ["使用吸收律 A+AB=A。", "因为 A 已经包含在 A+AB 中，后者不会增加新的 1 情况。", "所以 F = A。", "可用真值表检查：A=1 时 F 一定为 1；A=0 时两项都为 0。"], answer: "F = A" },
+    practice: { question: "化简 F = A(A+B)。", answer: "F = A", analysis: "使用吸收律 A(A+B)=A。也可以展开：A·A + A·B = A + AB = A。" },
+  },
+  {
+    id: "cs-ch-7-kp-3", title: "逻辑代数化简", chapterId: "cs-ch-7", diagramKey: "logicLaws",
+    explanation: "逻辑化简是用逻辑代数定律把复杂表达式变成更简单的形式，目的是减少逻辑门数量和连线。常用方法有提取公因子、互补项合并、吸收、摩根定律和真值表核对。化简前后必须逻辑等价，不能改变电路的输入输出关系。",
+    formula: "AB + A¬B = A\nA + ¬AB = A + B\nA + AB = A",
+    symbols: ["A、B：逻辑变量", "¬：非运算", "·：与运算（可省略）", "+：或运算"],
+    example: { question: "化简 F = AB + A¬B。", steps: ["提取公因子 A：F = A(B + ¬B)。", "根据互补律 B + ¬B = 1。", "所以 F = A·1 = A。", "这说明无论 B 是 0 还是 1，只要 A=1，F 就为 1。"], answer: "F = A" },
+    practice: { question: "化简 F = A + ¬A·B。", answer: "F = A + B", analysis: "用分配律 A + ¬A·B = (A+¬A)(A+B) = 1·(A+B)=A+B。不要误写成 A·B。" },
+  },
+  {
+    id: "cs-ch-7-kp-8", title: "卡诺图基础", chapterId: "cs-ch-7", diagramKey: "karnaugh",
+    explanation: "卡诺图把真值表中的最小项按格雷码排列，相邻格只有一位变量不同。化简时把相邻的 1 按 1、2、4、8 个一组圈起来，每组提取不变的变量：变量为 1 写原变量，为 0 写反变量，变化的变量消去。圈要尽量大、尽量少、可以重复使用同一个 1。卡诺图适合 2～4 变量，更多变量通常使用软件或代数法。",
+    formula: "圈 1 的个数必须是 1、2、4、8\n相邻格只差一个变量\n每组保留不变的变量",
+    symbols: ["最小项：使函数为 1 的输入组合", "格雷码：相邻编码只差一位", "圈：相邻 1 的组合", "无关项：可以当作 0 或 1 的项"],
+    example: { question: "两变量函数 F=Σm(0,1,2,3)，化简 F。", steps: ["两变量卡诺图有 00、01、11、10 四格。", "m0、m1、m2、m3 全部为 1。", "四个 1 可以圈成一组，四个格子覆盖全部区域。", "所有变量都变化，没有变量保持不变，所以 F=1。"], answer: "F = 1" },
+    practice: { question: "两变量函数 F=Σm(0,1)，用卡诺图化简。", answer: "F = ¬A", analysis: "m0、m1 相邻，A=0 不变、B由0变1被消去，所以得到 ¬A。" },
+  },
+  {
+    id: "cs-ch-7-kp-9", title: "逻辑电路与表达式转换", chapterId: "cs-ch-7", diagramKey: "logicConvert",
+    explanation: "逻辑表达式和逻辑电路可以互相转换。由表达式画电路时，先看最外层运算：与对应与门，或对应或门，非对应非门，括号内的运算先画；由电路写表达式时，从输入向输出逐级写出每个门的输出，最后合并成总表达式。转换后可以用真值表检查两端逻辑是否一致。",
+    formula: "与：Y=AB\n或：Y=A+B\n非：Y=¬A\n先括号、再非、再与、最后或",
+    symbols: ["与门：实现乘法", "或门：实现加法", "非门：取反", "括号：改变运算顺序"],
+    example: { question: "画出 Y=AB+C 的逻辑电路。", steps: ["先画 A、B 输入到与门，得到 AB。", "再画 C 与 AB 一起输入到或门。", "或门输出就是 Y=AB+C。", "检查：只要 AB=1 或 C=1，输出 Y 就为 1。"], answer: "A、B 先经过与门，再与 C 经过或门。" },
+    practice: { question: "写出 Y=(A+B)C 的运算顺序。", answer: "先把 A、B 送入或门得到 A+B，再与 C 送入与门。", analysis: "括号优先，先或后与；如果先算 C 再与 A、B，就会得到不同表达式。" },
+  },
 ];
 function defaultElectronicLesson(kpId) { return DEFAULT_ELECTRONIC_LESSONS.find(x => x.id === kpId) || null; }
-const ALLOWED_LESSON_DIAGRAMS = ["", "circuit", "seriesParallel", "kcl", "kvl", "node", "mesh", "superposition", "thevenin", "semiconductor", "intrinsic", "carrier", "doping", "pnFormation", "pnBias", "diodeStructure", "diodeIV", "diodeApplication", "rectifier", "zenerClamp", "transistorStructure", "transistorCurrent", "transistorRegions", "amplifierQ", "bias", "commonEmitter", "commonCollector", "commonBase", "amplifierCompare", "dcAcPath", "distortion", "opAmpStructure", "opAmpIdeal", "virtualShort", "proportional", "summing", "integrator", "feedbackBasic", "feedbackTypes", "negativeFeedback"];
+const ALLOWED_LESSON_DIAGRAMS = ["", "circuit", "seriesParallel", "kcl", "kvl", "node", "mesh", "superposition", "thevenin", "semiconductor", "intrinsic", "carrier", "doping", "pnFormation", "pnBias", "diodeStructure", "diodeIV", "diodeApplication", "rectifier", "zenerClamp", "transistorStructure", "transistorCurrent", "transistorRegions", "amplifierQ", "bias", "commonEmitter", "commonCollector", "commonBase", "amplifierCompare", "dcAcPath", "distortion", "opAmpStructure", "opAmpIdeal", "virtualShort", "proportional", "summing", "integrator", "feedbackBasic", "feedbackTypes", "negativeFeedback", "numberBases", "digitalSignal", "binaryAdd", "twosComplement", "logicGates", "logicLaws", "karnaugh", "logicConvert"];
 function isElectronicLessonShape(x) {
   if (!x || typeof x !== "object" || Array.isArray(x)) return false;
   if (typeof x.id !== "string" || !x.id) return false;
@@ -1363,6 +1436,7 @@ function isElectronicLessonShape(x) {
   if (!x.example || typeof x.example !== "object" || Array.isArray(x.example) || typeof x.example.question !== "string" || typeof x.example.answer !== "string" || !Array.isArray(x.example.steps) || x.example.steps.some(s => typeof s !== "string")) return false;
   if (!x.practice || typeof x.practice !== "object" || Array.isArray(x.practice) || typeof x.practice.question !== "string" || typeof x.practice.answer !== "string" || typeof x.practice.analysis !== "string") return false;
   if (x.diagramKey !== undefined && !ALLOWED_LESSON_DIAGRAMS.includes(x.diagramKey)) return false;
+  if (x.truthTable !== undefined) { if (!Array.isArray(x.truthTable) || x.truthTable.length > 33) return false; if (x.truthTable.some(row => !Array.isArray(row) || row.length > 10 || row.some(v => typeof v !== "string"))) return false; }
   return true;
 }
 function isElectronicLessonValid(x, kpId) { return isElectronicLessonShape(x) && (!kpId || x.id === kpId); }
@@ -1431,6 +1505,14 @@ function ensureElectronicCourseKps() {
     }
     const order = ["运算放大器结构与符号", "理想运放", "虚短与虚断", "比例运算", "加减运算", "积分与微分", "反馈的基本概念", "反馈类型识别", "负反馈对放大电路的影响"], ordered = order.map(n => c6.kps.find(k => k.name === n)).filter(Boolean), extras = c6.kps.filter(k => !ordered.includes(k));
     if (JSON.stringify(c6.kps.map(k => k.name)) !== JSON.stringify([...ordered, ...extras].map(k => k.name))) { c6.kps = [...ordered, ...extras]; changed = true; }
+  }
+  const c7 = tree.chapters.find(x => x.id === "cs-ch-7" || x.name === "数字逻辑基础");
+  if (c7) {
+    for (const [id, name, difficulty, importance, minutes, tags] of [["cs-ch-7-kp-4", "数字信号与模拟信号", "easy", "normal", 15, ["数字基础"]], ["cs-ch-7-kp-5", "二进制加减法", "easy", "key", 20, ["二进制"]], ["cs-ch-7-kp-6", "原码、反码与补码", "medium", "key", 25, ["补码"]], ["cs-ch-7-kp-7", "逻辑代数基本定律", "medium", "key", 25, ["逻辑代数"]], ["cs-ch-7-kp-8", "卡诺图基础", "medium", "key", 25, ["卡诺图"]], ["cs-ch-7-kp-9", "逻辑电路与表达式转换", "medium", "normal", 25, ["逻辑转换"]]]) {
+      if (!c7.kps.some(k => k.name === name)) { c7.kps.push({ id, name, difficulty, importance, estimatedMin: minutes, tags, prereq: [], zeroBased: false, createdAt: Date.now() }); changed = true; }
+    }
+    const order = ["数字信号与模拟信号", "进制转换", "二进制加减法", "原码、反码与补码", "逻辑门", "逻辑代数基本定律", "逻辑代数化简", "卡诺图基础", "逻辑电路与表达式转换"], ordered = order.map(n => c7.kps.find(k => k.name === n)).filter(Boolean), extras = c7.kps.filter(k => !ordered.includes(k));
+    if (JSON.stringify(c7.kps.map(k => k.name)) !== JSON.stringify([...ordered, ...extras].map(k => k.name))) { c7.kps = [...ordered, ...extras]; changed = true; }
   }
   if (changed) saveKnowledgeTree("cs", tree); return changed;
 }
@@ -4015,6 +4097,14 @@ function lessonDiagram(key) {
   if (key === "feedbackBasic") return '<svg viewBox="0 0 520 170" role="img" aria-label="反馈基本框图"><rect x="100" y="50" width="140" height="60" rx="8" fill="none" stroke="currentColor" stroke-width="2"/><text x="135" y="86" font-size="14">放大器 A</text><rect x="320" y="50" width="120" height="60" rx="8" fill="none" stroke="currentColor" stroke-width="2"/><text x="340" y="86" font-size="14">反馈网络 F</text><line x1="240" y1="80" x2="320" y2="80" stroke="currentColor" stroke-width="2"/><line x1="380" y1="110" x2="380" y2="145" stroke="currentColor" stroke-width="2"/><text x="400" y="150" font-size="12">反馈量送回输入</text><text x="40" y="86" font-size="12">输入</text></svg>';
   if (key === "feedbackTypes") return '<svg viewBox="0 0 520 180" role="img" aria-label="反馈类型分类示意图"><text x="30" y="45" font-size="14">电压反馈 / 电流反馈</text><text x="30" y="90" font-size="14">串联反馈 / 并联反馈</text><text x="30" y="140" font-size="13">看输出取样和输入比较方式</text></svg>';
   if (key === "negativeFeedback") return '<svg viewBox="0 0 520 170" role="img" aria-label="负反馈改善性能示意图"><text x="30" y="40" font-size="14">Af = A / (1 + AF)</text><text x="30" y="85" font-size="14">增益下降 · 稳定性提高</text><text x="30" y="130" font-size="14">失真减小 · 频带展宽</text></svg>';
+  if (key === "numberBases") return '<svg viewBox="0 0 560 170" role="img" aria-label="常用进制示意图"><text x="25" y="40" font-size="14">二进制：0 1</text><text x="25" y="80" font-size="14">八进制：0～7</text><text x="25" y="120" font-size="14">十进制：0～9</text><text x="300" y="80" font-size="14">十六进制：0～9 A～F</text></svg>';
+  if (key === "digitalSignal") return '<svg viewBox="0 0 560 170" role="img" aria-label="模拟信号与数字信号示意图"><path d="M40 100 C90 40 150 150 210 90 S300 50 360 100" fill="none" stroke="currentColor" stroke-width="2"/><path d="M400 120 V60 H460 V120 H520 V60" fill="none" stroke="currentColor" stroke-width="2"/><text x="80" y="150" font-size="12">模拟：连续变化</text><text x="420" y="150" font-size="12">数字：0 / 1</text></svg>';
+  if (key === "binaryAdd") return '<svg viewBox="0 0 520 180" role="img" aria-label="二进制加法示意图"><text x="80" y="50" font-size="18">1011</text><text x="60" y="90" font-size="18">+ 0110</text><line x1="50" y1="105" x2="260" y2="105" stroke="currentColor" stroke-width="2"/><text x="75" y="140" font-size="18">10001</text><text x="320" y="80" font-size="13">1+1 向高位进位</text></svg>';
+  if (key === "twosComplement") return '<svg viewBox="0 0 560 180" role="img" aria-label="补码示意图"><text x="25" y="45" font-size="14">原码：符号位 + 绝对值</text><text x="25" y="85" font-size="14">反码：负数数值位取反</text><text x="25" y="125" font-size="14">补码：反码 + 1</text></svg>';
+  if (key === "logicGates") return '<svg viewBox="0 0 620 220" role="img" aria-label="常见逻辑门示意图"><text x="15" y="30" font-size="13">与门</text><path d="M30 50 H70 Q110 50 110 80 Q110 110 70 110 H30 Z" fill="none" stroke="currentColor" stroke-width="2"/><text x="160" y="30" font-size="13">或门</text><path d="M170 50 Q215 50 235 80 Q215 110 170 110 Q185 80 170 50 Z" fill="none" stroke="currentColor" stroke-width="2"/><text x="310" y="30" font-size="13">非门</text><polygon points="320,50 370,80 320,110" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="378" cy="80" r="5" fill="none" stroke="currentColor" stroke-width="2"/><text x="455" y="30" font-size="13">异或门</text><path d="M460 50 Q505 50 525 80 Q505 110 460 110 Q475 80 460 50 Z" fill="none" stroke="currentColor" stroke-width="2"/><path d="M445 50 Q460 80 445 110" fill="none" stroke="currentColor" stroke-width="2"/><text x="15" y="170" font-size="13">与门全 1 才 1 · 或门有 1 就 1 · 非门取反 · 异或门不同为 1</text></svg>';
+  if (key === "logicLaws") return '<svg viewBox="0 0 560 180" role="img" aria-label="逻辑代数定律示意图"><text x="25" y="45" font-size="14">A + AB = A</text><text x="25" y="85" font-size="14">A + ¬AB = A + B</text><text x="25" y="125" font-size="14">¬(A+B) = ¬A·¬B</text></svg>';
+  if (key === "karnaugh") return '<svg viewBox="0 0 520 190" role="img" aria-label="两变量卡诺图示意图"><rect x="80" y="50" width="120" height="50" fill="none" stroke="currentColor" stroke-width="2"/><rect x="200" y="50" width="120" height="50" fill="none" stroke="currentColor" stroke-width="2"/><rect x="80" y="100" width="120" height="50" fill="none" stroke="currentColor" stroke-width="2"/><rect x="200" y="100" width="120" height="50" fill="none" stroke="currentColor" stroke-width="2"/><text x="130" y="80" font-size="14">0</text><text x="250" y="80" font-size="14">1</text><text x="130" y="130" font-size="14">1</text><text x="250" y="130" font-size="14">0</text><text x="70" y="170" font-size="12">行：A，列：B</text></svg>';
+  if (key === "logicConvert") return '<svg viewBox="0 0 560 180" role="img" aria-label="逻辑表达式和电路转换示意图"><text x="20" y="45" font-size="14">表达式：Y = AB + C</text><text x="20" y="90" font-size="14">A、B → 与门 → AB</text><text x="20" y="130" font-size="14">AB、C → 或门 → Y</text></svg>';
   return "";
 }
 function sheetElectronicLesson(kpId) {
@@ -4023,9 +4113,10 @@ function sheetElectronicLesson(kpId) {
   const lesson = electronicLesson(kpId), show = ui.ecShowPractice.has(kpId), status = knowledgeKpStatus("cs", kp);
   const chapterSelect = '<label class="f"><span>快速切换章节</span><select id="ecLessonChapter">' + tree.chapters.map(c => '<option value="' + esc(c.id) + '"' + (c.id === chapter.id ? " selected" : "") + ">" + esc(c.name) + "</option>").join("") + "</select></label>";
   const mastery = '<div class="row" style="flex-wrap:wrap">' + KNOWLEDGE_MASTERY.map((n, i) => '<button class="btn sm ' + (status === i ? "pri" : "") + '" data-act="ecSetMastery" data-k="' + esc(kpId) + '" data-v="' + i + '">' + n + "</button>").join("") + '<button class="btn sm" data-act="ecToggleFavorite" data-k="' + esc(kpId) + '">' + (kp.favorite ? "★ 已收藏" : "收藏") + "</button></div>";
+  const truthHtml = lesson && lesson.truthTable ? '<div class="card"><div class="card-head"><h2>真值表</h2></div><div class="tbl-wrap"><table>' + lesson.truthTable.map((row, i) => "<tr>" + row.map(v => (i === 0 ? "<th>" : "<td>") + esc(v) + (i === 0 ? "</th>" : "</td>")).join("") + "</tr>").join("") + "</table></div></div>" : "";
   const content = (lesson && lesson.invalid) ? '<div class="card empty">课程内容数据异常，无法显示。请检查备份或恢复数据。</div>' : lesson ? '<div class="card"><div class="card-head"><h2>解释</h2></div><div class="lesson-body">' + esc(lesson.explanation) + '</div></div>' +
     '<div class="card"><div class="card-head"><h2>公式与符号</h2></div><div class="lesson-formula">' + esc(lesson.formula) + '</div><div class="small" style="margin-top:8px">' + lesson.symbols.map(x => "<div>" + esc(x) + "</div>").join("") + '</div></div>' +
-    (lesson.diagramKey ? '<div class="card"><div class="card-head"><h2>电路示意图</h2></div><div class="lesson-svg">' + lessonDiagram(lesson.diagramKey) + "</div></div>" : "") +
+    truthHtml + (lesson.diagramKey ? '<div class="card"><div class="card-head"><h2>电路示意图</h2></div><div class="lesson-svg">' + lessonDiagram(lesson.diagramKey) + "</div></div>" : "") +
     '<div class="card"><div class="card-head"><h2>基础例题</h2></div><div class="lesson-body"><div>' + esc(lesson.example.question) + '</div><ol class="lesson-steps">' + lesson.example.steps.map(x => "<li>" + esc(x) + "</li>").join("") + '</ol><div><b>答案：</b>' + esc(lesson.example.answer) + "</div></div></div>" +
     '<div class="card"><div class="card-head"><h2>练习</h2></div><div class="lesson-body"><div>' + esc(lesson.practice.question) + '</div><div class="row" style="margin-top:8px"><button class="btn sm" data-act="ecToggleAnswer" data-k="' + esc(kpId) + '">' + (show ? "隐藏答案与解析" : "显示答案与解析") + "</button></div>" + (show ? '<div class="note-banner" style="margin-top:8px"><b>答案：</b>' + esc(lesson.practice.answer) + '<div class="small" style="margin-top:6px">' + esc(lesson.practice.analysis) + "</div></div>" : "") + "</div></div>" : '<div class="card empty">这个知识点的教学内容将在后续阶段补充。</div>';
   openSheet(sheetHead("电子技术基础 · " + esc(kp.name)) + chapterSelect + '<div class="small muted" style="margin:6px 0">' + esc(KNOWLEDGE_MASTERY[status] || "完全不会") + " · 难度 " + esc(knowledgeDifficultyName(kp.difficulty)) + " · " + esc(knowledgeImportanceName(kp.importance)) + (kp.zeroBased ? " · 零基础" : "") + "</div>" + mastery + content +

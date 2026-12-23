@@ -135,6 +135,9 @@ jobs:
       - name: Phase 5 electronic op-amp lesson tests
         env: { PLAYWRIGHT_CHANNEL: chrome }
         run: node tests/phase5-electronic-opamp-lessons.test.mjs
+      - name: Phase 5 electronic digital lesson tests
+        env: { PLAYWRIGHT_CHANNEL: chrome }
+        run: node tests/phase5-electronic-digital-lessons.test.mjs
   rust:
     runs-on: ubuntu-latest
     timeout-minutes: 30
