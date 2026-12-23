@@ -2965,7 +2965,7 @@ function qWrongFiltered() {
   });
 }
 function quizActive() { return DB.raw("quiz").filter(s => !s.electronic && !s.submitted && !s.abandoned && !s.deleted).sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0))[0] || null; }
-function quizSessions() { return DB.all("quiz").filter(s => s.submitted).sort((a, b) => (b.submittedAt || b.updatedAt || 0) - (a.submittedAt || a.updatedAt || 0)); }
+function quizSessions() { return DB.all("quiz").filter(s => !s.electronic && s.submitted).sort((a, b) => (b.submittedAt || b.updatedAt || 0) - (a.submittedAt || a.updatedAt || 0)); }
 function quizStats() {
   const sessions = quizSessions(), bySubj = {}, byChapter = {}, days = new Set();
   let total = 0, correct = 0, todayTotal = 0, todayCorrect = 0;
@@ -3094,7 +3094,7 @@ function startCardRun(mode) {
   ui.cardRun = { ids: cs.map(c => c.id), index: 0, mode }; ui.qbankTab = "cards"; render();
 }
 function startQuizWithQuestions(qs, mode, title) {
-  for (const s of DB.raw("quiz")) if (!s.submitted && !s.abandoned && !s.deleted) DB.put("quiz", { ...s, abandoned: true, updatedAt: Date.now() });
+  for (const s of DB.raw("quiz")) if (!s.electronic && !s.submitted && !s.abandoned && !s.deleted) DB.put("quiz", { ...s, abandoned: true, updatedAt: Date.now() });
   const rec = { id: "quiz" + uid(), mode: mode || "sequence", title: title || "刷题", questionIds: qs.map(q => q.id), answers: {}, index: 0, startedAt: Date.now(), updatedAt: Date.now(), submitted: false, abandoned: false };
   DB.put("quiz", rec); ui.quizResultId = ""; ui.quizConfirm = false; ui.qbankTab = "quiz";
   return rec;
