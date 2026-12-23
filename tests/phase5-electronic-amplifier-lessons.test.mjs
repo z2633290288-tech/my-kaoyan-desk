@@ -55,10 +55,50 @@ assert.match(sheet, /答案：ΔUo = 2 V，\|Au\| = 200/);
 assert.equal(await page.locator(".lesson-svg svg").count(), 1);
 await page.locator('[data-act="close"]').first().click();
 
+await page.locator('[data-act="ecOpenLesson"][data-k="cs-ch-5-kp-2"]').click();
+sheet = await page.locator(".sheet").textContent();
+assert.match(sheet, /直流负载线/);
+assert.match(sheet, /6\.05 V/);
+assert.match(sheet, /Q 点接近负载线中部/);
+assert.equal(await page.locator(".lesson-svg svg").count(), 1);
+await page.locator('[data-act="close"]').first().click();
+
+await page.locator('[data-act="ecOpenLesson"][data-k="cs-ch-5-kp-3"]').click();
+sheet = await page.locator(".sheet").textContent();
+assert.match(sheet, /动态分析/);
+assert.match(sheet, /\|Au\|=200/);
+assert.equal(await page.locator(".lesson-svg svg").count(), 1);
+await page.locator('[data-act="close"]').first().click();
+
 await page.locator('[data-act="ecOpenLesson"][data-k="cs-ch-5-kp-4"]').click();
 sheet = await page.locator(".sheet").textContent();
 assert.match(sheet, /射极跟随器/);
 assert.match(sheet, /Au ≈ 1/);
+assert.match(sheet, /直流 UE≈4\.3 V/);
+assert.match(sheet, /交流输出 uo≈2 mV/);
+assert.equal(await page.locator(".lesson-svg svg").count(), 1);
+await page.locator('[data-act="close"]').first().click();
+
+await page.locator('[data-act="ecOpenLesson"][data-k="cs-ch-5-kp-5"]').click();
+sheet = await page.locator(".sheet").textContent();
+assert.match(sheet, /共基极放大电路/);
+assert.match(sheet, /输出与输入同相/);
+assert.equal(await page.locator(".lesson-svg svg").count(), 1);
+await page.locator('[data-act="close"]').first().click();
+
+await page.locator('[data-act="ecOpenLesson"][data-k="cs-ch-5-kp-6"]').click();
+sheet = await page.locator(".sheet").textContent();
+assert.match(sheet, /共射：/);
+assert.match(sheet, /共集：/);
+assert.match(sheet, /共基：/);
+assert.equal(await page.locator(".lesson-svg svg").count(), 1);
+await page.locator('[data-act="close"]').first().click();
+
+await page.locator('[data-act="ecOpenLesson"][data-k="cs-ch-5-kp-7"]').click();
+sheet = await page.locator(".sheet").textContent();
+assert.match(sheet, /直流通路/);
+assert.match(sheet, /交流通路/);
+assert.match(sheet, /耦合电容/);
 assert.equal(await page.locator(".lesson-svg svg").count(), 1);
 await page.locator('[data-act="close"]').first().click();
 

@@ -1226,10 +1226,10 @@ const DEFAULT_ELECTRONIC_LESSONS = [
   },
   {
     id: "cs-ch-5-kp-2", title: "静态工作点", chapterId: "cs-ch-5", diagramKey: "amplifierQ",
-    explanation: "静态工作点 Q 是没有输入信号时三极管的直流状态，主要看 IBQ、ICQ 和 VCEQ。Q 点必须放在放大区中间，输入信号才能上下摆动而不失真。固定偏置电路的 Q 点由 VCC、RB、RC 和 β 决定；温度或 β 改变时，Q 点可能漂移。",
-    formula: "IBQ ≈ (VCC - UBE) / RB\nICQ = βIBQ\nVCEQ = VCC - ICQ × RC",
-    symbols: ["IBQ、ICQ：静态基极、集电极电流", "VCEQ：静态集电极-发射极电压", "UBE：硅管约 0.7 V", "Q 点：静态工作点"],
-    example: { question: "VCC=12 V，RB=300 kΩ，β=100，RC=2 kΩ，求 Q 点。", steps: ["IBQ = (12 - 0.7) / 300000 ≈ 37.7 μA。", "ICQ = βIBQ = 100 × 37.7 μA = 3.77 mA。", "VCEQ = 12 - 3.77 mA × 2 kΩ ≈ 4.46 V。", "VCEQ 接近电源电压的一半，Q 点位置较合适。"], answer: "IBQ≈37.7 μA，ICQ≈3.77 mA，VCEQ≈4.46 V" },
+    explanation: "静态工作点 Q 是没有输入信号时三极管的直流状态，主要看 IBQ、ICQ 和 VCEQ。Q 点应放在直流负载线的中部，输入信号才能上下摆动而不失真。固定偏置电路的 Q 点由 VCC、RB、RC 和 β 决定；温度或 β 改变时，Q 点可能漂移。负载线由 UCE = VCC - IC × RC 画出，Q 点靠近截止区或饱和区都会使输出容易削波。",
+    formula: "IBQ ≈ (VCC - UBE) / RB\nICQ = βIBQ\nVCEQ = VCC - ICQ × RC\n直流负载线：UCE = VCC - IC × RC",
+    symbols: ["IBQ、ICQ：静态基极、集电极电流", "VCEQ：静态集电极-发射极电压", "UBE：硅管约 0.7 V", "Q 点：静态工作点", "负载线：由 VCC、RC 决定的直流工作线"],
+    example: { question: "VCC=12 V，RB=380 kΩ，β=100，RC=2 kΩ，求 Q 点并判断位置。", steps: ["IBQ = (12 - 0.7) / 380000 ≈ 29.7 μA。", "ICQ = βIBQ = 100 × 29.7 μA ≈ 2.97 mA。", "VCEQ = 12 - 2.97 mA × 2 kΩ ≈ 6.05 V。", "电源电压一半为 6 V，VCEQ≈6.05 V，Q 点接近负载线中部，位置较合适。"], answer: "IBQ≈29.7 μA，ICQ≈2.97 mA，VCEQ≈6.05 V，Q 点接近中点" },
     practice: { question: "VCC=9 V，RB=200 kΩ，β=100，RC=1 kΩ，求 Q 点。", answer: "IBQ≈41.5 μA，ICQ≈4.15 mA，VCEQ≈4.85 V", analysis: "先按硅管 0.7 V 求 IBQ，再用 β 求 ICQ，最后用 VCC 减去 RC 压降。" },
   },
   {
@@ -1242,11 +1242,11 @@ const DEFAULT_ELECTRONIC_LESSONS = [
   },
   {
     id: "cs-ch-5-kp-4", title: "共集电极放大电路", chapterId: "cs-ch-5", diagramKey: "commonCollector",
-    explanation: "共集电极放大电路从基极输入、从发射极输出，集电极接交流地，所以又叫射极跟随器。它的电压放大倍数接近 1，输出电压跟随输入电压变化，输出与输入同相；但电流放大倍数较大，输入电阻高、输出电阻低，常用来做缓冲级，减少后级电路对前级的影响。",
-    formula: "Au ≈ 1（同相）\nAi 较大\nRi 高，Ro 低",
-    symbols: ["Au：电压放大倍数", "Ai：电流放大倍数", "Ri：输入电阻", "Ro：输出电阻"],
-    example: { question: "射极跟随器输入 5 V，三极管 UBE≈0.7 V，忽略其他压降，输出约是多少？", steps: ["输出从发射极取出，发射极电压比基极低约 0.7 V。", "Uo ≈ Ui - 0.7 V。", "Uo ≈ 5 - 0.7 = 4.3 V。", "输出与输入同相，电压放大倍数接近 1。"], answer: "Uo ≈ 4.3 V" },
-    practice: { question: "射极跟随器输入 3.3 V，UBE≈0.7 V，输出约为多少？", answer: "Uo ≈ 3.3 - 0.7 = 2.6 V", analysis: "共集电路输出电压跟随输入电压，但要减去发射结压降；它的主要作用是阻抗变换，而不是提高电压。" },
+    explanation: "共集电极放大电路从基极输入、从发射极输出，集电极接交流地，所以又叫射极跟随器。直流分析时，发射极直流电压约等于基极直流电压减去 UBE（硅管约 0.7 V）；交流分析时，输入输出信号都通过耦合电容，交流输出电压近似跟随交流输入电压，电压放大倍数接近 1，不需要再从交流信号中减去 0.7 V。共集电路电流放大倍数较大，输入电阻高、输出电阻低，常用来做缓冲级。",
+    formula: "直流：UE ≈ UB - UBE\n交流：uo ≈ ui，Au ≈ 1（同相）\nAi 较大，Ri 高，Ro 低",
+    symbols: ["Au：电压放大倍数", "Ai：电流放大倍数", "Ri：输入电阻", "Ro：输出电阻", "UBE：基极-发射极直流导通电压，硅管约 0.7 V"],
+    example: { question: "射极跟随器基极直流电压 5 V，UBE≈0.7 V；若输入交流小信号 2 mV，求发射极直流电压和输出交流信号。", steps: ["直流偏置：UE ≈ UB - UBE = 5 - 0.7 = 4.3 V。", "交流通路中耦合电容隔直，交流输出电压跟随交流输入。", "uo ≈ ui = 2 mV，电压放大倍数接近 1。", "不要在交流信号上再减去 0.7 V，0.7 V 是直流偏置压降。"], answer: "直流 UE≈4.3 V；交流输出 uo≈2 mV" },
+    practice: { question: "基极直流电压 3.3 V，UBE≈0.7 V，输入交流 5 mV，求发射极直流电压和输出交流。", answer: "直流 UE≈3.3-0.7=2.6 V；交流输出≈5 mV", analysis: "直流分析才需要减去 UBE；交流小信号下共集电路是电压跟随器，输入和输出交流幅度近似相等。" },
   },
   {
     id: "cs-ch-5-kp-5", title: "共基极放大电路", chapterId: "cs-ch-5", diagramKey: "commonBase",
