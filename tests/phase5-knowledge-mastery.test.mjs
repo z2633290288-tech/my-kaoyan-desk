@@ -64,7 +64,7 @@ assert.equal(mastery.p2.status, 1);
 assert.equal(mastery.s.learned, 3);
 assert.equal(mastery.s.weak, 1);
 assert.equal(mastery.s.due, 1);
-assert.equal(mastery.s.unlearned, 36);
+assert.equal(mastery.s.unlearned, 42);
 
 await page.locator("#ksStatusFilter").selectOption("2");
 await page.waitForTimeout(80);
@@ -81,7 +81,7 @@ await page.evaluate(() => { ui.view = "home"; render(); });
 const homeText = await page.locator("#main").textContent();
 assert.match(homeText, /四科知识体系进度/);
 assert.match(homeText, /电子技术基础/);
-assert.match(homeText, /3 \/ 39/);
+assert.match(homeText, /3 \/ 45/);
 assert.equal(await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth + 2), false);
 
 await page.evaluate(() => { ui.view = "knowledge"; render(); });
