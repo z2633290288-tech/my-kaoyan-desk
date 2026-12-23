@@ -36,7 +36,7 @@ const content = await page.evaluate(() => {
   return { order: c.kps.map(k => k.name), count: DB.all("electronicLessons").length, lessons: c.kps.map(k => { const x = electronicLesson(k.id); return { title: x.title, valid: isElectronicLessonValid(x, k.id), answer: x.practice.answer }; }) };
 });
 assert.deepEqual(content.order, ["数字信号与模拟信号", "进制转换", "二进制加减法", "原码、反码与补码", "逻辑门", "逻辑代数基本定律", "逻辑代数化简", "卡诺图基础", "逻辑电路与表达式转换"]);
-assert.equal(content.count, 53);
+assert.equal(content.count, 63);
 assert.ok(content.lessons.every(x => x.valid));
 assert.match(content.lessons[0].answer, /0 和 1/);
 assert.match(content.lessons[1].answer, /22/);
