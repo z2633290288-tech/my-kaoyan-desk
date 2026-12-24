@@ -2452,15 +2452,6 @@ function homeCfgCard() {
   return '<div class="card"><div class="card-head"><h2>首页模块</h2><span class="small muted">勾选显示，按钮调整顺序</span></div>' + cfg.order.map((k, i) => { const def = HOME_MODULES.find(m => m[0] === k); return '<div class="row" style="justify-content:space-between"><label class="row small" style="gap:6px"><input type="checkbox" data-act="homeCfgToggle" data-k="' + k + '"' + (cfg.hidden.has(k) ? "" : " checked") + "> " + def[1] + '</label><div class="row"><button class="btn sm" data-act="homeCfgMove" data-k="' + k + '" data-d="-1"' + (i === 0 ? " disabled" : "") + '>上移</button><button class="btn sm" data-act="homeCfgMove" data-k="' + k + '" data-d="1"' + (i === cfg.order.length - 1 ? " disabled" : "") + ">下移</button></div></div>"; }).join("") + "</div>";
 }
 function examUpdatedText(ts) { if (!ts) return "未记录"; try { return new Date(ts).toLocaleString("zh-CN", { hour12: false }); } catch (e) { return "未记录"; } }
-function examInfoCard() {
-  const cfg = examConfig(APP_MODE), total = examConfigTotal(cfg);
-  return '<div class="card"><div class="card-head"><h2>当前考试模式 · ' + esc(EXAM_MODE_LABELS[APP_MODE] || modeCfg().label) + '</h2><span class="small muted">最后更新 ' + esc(examUpdatedText(cfg.updatedAt)) + '</span></div>' +
-    '<div class="row small" style="gap:12px;flex-wrap:wrap"><span>地区：<b>' + esc(cfg.region || "未设置") + "</b></span><span>考试类型：<b>" + esc(cfg.examType || "未设置") + "</b></span><span>目标年份：<b>" + esc(cfg.targetYear || "") + " 年</b></span></div>" +
-    '<div class="row small" style="gap:12px;flex-wrap:wrap"><span>专科专业：<b>' + esc(cfg.juniorMajor || "未设置") + "</b></span><span>目标本科专业：<b>" + esc(cfg.targetMajor || "未设置") + "</b></span><span>总分：<b class=\"num\">" + total + "</b></span></div>" +
-    '<div class="small muted" style="margin-top:8px">考试科目：' + (cfg.subjects.length ? cfg.subjects.map(s => '<span class="pill" style="margin-right:6px;display:inline-block">' + esc(s.name) + " " + s.full + " 分</span>").join("") : "暂无科目") + "</div>" +
-    '<div class="note-banner" style="margin:10px 0 0"><b>' + esc(cfg.policyStatus || "等待官方政策公布") + "</b><div class=\"small muted\">参考配置会随官方政策变化更新，不代表最终考试政策。</div></div>" +
-    '<div class="row" style="margin-top:8px"><button class="btn sm" data-act="go" data-v="examMode">修改考试信息</button></div></div>';
-}
 function knowledgeHomeCard() {
   return '<div class="card"><div class="card-head"><h2>四科知识体系进度</h2><button class="btn sm" data-act="go" data-v="knowledge">查看知识体系</button></div>' +
     SK.map(s => { const st = knowledgeTreeStats(s, knowledgeTree(s)); return '<div class="li"><span class="grow">' + esc(SUBJ[s].name) + '</span><span class="num">' + st.learned + " / " + st.total + " · " + st.rate + '%</span></div><div class="bar"><i style="width:' + st.rate + '%;background:var(--' + s + ')"></i></div>'; }).join("") + "</div>";
@@ -2494,7 +2485,7 @@ function vHome() {
       tile("mistakes", "", "cam", "错题本", openM + "<small>道未弄懂</small>", (mDue ? "今天要刷 " + mDue + " 道 · " : "") + "本周新增 " + newM + " 道", "", "拍一道") +
       tile("report", "", "doc", "本周周报", (wMin / 60).toFixed(1) + "<small>小时</small>", ws.slice(5).replace("-", ".") + " — " + addDays(ws, 6).slice(5).replace("-", ".") + " · 可导出给学长", "", "生成周报") +
       tile("kb", "", "kb", "知识库", kbL + "<small>/ " + kbN + " 学过</small>", "点一下就能标记掌握程度", "", "去标记") +
-    "</section></div></div>" + knowledgeHomeCard() + examInfoCard() + homeCustomHTML();
+    "</section></div></div>" + knowledgeHomeCard() + homeCustomHTML();
 }
 
 /* ====================== 今日待办（单独一页） ====================== */
@@ -5544,7 +5535,7 @@ function vExamMode() {
     '<div class="card"><div class="card-head"><h2>考试科目与分值</h2><span class="small muted">总分 <b class="num">' + total + '</b> 分 · 分值可调整</span></div>' +
       (cfg.subjects.length ? cfg.subjects.map(s => '<div class="li ex-subj" data-exid="' + esc(s.id) + '"><div class="grow"><label class="f"><span>科目名称</span><input type="text" id="exName_' + esc(s.id) + '" value="' + esc(s.name) + '"></label></div><label class="f"><span>满分</span><input type="number" id="exFull_' + esc(s.id) + '" min="0" max="1000" value="' + s.full + '"></label><label class="f"><span>目标分</span><input type="number" id="exTarget_' + esc(s.id) + '" min="0" max="1000" value="' + s.target + '"></label><span class="small muted">目标/满分 ' + (s.full > 0 ? Math.round(s.target / s.full * 100) : 0) + '%</span><button class="btn sm danger" data-act="examSubjectDel" data-id="' + esc(s.id) + '">删除</button></div>').join("") : '<div class="empty">还没有考试科目。请点击新增科目。</div>') +
       '<div class="row" style="margin-top:10px"><button class="btn" data-act="examSubjectAdd">+ 新增科目</button><button class="btn pri" data-act="saveExamConfig">保存考试信息</button></div></div>' +
-    '<div class="card"><div class="card-head"><h2>首页显示</h2></div><div class="small muted">首页会显示当前考试模式、目标年份、目标本科专业、考试科目、总分、政策状态和最后更新时间。</div></div>';
+    '<div class="card"><div class="card-head"><h2>首页显示</h2></div><div class="small muted">当前考试模式不再占用首页空间，可在“考试模式”页查看和修改目标年份、专业、考试科目、总分与政策状态。</div></div>';
 }
 function vSetup() {
   const s = S();

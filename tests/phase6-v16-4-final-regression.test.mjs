@@ -46,6 +46,10 @@ for (const r of viewResults) {
   assert.equal(r.overflow, false, r.view + " has horizontal overflow");
 }
 
+await page.evaluate(() => { ui.view = "home"; render(); });
+assert.doesNotMatch(await page.locator("#main").textContent(), /当前考试模式/);
+assert.equal(await page.locator('#main [data-v="examMode"]').count(), 0);
+
 const tabResults = await page.evaluate(() => {
   const out = [];
   ui.view = "qbank";

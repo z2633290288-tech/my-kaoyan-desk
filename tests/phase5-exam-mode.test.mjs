@@ -67,17 +67,11 @@ assert.deepEqual(zsb.counts, [1, 1, 1, 1]);
 
 await page.evaluate(() => { ui.view = "home"; render(); });
 const homeText = await page.locator("#main").textContent();
-assert.match(homeText, /当前考试模式 · 广东普通专升本模式/);
-assert.match(homeText, /2028 年/);
-assert.match(homeText, /电子信息工程/);
-assert.match(homeText, /政治理论/);
-assert.match(homeText, /电子技术基础/);
-assert.match(homeText, /总分：\s*500/);
-assert.match(homeText, /等待2028年官方政策公布/);
+assert.doesNotMatch(homeText, /当前考试模式/);
+assert.doesNotMatch(homeText, /修改考试信息/);
 assert.match(homeText, /考试日期待官方公布/);
 assert.match(homeText, /内部规划参考/);
 assert.doesNotMatch(homeText, /距离 2028/);
-assert.match(homeText, /最后更新/);
 
 await page.evaluate(() => { ui.view = "school"; render(); });
 const zsbSchool = await page.locator("#main").textContent();
