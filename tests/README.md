@@ -35,6 +35,7 @@ node tests/phase5-v15-5-1-overall.test.mjs
 node tests/phase5-v15-5-2-1-time.test.mjs
 node tests/phase5-v16-2-navigation.test.mjs
 node tests/phase6-v16-3-simplification.test.mjs
+node tests/phase6-v16-4-final-regression.test.mjs
 node tests/phase5-cards.test.mjs
 node tests/phase5-acceptance.test.mjs
 node tests/phase5-study-plans.test.mjs
@@ -87,6 +88,7 @@ node tests/phase5-electronic-sequential-lessons.test.mjs
 - `phase5-v15-5-2-1-time.test.mjs`：V1.5.5.2.1 四科学习时间对比，覆盖累计/7天/30天/90天、占比、负时长、Infinity、NaN、单科详情和周期切换。
 - `phase5-v16-2-navigation.test.mjs`：V1.6.2 导航菜单精简，覆盖更多页分组、计划入口合并、错题入口合并、两套错题数据和手机布局。
 - `phase6-v16-3-simplification.test.mjs`：V1.6.3.1 错题页面操作简化、V1.6.3.2 知识体系浏览/编辑模式和 V1.6.3.3 模拟考试设置简化，覆盖核心按钮、筛选排序、批量操作、两套错题数据、浏览/编辑模式、未保存提醒、默认/高级设置、刷新保留、开始确认、配置变化失效和失败确认保护。
+- `phase6-v16-4-final-regression.test.mjs`：V1.6.4 收尾回归，覆盖主要页面、题库页签、计划页签、错题双页签、更多页分组和 390px 窄屏无横向溢出。
 - `phase5-cards.test.mjs`：记忆卡片新增/编辑/删除、分类搜索、随机抽卡、正反面翻转、连续学习、只学未掌握、掌握筛选、卡片独立历史、四档复习、间隔复习、备份和刷新后持久化。
 - `phase5-acceptance.test.mjs`：损坏/不完整备份不破坏现有数据、旧版本备份迁移兼容、手机视口卡片学习/翻转/评分/刷新/备份恢复。
 - `phase5-study-plans.test.mjs`：每日学习计划新增/编辑/删除、每天/每周重复、自动生成任务、去重、计划更新同步任务、任务备注/完成时间、手机布局、备份恢复和刷新后持久化。
@@ -116,4 +118,4 @@ node tests/phase5-electronic-sequential-lessons.test.mjs
 
 这两个 Playwright 测试会启动本机临时 HTTP 服务，不会修改项目数据文件；桌面桥接测试会先生成被 `.gitignore` 忽略的 `src-tauri/web/`。
 
-GitHub Actions 的 `verify.yml` 会安装 `playwright` 包并使用系统 Chrome（`PLAYWRIGHT_CHANNEL=chrome`）运行全部五十套测试，避免在 CI 中额外下载 Chromium。
+GitHub Actions 的 `verify.yml` 会安装 `playwright` 包并使用系统 Chrome（`PLAYWRIGHT_CHANNEL=chrome`）运行全部五十一套测试，避免在 CI 中额外下载 Chromium。
