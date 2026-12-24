@@ -2348,7 +2348,7 @@ const VIEWS = [
   ["home","总览"],["focus","专注"],["today","今日"],["progress","进度"],["kb","知识库"],["knowledge","知识体系"],["electronic","电子技术基础"],["qbank","题库"],["mistakes","错题本"],["report","周报"],["stats","统计"],["plan","规划"],["exams","套卷"],["materials","资料"],["graph","图谱"],["school","院校"],["summary","总结"],["examMode","考试模式"],["setup","设置"],["notices","通知"],
 ];
 const VIEW_KEYS = VIEWS.map(v => v[0]);
-const ui = { view: "home", kbSubj: "math", kbFilter: "all", kbQuery: "", open: new Set(), ksOpen: new Set(["math", "eng", "pol", "cs"]), ksQuery: "", ksStatusFilter: "all", ksMasteryFilter: "all", ecClosed: new Set(), ecQuery: "", ecShowPractice: new Set(), mf: { subj: "all", state: "open", reason: "all", chapter: "all", kp: "all", mastery: "all" }, examSubj: "math", draft: null, sheet: null, confirm: null, taskFilter: { state: "all", subj: "all" }, matTab: "materials", noteQuery: "", notifFilter: "all", reportPeriod: "week", repDay: "", repMonth: "", qbankTab: "bank", qf: { subj: "all", chapter: "all", difficulty: "all", type: "all", query: "" }, ef: { module: "all", chapter: "all", kpId: "all", type: "all", difficulty: "all", importance: "all", query: "" }, qwFilter: "open", qwSubj: "all", qwChapter: "all", qwKp: "all", qwWrongCount: "all", qwImportant: "all", qwSort: "recent", qwSelected: new Set(), qwQuery: "", weakSubj: "all", weakSort: "index", qfavoriteQuery: "", qrevSubj: "all", qrevFrom: "", qrevTo: "", cf: { subj: "all", chapter: "all", kind: "all", mastery: "all", query: "" }, cardFlip: new Set(), cardRun: null, cHisSubj: "all", cHisFrom: "", cHisTo: "", cHisLimit: 100, cardRandomId: "", quizResultId: "", epResultId: "", epDetailId: "", epDetailIndex: 0, examResultId: "", examConfirm: false, examFrom: "", examTo: "", examCompareA: "", examCompareB: "", examDeleteId: "", examDeleteConfirm: false, eexamForm: null, quizConfirm: false };
+const ui = { view: "home", kbSubj: "math", kbFilter: "all", kbQuery: "", open: new Set(), ksOpen: new Set(["math", "eng", "pol", "cs"]), ksQuery: "", ksStatusFilter: "all", ksMasteryFilter: "all", ecClosed: new Set(), ecQuery: "", ecShowPractice: new Set(), mf: { subj: "all", state: "open", reason: "all", chapter: "all", kp: "all", mastery: "all" }, examSubj: "math", draft: null, sheet: null, confirm: null, taskFilter: { state: "all", subj: "all" }, matTab: "materials", noteQuery: "", notifFilter: "all", reportPeriod: "week", repDay: "", repMonth: "", qbankTab: "bank", qf: { subj: "all", chapter: "all", difficulty: "all", type: "all", query: "" }, ef: { module: "all", chapter: "all", kpId: "all", type: "all", difficulty: "all", importance: "all", query: "" }, qwFilter: "open", qwSubj: "all", qwChapter: "all", qwKp: "all", qwWrongCount: "all", qwImportant: "all", qwSort: "recent", qwSelected: new Set(), qwQuery: "", weakSubj: "all", weakSort: "index", overallPeriod: "30", overallDetailSubj: "", qfavoriteQuery: "", qrevSubj: "all", qrevFrom: "", qrevTo: "", cf: { subj: "all", chapter: "all", kind: "all", mastery: "all", query: "" }, cardFlip: new Set(), cardRun: null, cHisSubj: "all", cHisFrom: "", cHisTo: "", cHisLimit: 100, cardRandomId: "", quizResultId: "", epResultId: "", epDetailId: "", epDetailIndex: 0, examResultId: "", examConfirm: false, examFrom: "", examTo: "", examCompareA: "", examCompareB: "", examDeleteId: "", examDeleteConfirm: false, eexamForm: null, quizConfirm: false };
 const ALIAS = { todo: "today", review: "today" };
 function go(v) { v = ALIAS[v] || v; if (!VIEW_KEYS.includes(v) && v !== "more") v = "home"; ui.view = v; try { if (location.hash !== "#" + v) history.replaceState(null, "", "#" + v); } catch (e) {} render(); window.scrollTo(0, 0); }
 window.addEventListener("hashchange", () => { let h = location.hash.slice(1); h = ALIAS[h] || h; if (h && h !== ui.view) { ui.view = VIEW_KEYS.includes(h) || h === "more" ? h : "home"; render(); window.scrollTo(0, 0); } });
@@ -5018,12 +5018,15 @@ function vSmartPlan() {
 
 function overallSubjectStats() {
   const t = today(), from7 = addDays(t, -6), from30 = addDays(t, -29), stats = {};
-  SK.forEach(s => stats[s] = { subj: s, totalMinutes: 0, minutes7: 0, minutes30: 0, sessions: 0, taskTotal: 0, taskDone: 0, practiceTotal: 0, practiceCorrect: 0, wrongCount: 0, wrongUnmastered: 0, knowledgeTotal: 0, knowledgeMastered: 0, knowledgeStarted: 0, exam: null });
+  const from90 = addDays(t, -89);
+  SK.forEach(s => stats[s] = { subj: s, totalMinutes: 0, minutes7: 0, minutes30: 0, minutes90: 0, sessions: 0, sessions7: 0, sessions30: 0, sessions90: 0, taskTotal: 0, taskDone: 0, practiceTotal: 0, practiceCorrect: 0, wrongCount: 0, wrongUnmastered: 0, knowledgeTotal: 0, knowledgeMastered: 0, knowledgeStarted: 0, exam: null });
   for (const x of DB.all("sessions")) {
     const st = stats[x.subj]; if (!st) continue;
-    const m = +x.minutes || 0; st.sessions++; st.totalMinutes += m;
-    if (x.date && x.date >= from7 && x.date <= t) st.minutes7 += m;
-    if (x.date && x.date >= from30 && x.date <= t) st.minutes30 += m;
+    const raw = +x.minutes; if (!Number.isFinite(raw) || raw <= 0) continue;
+    const m = Math.min(1440, raw); st.sessions++; st.totalMinutes += m;
+    if (x.date && x.date >= from7 && x.date <= t) { st.minutes7 += m; st.sessions7++; }
+    if (x.date && x.date >= from30 && x.date <= t) { st.minutes30 += m; st.sessions30++; }
+    if (x.date && x.date >= from90 && x.date <= t) { st.minutes90 += m; st.sessions90++; }
   }
   for (const x of DB.all("todos")) { const st = stats[x.subj]; if (!st) continue; st.taskTotal++; if (x.done) st.taskDone++; }
   for (const s of DB.all("quiz")) {
@@ -5050,21 +5053,46 @@ function overallSubjectStats() {
   total.accuracy = total.practice ? Math.round(total.correct / total.practice * 100) : null;
   return { subjects: out, total };
 }
+function overallPeriodRange(period) {
+  const t = today();
+  if (period === "7") return { from: addDays(t, -6), to: t, label: "最近7天" };
+  if (period === "30") return { from: addDays(t, -29), to: t, label: "最近30天" };
+  if (period === "90") return { from: addDays(t, -89), to: t, label: "最近90天" };
+  return { from: "", to: t, label: "累计" };
+}
+function overallPeriodMinutes(st, period) { return period === "7" ? st.minutes7 : period === "30" ? st.minutes30 : period === "90" ? st.minutes90 : st.totalMinutes; }
+function overallPeriodCount(st, period) { return period === "7" ? st.sessions7 : period === "30" ? st.sessions30 : period === "90" ? st.sessions90 : st.sessions; }
+function overallSubjectSessions(subj, period) {
+  const range = overallPeriodRange(period);
+  return DB.all("sessions").filter(x => x.subj === subj && (+x.minutes > 0) && (!range.from || (x.date && x.date >= range.from)) && (!x.date || x.date <= range.to)).sort((a, b) => (b.date || "").localeCompare(a.date || "") || (b.createdAt || 0) - (a.createdAt || 0));
+}
 function vOverallAnalysis() {
-  const o = overallSubjectStats();
+  if (ui.overallDetailSubj) {
+    const subj = ui.overallDetailSubj, period = ui.overallPeriod || "30", range = overallPeriodRange(period), list = overallSubjectSessions(subj, period), mins = list.reduce((n, x) => n + Math.min(1440, +x.minutes || 0), 0);
+    return '<div class="page-head"><div><div class="eyebrow">OVERALL · 学习记录</div><h1>' + SUBJ[subj].name + ' · ' + range.label + '学习记录</h1><p class="small muted">数据来自真实学习会话；异常或负时长记录已忽略。</p></div><button class="btn" data-act="overallDetailBack">返回四科综合</button></div>' +
+      '<div class="card"><div class="card-head"><h2>' + SUBJ[subj].name + '</h2><span class="small muted">' + list.length + ' 条 · 合计 ' + (list.length ? fmtMin(mins) : "暂无数据") + '</span></div>' + (list.length ? list.map(x => '<div class="li"><div class="grow"><div class="t">' + esc(x.date || "未记录日期") + (x.note ? " · " + esc(x.note) : "") + '</div><div class="small muted">学习时长 ' + fmtMin(Math.min(1440, +x.minutes || 0)) + '</div></div></div>').join("") : '<div class="empty">该周期暂无学习记录。</div>') + '</div>';
+  }
+  const o = overallSubjectStats(), period = ["all", "7", "30", "90"].includes(ui.overallPeriod) ? ui.overallPeriod : "30", range = overallPeriodRange(period);
   const fmt = (v, suffix) => v == null ? "暂无数据" : v + (suffix || "");
-  const timeCell = (st, v) => st.hasSessions ? fmtMin(v) : "暂无数据";
+  const periodRows = o.subjects.map(st => { const count = overallPeriodCount(st, period), minutes = overallPeriodMinutes(st, period); return { st, count, minutes }; });
+  const periodTotal = periodRows.reduce((n, x) => n + x.minutes, 0), maxMinutes = Math.max(1, ...periodRows.map(x => x.minutes));
+  const timeRows = periodRows.map(x => {
+    const noData = !x.count, share = periodTotal && !noData ? Math.round(x.minutes / periodTotal * 100) : 0;
+    return '<div class="li"><div class="grow"><button class="btn sm" data-act="overallSubjectDetail" data-subj="' + esc(x.st.subj) + '">' + SUBJ[x.st.subj].name + '</button><div class="small muted">' + (noData ? "暂无数据" : fmtMin(x.minutes) + " · 占比 " + share + "%") + '</div></div><span class="num">' + (noData ? "–" : fmtMin(x.minutes)) + '</span></div><div class="bar"><i style="width:' + (noData ? 0 : Math.round(x.minutes / maxMinutes * 100)) + '%;background:var(--' + x.st.subj + ')"></i></div>';
+  }).join("");
+  const periodButtons = [["all", "累计"], ["7", "最近7天"], ["30", "最近30天"], ["90", "最近90天"]].map(([k, n]) => '<button class="btn sm ' + (period === k ? "pri" : "") + '" data-act="overallPeriod" data-v="' + k + '">' + n + '</button>').join("");
   const subjectCard = st => {
     const exam = st.exam ? st.exam.title + "：" + st.exam.score + " / " + st.exam.max + "（" + st.exam.rate + "%）" : "暂无数据";
     const knowledge = st.hasMastery ? st.knowledgeMastered + " / " + st.knowledgeTotal + "（" + st.masteryRate + "%）" : "暂无数据";
     return '<div class="card"><div class="card-head"><h2>' + SUBJ[st.subj].name + '</h2><span class="small muted">四科独立统计</span></div>' +
-      '<div class="row small" style="gap:12px;flex-wrap:wrap"><span>累计学习 <b>' + timeCell(st, st.totalMinutes) + '</b></span><span>最近7天 <b>' + timeCell(st, st.minutes7) + '</b></span><span>最近30天 <b>' + timeCell(st, st.minutes30) + '</b></span></div>' +
+      '<div class="row small" style="gap:12px;flex-wrap:wrap"><span>累计学习 <b>' + (st.hasSessions ? fmtMin(st.totalMinutes) : "暂无数据") + '</b></span><span>最近7天 <b>' + (st.sessions7 ? fmtMin(st.minutes7) : "暂无数据") + '</b></span><span>最近30天 <b>' + (st.sessions30 ? fmtMin(st.minutes30) : "暂无数据") + '</b></span><span>最近90天 <b>' + (st.sessions90 ? fmtMin(st.minutes90) : "暂无数据") + '</b></span></div>' +
       '<div class="row small" style="gap:12px;flex-wrap:wrap;margin-top:6px"><span>任务完成率 <b>' + fmt(st.taskRate, "%") + '</b>' + (st.taskTotal ? "（" + st.taskDone + " / " + st.taskTotal + "）" : "") + '</span><span>练习题 <b>' + (st.hasPractice ? st.practiceTotal : "暂无数据") + '</b></span><span>正确率 <b>' + fmt(st.accuracy, "%") + '</b></span><span>错题 <b>' + (st.hasWrong ? st.wrongCount + " 道" : "暂无数据") + '</b></span></div>' +
       '<div class="row small" style="gap:12px;flex-wrap:wrap;margin-top:6px"><span>知识点掌握 <b>' + knowledge + '</b></span><span>模拟考试 <b>' + exam + '</b>' + (st.exam ? " · " + esc(st.exam.date) : "") + '</span></div></div>';
   };
   const totalTime = o.total.sessions ? fmtMin(o.total.minutes) : "暂无数据", totalTasks = o.total.tasks ? o.total.done + " / " + o.total.tasks + "（" + o.total.taskRate + "%）" : "暂无数据";
   return '<div class="page-head"><div><div class="eyebrow">OVERALL · 四科综合</div><h1>四科备考数据综合分析</h1><p class="small muted">所有数据来自真实学习记录、练习题、错题、知识点掌握和模拟考试；没有记录的指标显示“暂无数据”。四科统计相互隔离。</p></div></div>' +
     '<div class="kpis"><div class="kpi"><div class="v num">' + (o.total.sessions ? fmtMin(o.total.minutes) : "暂无数据") + '</div><div class="lab">总学习时长</div></div><div class="kpi"><div class="v num">' + (o.total.tasks ? o.total.taskRate + "%" : "暂无数据") + '</div><div class="lab">总任务完成率</div></div><div class="kpi"><div class="v num">' + (o.total.practice ? o.total.practice : "暂无数据") + '</div><div class="lab">总练习题</div></div><div class="kpi"><div class="v num">' + (o.total.practice ? o.total.accuracy + "%" : "暂无数据") + '</div><div class="lab">总练习正确率</div></div></div>' +
+    '<div class="card"><div class="card-head"><h2>四科学习时间对比</h2><span class="small muted">' + range.label + ' · 数据来自 sessions</span></div><div class="row" style="margin-bottom:8px;flex-wrap:wrap">' + periodButtons + '</div>' + timeRows + '<div class="small muted" style="margin-top:6px">该周期合计：' + (periodTotal ? fmtMin(periodTotal) : "暂无数据") + '（点击科目名称查看详细学习记录）</div></div>' +
     '<div class="card"><div class="card-head"><h2>四科汇总</h2></div><div class="small muted">总学习时长：' + totalTime + ' · 总任务完成：' + totalTasks + ' · 总错题：' + (o.total.practice || o.total.wrong ? o.total.wrong + " 道" : "暂无数据") + '</div></div>' +
     '<div class="grid g2">' + o.subjects.map(subjectCard).join("") + '</div>';
 }
@@ -6120,6 +6148,9 @@ document.addEventListener("click", async e => {
     }
     case "studyPlanDel": { const p = DB.get("studyPlans", id); if (!p) break; DB.del("studyPlans", id); render(); toastUndo("已删除每日计划", () => { DB.put("studyPlans", p); render(); }); break; }
     case "planTab": ui.planTab = el.dataset.t; render(); break;
+    case "overallPeriod": ui.overallPeriod = el.dataset.v || "30"; render(); break;
+    case "overallSubjectDetail": ui.overallDetailSubj = el.dataset.subj || ""; render(); break;
+    case "overallDetailBack": ui.overallDetailSubj = ""; render(); break;
     case "wkGo": ui.wk = addDays(ui.wk || weekStart(), +el.dataset.d); render(); break;
     case "wpImport": ui.wpd = null; sheetImport(); break;
     case "wpTpl": sheetTpl(); break;

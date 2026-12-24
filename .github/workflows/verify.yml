@@ -98,6 +98,9 @@ jobs:
       - name: Phase 5 V1.5.5.1 overall panel tests
         env: { PLAYWRIGHT_CHANNEL: chrome }
         run: node tests/phase5-v15-5-1-overall.test.mjs
+      - name: Phase 5 V1.5.5.2.1 time comparison tests
+        env: { PLAYWRIGHT_CHANNEL: chrome }
+        run: node tests/phase5-v15-5-2-1-time.test.mjs
       - name: Phase 5 memory card tests
         env: { PLAYWRIGHT_CHANNEL: chrome }
         run: node tests/phase5-cards.test.mjs
