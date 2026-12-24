@@ -49,6 +49,13 @@ for (const r of viewResults) {
 await page.evaluate(() => { ui.view = "home"; render(); });
 assert.doesNotMatch(await page.locator("#main").textContent(), /当前考试模式/);
 assert.equal(await page.locator('#main [data-v="examMode"]').count(), 0);
+const homeKnowledgeSpacing = await page.evaluate(() => {
+  const home = document.querySelector("#main .home-wrap");
+  const knowledge = [...document.querySelectorAll("#main .card")].find(x => x.textContent.includes("四科知识体系进度"));
+  return { gap: knowledge.getBoundingClientRect().top - home.getBoundingClientRect().bottom, maxWidth: getComputedStyle(knowledge).maxWidth };
+});
+assert.ok(homeKnowledgeSpacing.gap >= 16);
+assert.equal(homeKnowledgeSpacing.maxWidth, "1180px");
 
 const tabResults = await page.evaluate(() => {
   const out = [];

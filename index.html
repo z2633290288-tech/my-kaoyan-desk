@@ -2450,7 +2450,7 @@ function homeCfgCard() {
 }
 function examUpdatedText(ts) { if (!ts) return "未记录"; try { return new Date(ts).toLocaleString("zh-CN", { hour12: false }); } catch (e) { return "未记录"; } }
 function knowledgeHomeCard() {
-  return '<div class="card"><div class="card-head"><h2>四科知识体系进度</h2><button class="btn sm" data-act="go" data-v="knowledge">查看知识体系</button></div>' +
+  return '<div class="card" style="max-width:1180px;margin:18px auto 0"><div class="card-head"><h2>四科知识体系进度</h2><button class="btn sm" data-act="go" data-v="knowledge">查看知识体系</button></div>' +
     SK.map(s => { const st = knowledgeTreeStats(s, knowledgeTree(s)); return '<div class="li"><span class="grow">' + esc(SUBJ[s].name) + '</span><span class="num">' + st.learned + " / " + st.total + " · " + st.rate + '%</span></div><div class="bar"><i style="width:' + st.rate + '%;background:var(--' + s + ')"></i></div>'; }).join("") + "</div>";
 }
 function vHome() {
