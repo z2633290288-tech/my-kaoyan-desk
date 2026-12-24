@@ -92,6 +92,9 @@ jobs:
       - name: Phase 5 V1.5.3 smart plan tests
         env: { PLAYWRIGHT_CHANNEL: chrome }
         run: node tests/phase5-v15-3-smart-plan.test.mjs
+      - name: Phase 5 V1.5.4 mock exam tests
+        env: { PLAYWRIGHT_CHANNEL: chrome }
+        run: node tests/phase5-v15-4-mock-exam.test.mjs
       - name: Phase 5 memory card tests
         env: { PLAYWRIGHT_CHANNEL: chrome }
         run: node tests/phase5-cards.test.mjs
