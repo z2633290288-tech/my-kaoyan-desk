@@ -5064,7 +5064,7 @@ function overallPeriodMinutes(st, period) { return period === "7" ? st.minutes7 
 function overallPeriodCount(st, period) { return period === "7" ? st.sessions7 : period === "30" ? st.sessions30 : period === "90" ? st.sessions90 : st.sessions; }
 function overallSubjectSessions(subj, period) {
   const range = overallPeriodRange(period);
-  return DB.all("sessions").filter(x => x.subj === subj && (+x.minutes > 0) && (!range.from || (x.date && x.date >= range.from)) && (!x.date || x.date <= range.to)).sort((a, b) => (b.date || "").localeCompare(a.date || "") || (b.createdAt || 0) - (a.createdAt || 0));
+  return DB.all("sessions").filter(x => x.subj === subj && Number.isFinite(+x.minutes) && +x.minutes > 0 && (!range.from || (x.date && x.date >= range.from)) && (!x.date || x.date <= range.to)).sort((a, b) => (b.date || "").localeCompare(a.date || "") || (b.createdAt || 0) - (a.createdAt || 0));
 }
 function vOverallAnalysis() {
   if (ui.overallDetailSubj) {

@@ -40,6 +40,7 @@ const setup = await page.evaluate(async () => {
   const sess = (id, subj, date, minutes) => DB.put("sessions", { id, subj, date, minutes, createdAt: now, updatedAt: now });
   sess("ov2-math-1", "math", t, 60); sess("ov2-math-2", "math", addDays(t, -3), 30); sess("ov2-math-3", "math", addDays(t, -20), 40); sess("ov2-math-4", "math", addDays(t, -80), 50); sess("ov2-math-5", "math", addDays(t, -120), 70);
   sess("ov2-math-bad", "math", t, -999); sess("ov2-math-huge", "math", t, 5000);
+  sess("ov2-math-inf", "math", t, "Infinity"); sess("ov2-math-nan", "math", t, "NaN");
   sess("ov2-eng-1", "eng", t, 20); sess("ov2-eng-2", "eng", addDays(t, -10), 30);
   sess("ov2-cs-1", "cs", t, 30); sess("ov2-cs-2", "cs", addDays(t, -5), 20); sess("ov2-cs-3", "cs", addDays(t, -60), 40);
   sess("ov2-pol-1", "pol", addDays(t, -100), 10);
