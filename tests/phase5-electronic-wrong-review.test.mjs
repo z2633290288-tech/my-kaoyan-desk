@@ -119,7 +119,7 @@ const restored = await page.evaluate(() => { const w = DB.get("qWrong", "eq-ec2-
 assert.deepEqual(restored, { wrongCount: 1, correctStreak: 2, history: 3, canMaster: true });
 
 await page.evaluate(() => { ui.qbankTab = "wrong"; ui.qwSubj = "cs"; render(); });
-await page.locator('[data-act="qWrongMastered"][data-id="eq-ec2-3"]').click();
+await page.locator('[data-act="qWrongSetMastery"][data-id="eq-ec2-3"][data-v="3"]').click();
 await page.waitForTimeout(100);
 assert.equal(await page.evaluate(() => DB.get("qWrong", "eq-ec2-3").mastered), true);
 assert.equal(await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth + 2), false);

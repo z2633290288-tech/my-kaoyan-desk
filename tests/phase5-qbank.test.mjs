@@ -131,7 +131,7 @@ const wrongFirstId = await page.evaluate(() => allQuestions()[0].id);
 await page.locator(`.qwrong-note[data-qid="${wrongFirstId}"]`).fill("这里总是忘记重要极限");
 await page.waitForTimeout(100);
 assert.match(await page.evaluate(() => DB.get("qWrong", allQuestions()[0].id).note), /重要极限/);
-await page.locator(`[data-act="qWrongMastered"][data-id="${wrongFirstId}"]`).click();
+await page.locator(`[data-act="qWrongSetMastery"][data-id="${wrongFirstId}"][data-v="3"]`).click();
 assert.equal(await page.evaluate(() => DB.get("qWrong", allQuestions()[0].id).mastered), true);
 
 await page.evaluate(() => { ui.qbankTab = "bank"; render(); });

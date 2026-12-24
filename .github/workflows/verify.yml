@@ -104,6 +104,9 @@ jobs:
       - name: Phase 5 V1.6.2 navigation simplification tests
         env: { PLAYWRIGHT_CHANNEL: chrome }
         run: node tests/phase5-v16-2-navigation.test.mjs
+      - name: Phase 6 V1.6.3.1 wrong page simplification tests
+        env: { PLAYWRIGHT_CHANNEL: chrome }
+        run: node tests/phase6-v16-3-simplification.test.mjs
       - name: Phase 5 memory card tests
         env: { PLAYWRIGHT_CHANNEL: chrome }
         run: node tests/phase5-cards.test.mjs
