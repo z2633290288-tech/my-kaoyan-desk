@@ -4877,7 +4877,7 @@ function sheetStudyPlan(p) {
 }
 function vPlan() {
   const tab = ui.planTab || "week";
-  return '<div class="seg plan-tabs">' + [["week", "本周安排"], ["phase", "阶段与查漏"], ["daily", "每日计划"], ["smart", "智能调整"], ["calendar", "学习日历"], ["goals", "学习目标"], ["stats", "统计分析"]].map(([k, n]) => '<button class="' + (tab === k ? "on" : "") + '" data-act="planTab" data-t="' + k + '">' + n + "</button>").join("") + "</div>" + (tab === "week" ? '<div class="page-head"><div><h1>本周安排</h1></div></div>' + vWeek() : tab === "phase" ? vPhase() : tab === "daily" ? vDailyPlans() : tab === "smart" ? vSmartPlan() : tab === "calendar" ? vPlanCalendar() : tab === "goals" ? vStudyGoals() : vPlanStats());
+  return '<div class="seg plan-tabs">' + [["week", "本周安排"], ["phase", "阶段与查漏"], ["daily", "每日计划"], ["smart", "智能调整"], ["overall", "四科综合"], ["calendar", "学习日历"], ["goals", "学习目标"], ["stats", "统计分析"]].map(([k, n]) => '<button class="' + (tab === k ? "on" : "") + '" data-act="planTab" data-t="' + k + '">' + n + "</button>").join("") + "</div>" + (tab === "week" ? '<div class="page-head"><div><h1>本周安排</h1></div></div>' + vWeek() : tab === "phase" ? vPhase() : tab === "daily" ? vDailyPlans() : tab === "smart" ? vSmartPlan() : tab === "overall" ? vOverallAnalysis() : tab === "calendar" ? vPlanCalendar() : tab === "goals" ? vStudyGoals() : vPlanStats());
 }
 function smartStudyStats(days) {
   const t = today(), from = addDays(t, -(days - 1)), bySubj = {}, lastDate = {}, daily = {};
@@ -5014,6 +5014,59 @@ function vSmartPlan() {
     '<div class="card"><div class="card-head"><h2>手动设置每日科目时间与优先级</h2><span class="small muted">保存后立即生效</span></div><div class="grid g2" style="gap:8px">' + SK.map(s => '<label class="f"><span>' + SUBJ[s].name + ' 每日分钟</span><input type="number" id="smartMin_' + s + '" min="0" max="1440" value="' + (cfg.subjectMinutes[s] || 0) + '"></label><label class="f"><span>' + SUBJ[s].name + ' 优先级</span><select id="smartPriority_' + s + '">' + [[1, "低"], [2, "中"], [3, "高"]].map(([k, n]) => '<option value="' + k + '"' + ((cfg.subjectPriority[s] || 1) === k ? " selected" : "") + '>' + n + '</option>').join("") + '</select></label>').join("") + '</div><button class="btn pri" data-act="smartSaveSettings">保存手动设置</button></div>' +
     '<div class="card"><div class="card-head"><h2>调整预览</h2><span class="small muted">仅预览，点击后才会应用</span></div><div class="row small" style="gap:12px;flex-wrap:wrap"><span>今日预计 <b>' + fmtMin(info.load.total) + '</b></span><span>调整后 <b>' + fmtMin(p.afterPlanned) + '</b></span><span>新增 <b>' + p.actions.filter(a => a.type === "add").length + '</b></span><span>降低任务 <b>' + p.actions.filter(a => a.type === "reduce").length + '</b></span></div>' + actionHtml + '<div class="row" style="margin-top:8px"><button class="btn pri" data-act="smartPlanApply"' + (p.actions.length ? "" : " disabled") + '>一键应用智能调整</button><button class="btn" data-act="smartPlanUndo">撤销最近一次调整</button></div><p class="small muted" style="margin:8px 0 0">只会降低自动任务时长或新增智能任务，不会删除或覆盖手动任务；相同来源任务不会重复生成。</p></div>' +
     '<div class="card"><div class="card-head"><h2>计划调整历史</h2></div>' + historyHtml + '</div>';
+}
+
+function overallSubjectStats() {
+  const t = today(), from7 = addDays(t, -6), from30 = addDays(t, -29), stats = {};
+  SK.forEach(s => stats[s] = { subj: s, totalMinutes: 0, minutes7: 0, minutes30: 0, sessions: 0, taskTotal: 0, taskDone: 0, practiceTotal: 0, practiceCorrect: 0, wrongCount: 0, wrongUnmastered: 0, knowledgeTotal: 0, knowledgeMastered: 0, knowledgeStarted: 0, exam: null });
+  for (const x of DB.all("sessions")) {
+    const st = stats[x.subj]; if (!st) continue;
+    const m = +x.minutes || 0; st.sessions++; st.totalMinutes += m;
+    if (x.date && x.date >= from7 && x.date <= t) st.minutes7 += m;
+    if (x.date && x.date >= from30 && x.date <= t) st.minutes30 += m;
+  }
+  for (const x of DB.all("todos")) { const st = stats[x.subj]; if (!st) continue; st.taskTotal++; if (x.done) st.taskDone++; }
+  for (const s of DB.all("quiz")) {
+    if (!s.submitted || s.electronicExam || !s.results) continue;
+    for (const r of Object.values(s.results)) { const q = r.questionSnapshot || {}, subj = q.subj || r.subj, st = stats[subj]; if (!st) continue; st.practiceTotal++; if (r.correct) st.practiceCorrect++; }
+  }
+  for (const w of qWrongRecords()) { const st = stats[w.q && w.q.subj]; if (!st) continue; st.wrongCount++; if (!w.mastered) st.wrongUnmastered++; }
+  for (const s of SK) {
+    const st = stats[s], kps = knowledgeTree(s).chapters.flatMap(c => c.kps || []); st.knowledgeTotal = kps.length;
+    for (const k of kps) { const p = DB.get("progress", k.id), status = p ? (+p.status || 0) : 0; if (status > 0) st.knowledgeStarted++; if (status === 3) st.knowledgeMastered++; }
+  }
+  for (const exam of electronicExamHistory()) {
+    const est = electronicExamStats(exam);
+    for (const row of est.bySubj) { const st = stats[row.key]; if (st && !st.exam) st.exam = { score: row.score, max: row.max, rate: row.max ? Math.round(row.score / row.max * 100) : 0, date: ymd(new Date(exam.submittedAt || exam.updatedAt || Date.now())), title: exam.title || "模拟考试" }; }
+  }
+  const out = SK.map(s => {
+    const st = stats[s]; const taskRate = st.taskTotal ? Math.round(st.taskDone / st.taskTotal * 100) : null;
+    const accuracy = st.practiceTotal ? Math.round(st.practiceCorrect / st.practiceTotal * 100) : null;
+    const masteryRate = st.knowledgeStarted ? Math.round(st.knowledgeMastered / Math.max(1, st.knowledgeTotal) * 100) : null;
+    return { ...st, taskRate, accuracy, masteryRate, hasSessions: st.sessions > 0, hasPractice: st.practiceTotal > 0, hasWrong: st.wrongCount > 0 || st.practiceTotal > 0, hasMastery: st.knowledgeStarted > 0 };
+  });
+  const total = { minutes: out.reduce((n, x) => n + x.totalMinutes, 0), sessions: out.reduce((n, x) => n + x.sessions, 0), tasks: out.reduce((n, x) => n + x.taskTotal, 0), done: out.reduce((n, x) => n + x.taskDone, 0), practice: out.reduce((n, x) => n + x.practiceTotal, 0), correct: out.reduce((n, x) => n + x.practiceCorrect, 0), wrong: out.reduce((n, x) => n + x.wrongCount, 0) };
+  total.taskRate = total.tasks ? Math.round(total.done / total.tasks * 100) : null;
+  total.accuracy = total.practice ? Math.round(total.correct / total.practice * 100) : null;
+  return { subjects: out, total };
+}
+function vOverallAnalysis() {
+  const o = overallSubjectStats();
+  const fmt = (v, suffix) => v == null ? "暂无数据" : v + (suffix || "");
+  const timeCell = (st, v) => st.hasSessions ? fmtMin(v) : "暂无数据";
+  const subjectCard = st => {
+    const exam = st.exam ? st.exam.title + "：" + st.exam.score + " / " + st.exam.max + "（" + st.exam.rate + "%）" : "暂无数据";
+    const knowledge = st.hasMastery ? st.knowledgeMastered + " / " + st.knowledgeTotal + "（" + st.masteryRate + "%）" : "暂无数据";
+    return '<div class="card"><div class="card-head"><h2>' + SUBJ[st.subj].name + '</h2><span class="small muted">四科独立统计</span></div>' +
+      '<div class="row small" style="gap:12px;flex-wrap:wrap"><span>累计学习 <b>' + timeCell(st, st.totalMinutes) + '</b></span><span>最近7天 <b>' + timeCell(st, st.minutes7) + '</b></span><span>最近30天 <b>' + timeCell(st, st.minutes30) + '</b></span></div>' +
+      '<div class="row small" style="gap:12px;flex-wrap:wrap;margin-top:6px"><span>任务完成率 <b>' + fmt(st.taskRate, "%") + '</b>' + (st.taskTotal ? "（" + st.taskDone + " / " + st.taskTotal + "）" : "") + '</span><span>练习题 <b>' + (st.hasPractice ? st.practiceTotal : "暂无数据") + '</b></span><span>正确率 <b>' + fmt(st.accuracy, "%") + '</b></span><span>错题 <b>' + (st.hasWrong ? st.wrongCount + " 道" : "暂无数据") + '</b></span></div>' +
+      '<div class="row small" style="gap:12px;flex-wrap:wrap;margin-top:6px"><span>知识点掌握 <b>' + knowledge + '</b></span><span>模拟考试 <b>' + exam + '</b>' + (st.exam ? " · " + esc(st.exam.date) : "") + '</span></div></div>';
+  };
+  const totalTime = o.total.sessions ? fmtMin(o.total.minutes) : "暂无数据", totalTasks = o.total.tasks ? o.total.done + " / " + o.total.tasks + "（" + o.total.taskRate + "%）" : "暂无数据";
+  return '<div class="page-head"><div><div class="eyebrow">OVERALL · 四科综合</div><h1>四科备考数据综合分析</h1><p class="small muted">所有数据来自真实学习记录、练习题、错题、知识点掌握和模拟考试；没有记录的指标显示“暂无数据”。四科统计相互隔离。</p></div></div>' +
+    '<div class="kpis"><div class="kpi"><div class="v num">' + (o.total.sessions ? fmtMin(o.total.minutes) : "暂无数据") + '</div><div class="lab">总学习时长</div></div><div class="kpi"><div class="v num">' + (o.total.tasks ? o.total.taskRate + "%" : "暂无数据") + '</div><div class="lab">总任务完成率</div></div><div class="kpi"><div class="v num">' + (o.total.practice ? o.total.practice : "暂无数据") + '</div><div class="lab">总练习题</div></div><div class="kpi"><div class="v num">' + (o.total.practice ? o.total.accuracy + "%" : "暂无数据") + '</div><div class="lab">总练习正确率</div></div></div>' +
+    '<div class="card"><div class="card-head"><h2>四科汇总</h2></div><div class="small muted">总学习时长：' + totalTime + ' · 总任务完成：' + totalTasks + ' · 总错题：' + (o.total.practice || o.total.wrong ? o.total.wrong + " 道" : "暂无数据") + '</div></div>' +
+    '<div class="grid g2">' + o.subjects.map(subjectCard).join("") + '</div>';
 }
 
 function vPhase() {
