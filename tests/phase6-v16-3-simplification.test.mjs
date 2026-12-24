@@ -261,14 +261,55 @@ assert.equal(await page.locator("#exName").inputValue(), "V1633测试考试");
 assert.equal(await page.locator("#exFull").inputValue(), "120");
 assert.equal(await page.locator("#exCountSingle").inputValue(), "1");
 assert.equal(await page.locator("#exRandom").inputValue(), "0");
-await page.locator('[data-act="examAdvancedToggle"]').click();
-await page.waitForTimeout(80);
 
 const historyBefore = await page.evaluate(() => electronicExamHistory().length);
+// 确认后修改考试时间，确认状态失效且不能开始考试。
 await page.locator('[data-act="examStart"]').click();
-await page.waitForTimeout(100);
+await page.waitForTimeout(80);
+assert.equal(await page.locator("#examConfirmCard").count(), 1);
+await page.locator("#exMinutes").fill("0");
+assert.equal(await page.locator("#examConfirmCard").count(), 0);
 assert.equal(await page.evaluate(() => !!electronicExamActive()), false);
-assert.match(await page.locator("#main").textContent(), /确认开始考试/);
+await page.locator('[data-act="examStart"]').click();
+await page.waitForTimeout(80);
+assert.equal(await page.locator("#examConfirmCard").count(), 0);
+assert.equal(await page.evaluate(() => !!electronicExamActive()), false);
+await page.locator("#exMinutes").fill("30");
+
+// 确认后修改题量，必须重新确认。
+await page.locator('[data-act="examStart"]').click();
+await page.waitForTimeout(80);
+assert.equal(await page.locator("#examConfirmCard").count(), 1);
+await page.locator("#exCountSingle").fill("2");
+assert.equal(await page.locator("#examConfirmCard").count(), 0);
+assert.equal(await page.evaluate(() => !!electronicExamActive()), false);
+await page.locator('[data-act="examStart"]').click();
+await page.waitForTimeout(80);
+assert.equal(await page.locator("#examConfirmCard").count(), 1);
+assert.match(await page.locator("#main").textContent(), /题目 2/);
+await page.locator('[data-act="examStartCancel"]').click();
+await page.waitForTimeout(80);
+await page.locator("#exCountSingle").fill("1");
+
+// 确认后修改总分，必须重新确认。
+await page.locator('[data-act="examStart"]').click();
+await page.waitForTimeout(80);
+assert.equal(await page.locator("#examConfirmCard").count(), 1);
+await page.locator("#exFull").fill("130");
+assert.equal(await page.locator("#examConfirmCard").count(), 0);
+assert.equal(await page.evaluate(() => !!electronicExamActive()), false);
+await page.locator('[data-act="examStart"]').click();
+await page.waitForTimeout(80);
+assert.equal(await page.locator("#examConfirmCard").count(), 1);
+assert.match(await page.locator("#main").textContent(), /总分 130/);
+await page.locator('[data-act="examStartCancel"]').click();
+await page.waitForTimeout(80);
+await page.locator("#exFull").fill("120");
+
+// 配置未变化时正常确认开始。
+await page.locator('[data-act="examStart"]').click();
+await page.waitForTimeout(80);
+assert.equal(await page.locator("#examConfirmCard").count(), 1);
 await page.locator('[data-act="examStartCancel"]').click();
 await page.waitForTimeout(80);
 assert.equal(await page.evaluate(() => !!electronicExamActive()), false);

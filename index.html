@@ -2348,7 +2348,7 @@ const VIEWS = [
   ["home","总览"],["focus","专注"],["today","今日"],["progress","进度"],["kb","知识库"],["knowledge","知识体系"],["electronic","电子技术基础"],["qbank","题库"],["mistakes","错题本"],["report","周报"],["stats","统计"],["plan","规划"],["exams","套卷"],["materials","资料"],["graph","图谱"],["school","院校"],["summary","总结"],["examMode","考试模式"],["setup","设置"],["notices","通知"],
 ];
 const VIEW_KEYS = VIEWS.map(v => v[0]);
-const ui = { view: "home", kbSubj: "math", kbFilter: "all", kbQuery: "", open: new Set(), ksOpen: new Set(["math", "eng", "pol", "cs"]), ksQuery: "", ksStatusFilter: "all", ksMasteryFilter: "all", ecClosed: new Set(), ecQuery: "", ecShowPractice: new Set(), mf: { subj: "all", state: "open", reason: "all", chapter: "all", kp: "all", mastery: "all" }, examSubj: "math", draft: null, sheet: null, confirm: null, taskFilter: { state: "all", subj: "all" }, matTab: "materials", noteQuery: "", notifFilter: "all", reportPeriod: "week", repDay: "", repMonth: "", qbankTab: "bank", qf: { subj: "all", chapter: "all", difficulty: "all", type: "all", query: "" }, ef: { module: "all", chapter: "all", kpId: "all", type: "all", difficulty: "all", importance: "all", query: "" }, qwFilter: "open", qwSubj: "all", qwChapter: "all", qwKp: "all", qwWrongCount: "all", qwImportant: "all", qwSort: "recent", qwSelected: new Set(), qwQuery: "", weakSubj: "all", weakSort: "index", overallPeriod: "30", overallDetailSubj: "", mistakesTab: "photo", ksEdit: false, ksEditDirty: false, ksEditExitConfirm: false, examAdvanced: false, examStartConfirm: false, qfavoriteQuery: "", qrevSubj: "all", qrevFrom: "", qrevTo: "", cf: { subj: "all", chapter: "all", kind: "all", mastery: "all", query: "" }, cardFlip: new Set(), cardRun: null, cHisSubj: "all", cHisFrom: "", cHisTo: "", cHisLimit: 100, cardRandomId: "", quizResultId: "", epResultId: "", epDetailId: "", epDetailIndex: 0, examResultId: "", examConfirm: false, examFrom: "", examTo: "", examCompareA: "", examCompareB: "", examDeleteId: "", examDeleteConfirm: false, eexamForm: null, quizConfirm: false };
+const ui = { view: "home", kbSubj: "math", kbFilter: "all", kbQuery: "", open: new Set(), ksOpen: new Set(["math", "eng", "pol", "cs"]), ksQuery: "", ksStatusFilter: "all", ksMasteryFilter: "all", ecClosed: new Set(), ecQuery: "", ecShowPractice: new Set(), mf: { subj: "all", state: "open", reason: "all", chapter: "all", kp: "all", mastery: "all" }, examSubj: "math", draft: null, sheet: null, confirm: null, taskFilter: { state: "all", subj: "all" }, matTab: "materials", noteQuery: "", notifFilter: "all", reportPeriod: "week", repDay: "", repMonth: "", qbankTab: "bank", qf: { subj: "all", chapter: "all", difficulty: "all", type: "all", query: "" }, ef: { module: "all", chapter: "all", kpId: "all", type: "all", difficulty: "all", importance: "all", query: "" }, qwFilter: "open", qwSubj: "all", qwChapter: "all", qwKp: "all", qwWrongCount: "all", qwImportant: "all", qwSort: "recent", qwSelected: new Set(), qwQuery: "", weakSubj: "all", weakSort: "index", overallPeriod: "30", overallDetailSubj: "", mistakesTab: "photo", ksEdit: false, ksEditDirty: false, ksEditExitConfirm: false, examAdvanced: false, examStartConfirm: false, examStartSnapshot: "", qfavoriteQuery: "", qrevSubj: "all", qrevFrom: "", qrevTo: "", cf: { subj: "all", chapter: "all", kind: "all", mastery: "all", query: "" }, cardFlip: new Set(), cardRun: null, cHisSubj: "all", cHisFrom: "", cHisTo: "", cHisLimit: 100, cardRandomId: "", quizResultId: "", epResultId: "", epDetailId: "", epDetailIndex: 0, examResultId: "", examConfirm: false, examFrom: "", examTo: "", examCompareA: "", examCompareB: "", examDeleteId: "", examDeleteConfirm: false, eexamForm: null, quizConfirm: false };
 const ALIAS = { todo: "today", review: "today" };
 function go(v) { v = ALIAS[v] || v; if (!VIEW_KEYS.includes(v) && v !== "more") v = "home"; ui.view = v; try { if (location.hash !== "#" + v) history.replaceState(null, "", "#" + v); } catch (e) {} render(); window.scrollTo(0, 0); }
 window.addEventListener("hashchange", () => { let h = location.hash.slice(1); h = ALIAS[h] || h; if (h && h !== ui.view) { ui.view = VIEW_KEYS.includes(h) || h === "more" ? h : "home"; render(); window.scrollTo(0, 0); } });
@@ -3715,7 +3715,7 @@ function examForm() {
   }
   return ui.eexamForm;
 }
-function examDraftSave() { if (ui.eexamForm) DB.put("meta", { id: "examDraft", form: JSON.parse(JSON.stringify(ui.eexamForm)), updatedAt: Date.now() }); }
+function examDraftSave() { if (ui.eexamForm) DB.put("meta", { id: "examDraft", form: JSON.parse(JSON.stringify(ui.eexamForm)), updatedAt: Date.now() }); if (ui.examStartConfirm || ui.examStartSnapshot) { ui.examStartConfirm = false; ui.examStartSnapshot = ""; const card = document.getElementById("examConfirmCard"); if (card) card.remove(); } }
 function examFormValidation(f) {
   const form = f || examForm(), isAll = form.subject === "all", questions = selectElectronicExamQuestions(form);
   const requested = isAll ? SK.reduce((n, s) => n + (+((form.compCounts || {})[s] || 0)), 0) : form.manualMode ? (form.manual || []).length : QTYPES.reduce((n, [k]) => n + (+((form.counts || {})[k] || 0)), 0);
@@ -3972,7 +3972,7 @@ function vElectronicExam() {
   const heading = subject === "all" ? "四科综合模拟考试" : subject === "cs" ? "电子技术模拟考试" : "模拟考试";
   const subjectLabel = allMode ? "四科综合" : SUBJ[subject].name;
   const advanced = !!ui.examAdvanced;
-  const confirmCard = ui.examStartConfirm ? '<div class="card"><div class="card-head"><h2>确认开始考试</h2><span class="small muted">确认后才开始计时</span></div><div class="row small" style="gap:14px;flex-wrap:wrap"><span>科目 <b>' + subjectLabel + '</b></span><span>题目 <b class="num">' + requested + '</b></span><span>时间 <b class="num">' + (+f.minutes || 0) + ' 分钟</b></span><span>总分 <b class="num">' + totalScore + '</b></span></div><div class="row" style="margin-top:8px"><button class="btn pri" data-act="examStartConfirm">确认开始</button><button class="btn" data-act="examStartCancel">取消</button></div></div>' : "";
+  const confirmCard = ui.examStartConfirm ? '<div class="card" id="examConfirmCard"><div class="card-head"><h2>确认开始考试</h2><span class="small muted">确认后才开始计时</span></div><div class="row small" style="gap:14px;flex-wrap:wrap"><span>科目 <b>' + subjectLabel + '</b></span><span>题目 <b class="num">' + requested + '</b></span><span>时间 <b class="num">' + (+f.minutes || 0) + ' 分钟</b></span><span>总分 <b class="num">' + totalScore + '</b></span></div><div class="row" style="margin-top:8px"><button class="btn pri" data-act="examStartConfirm">确认开始</button><button class="btn" data-act="examStartCancel">取消</button></div></div>' : "";
   return confirmCard + '<div class="card"><div class="card-head"><h2>' + heading + '</h2><span class="small muted">参考练习，非官方真题</span></div>' +
     '<div class="grid g2" style="gap:8px"><label class="f"><span>考试模式</span><select id="exMode">' + modeOpts + '</select></label>' + (allMode ? '<label class="f"><span>考试科目</span><input value="四科综合" disabled></label>' : '<label class="f"><span>考试科目</span><select id="exSubject">' + subjectOpts + '</select></label>') + '<label class="f"><span>题目数量</span><input value="' + requested + '" disabled></label><label class="f"><span>考试时间（分钟）</span><input type="number" id="exMinutes" min="1" value="' + (+f.minutes || 60) + '"></label></div>' +
     '<div class="row" style="margin-top:8px;gap:8px;flex-wrap:wrap"><button class="btn pri" data-act="examStart">开始考试</button><button class="btn" data-act="examAdvancedToggle">' + (advanced ? "收起高级设置" : "高级设置") + '</button><span class="small muted" style="align-self:center">可用题目 ' + available + '</span></div>' +
@@ -6462,14 +6462,22 @@ document.addEventListener("click", async e => {
     }
     case "examAdvancedToggle": { ui.examAdvanced = !ui.examAdvanced; render(); break; }
     case "examStart": {
-      const err = examFormValidation(examForm()); if (err) { toast(err); break; }
-      if (electronicExamActive()) { toast("当前已有未完成考试"); break; }
-      ui.examStartConfirm = true; render(); break;
+      const err = examFormValidation(examForm()); if (err) { ui.examStartConfirm = false; ui.examStartSnapshot = ""; render(); toast(err); break; }
+      if (electronicExamActive()) { ui.examStartConfirm = false; ui.examStartSnapshot = ""; render(); toast("当前已有未完成考试"); break; }
+      ui.examStartConfirm = true; ui.examStartSnapshot = JSON.stringify(examForm()); render(); break;
     }
-    case "examStartCancel": { ui.examStartConfirm = false; render(); break; }
+    case "examStartCancel": { ui.examStartConfirm = false; ui.examStartSnapshot = ""; render(); break; }
     case "examStartConfirm": {
-      if (!ui.examStartConfirm) break;
-      const s = startElectronicExam(examForm()); if (s) { ui.examStartConfirm = false; render(); toast("考试已开始"); } break;
+      if (!ui.examStartConfirm) {
+        if (ui.examStartSnapshot) { const err = examFormValidation(examForm()); ui.examStartSnapshot = ""; render(); toast(err || "考试配置已变化，请重新确认"); }
+        break;
+      }
+      const current = JSON.stringify(examForm());
+      if (ui.examStartSnapshot !== current) { const err = examFormValidation(examForm()); ui.examStartConfirm = false; ui.examStartSnapshot = ""; render(); toast(err || "考试配置已变化，请重新确认"); break; }
+      const err = examFormValidation(examForm());
+      if (err) { ui.examStartConfirm = false; ui.examStartSnapshot = ""; render(); toast(err); break; }
+      if (electronicExamActive()) { ui.examStartConfirm = false; ui.examStartSnapshot = ""; render(); toast("当前已有未完成考试"); break; }
+      const s = startElectronicExam(examForm()); if (s) { ui.examStartConfirm = false; ui.examStartSnapshot = ""; render(); toast("考试已开始"); } break;
     }
     case "examOption": {
       const s = electronicExamActive(); if (!s) break;
