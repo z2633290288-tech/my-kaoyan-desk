@@ -30,7 +30,7 @@ await page.waitForFunction(() => document.querySelector("#main")?.innerHTML.leng
 await page.waitForTimeout(350);
 await page.evaluate(() => { const q = document.querySelector(".quote"); if (q) q.click(); });
 await page.waitForTimeout(500);
-await page.evaluate(async () => { saveS({ mode: "zsb", examDate: "", major: "电子信息工程" }); applyMode("zsb"); await DB.flush(); });
+await page.evaluate(async () => { saveS({ mode: "zsb", examDate: "", major: "电子信息工程" }); applyMode("zsb"); DB.put("meta", { id: "bulkSeen" }); await DB.flush(); });
 
 const views = ["home", "focus", "today", "progress", "kb", "knowledge", "electronic", "qbank", "mistakes", "report", "stats", "plan", "exams", "materials", "graph", "school", "summary", "examMode", "setup", "notices", "more"];
 const viewResults = await page.evaluate((views) => {
