@@ -125,6 +125,11 @@ assert.equal(await page.evaluate(() => DB.get("todos", "auto-plan-today").estima
 assert.equal(await page.evaluate(() => DB.get("todos", "manual-today").estimateMin), 60);
 await page.evaluate(() => smartPlanUndoLast());
 assert.equal(await page.evaluate(() => DB.get("todos", "auto-plan-today").estimateMin), 80);
+await page.evaluate(() => smartPlanApply());
+assert.equal(await page.evaluate(() => DB.get("todos", "auto-plan-today").estimateMin), 60);
+await page.evaluate(() => { const t = DB.get("todos", "auto-plan-today"); t.estimateMin = 75; t.updatedAt = Date.now(); DB.put("todos", t); });
+await page.evaluate(() => smartPlanUndoLast());
+assert.equal(await page.evaluate(() => DB.get("todos", "auto-plan-today").estimateMin), 75);
 
 await page.evaluate(() => { ui.view = "plan"; ui.planTab = "smart"; render(); });
 await page.waitForTimeout(100);

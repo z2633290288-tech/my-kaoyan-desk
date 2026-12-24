@@ -4870,11 +4870,11 @@ function smartPlanApply() {
   for (const a of p.actions) {
     if (a.type === "reduce") {
       const x = DB.get("todos", a.todoId);
-      if (x && x.auto && !x.done) { x.estimateMin = a.afterMin; x.updatedAt = Date.now(); DB.put("todos", x); applied.push({ ...a }); }
+      if (x && x.auto && !x.done) { x.estimateMin = a.afterMin; x.updatedAt = Date.now(); DB.put("todos", x); applied.push({ ...a, afterUpdatedAt: x.updatedAt }); }
     } else {
       if (DB.raw("todos").some(x => x.sourceKey === a.sourceKey && !x.deleted)) continue;
       const rec = { title: a.title, subj: a.subj, date: today(), done: false, pomos: 0, estimateMin: a.estimateMin, priority: a.priority, note: a.reason, auto: true, autoKind: "smart-adjust", sourceKey: a.sourceKey, createdAt: Date.now(), updatedAt: Date.now() };
-      DB.put("todos", rec); applied.push({ ...a, todoId: rec.id });
+      DB.put("todos", rec); applied.push({ ...a, todoId: rec.id, afterUpdatedAt: rec.updatedAt });
     }
   }
   if (!applied.length) { toast("没有可执行的调整"); return null; }
@@ -4884,12 +4884,19 @@ function smartPlanApply() {
 function smartPlanUndoLast() {
   const rec = DB.all("planAdjustments").filter(x => !x.undone).sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0))[0];
   if (!rec) { toast("没有可撤销的智能调整"); return null; }
-  let n = 0;
+  let n = 0, skipped = 0;
   for (const a of (rec.actions || [])) {
-    if (a.type === "add") { const x = a.todoId && DB.get("todos", a.todoId); if (x && x.autoKind === "smart-adjust" && !x.done) { DB.del("todos", a.todoId); n++; } }
-    else if (a.type === "reduce") { const x = DB.get("todos", a.todoId); if (x && x.auto) { x.estimateMin = a.beforeMin; x.updatedAt = Date.now(); DB.put("todos", x); n++; } }
+    if (a.type === "add") {
+      const x = a.todoId && DB.get("todos", a.todoId);
+      if (x && x.autoKind === "smart-adjust" && !x.done && (!a.afterUpdatedAt || (x.updatedAt || 0) <= (a.afterUpdatedAt || 0))) { DB.del("todos", a.todoId); n++; }
+      else if (x) skipped++;
+    } else if (a.type === "reduce") {
+      const x = DB.get("todos", a.todoId);
+      if (x && x.auto && (+x.estimateMin || 0) === (+a.afterMin || 0) && (!a.afterUpdatedAt || (x.updatedAt || 0) <= (a.afterUpdatedAt || 0))) { x.estimateMin = a.beforeMin; x.updatedAt = Date.now(); DB.put("todos", x); n++; }
+      else if (x) skipped++;
+    }
   }
-  rec.undone = true; rec.undoneAt = Date.now(); DB.put("planAdjustments", rec); render(); toast("已撤销最近一次智能调整"); return rec;
+  rec.undone = true; rec.undoneAt = Date.now(); DB.put("planAdjustments", rec); render(); toast("已撤销最近一次智能调整" + (skipped ? "，已保留 " + skipped + " 条后续手动修改" : "")); return rec;
 }
 function vSmartPlan() {
   const info = smartSuggestions(), p = smartPlanProposal(), cfg = info.cfg;
