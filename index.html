@@ -631,7 +631,9 @@ th{background:#fff3c4;color:var(--ink)}
 @media (prefers-reduced-motion:no-preference){.quote .qtext{animation:qin 1s .15s cubic-bezier(.2,.7,.2,1) both}.quote .qby{animation:qin 1s .5s both}@keyframes qin{from{opacity:0;transform:translateY(16px)}}}
 @media (max-width:860px){.stamp{width:66px;height:66px;font-size:.85rem;right:14px;top:14px}.hero .mark{width:200px;height:200px}.page-head h1{font-size:1.9rem}.tiles>.tile:nth-child(odd){transform:rotate(-.8deg)}.greet .hand{font-size:1.35rem}}
 /* v9 */
-.topmore{display:none}
+.topmore{display:flex;align-items:center;gap:4px;margin-left:4px;border:0;background:none;color:var(--muted);font-size:.8rem;padding:7px 10px;border-radius:10px;white-space:nowrap;flex:none}
+.topmore svg{width:20px;height:20px}
+.topmore.on{background:var(--b);color:#fff}
 .rv-th{width:58px;height:58px;flex:none;border-radius:8px;overflow:hidden;border:1.5px solid var(--ink);background:#eee;padding:0;font-size:0}
 .rv-th img{width:100%;height:100%;object-fit:cover;display:block}
 .bk{display:flex;gap:4px;flex:none}
@@ -643,7 +645,7 @@ th{background:#fff3c4;color:var(--ink)}
 .ch-bulk{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;padding:8px 10px;margin-bottom:4px;border-bottom:1px dashed rgba(42,36,48,.2)}
 @media (max-width:860px){
   .topmore{display:flex;flex-direction:column;align-items:center;gap:1px;margin-left:auto;border:0;background:none;color:var(--muted);font-size:.66rem;padding:2px 4px}
-  .topmore svg{width:22px;height:22px}.topmore.on{color:var(--b);font-weight:700}
+  .topmore svg{width:22px;height:22px}.topmore.on{color:var(--b);font-weight:700;background:none}
   .focus-page{min-height:0;gap:12px;justify-content:flex-start;padding-top:2px}
   .pomo svg{width:min(270px,66vw,40dvh)}
   .cbtn{width:54px;height:54px}.cbtn.main{width:72px;height:72px}
@@ -2348,6 +2350,7 @@ const VIEWS = [
   ["home","总览"],["focus","专注"],["today","今日"],["progress","进度"],["kb","知识库"],["knowledge","知识体系"],["electronic","电子技术基础"],["qbank","题库"],["mistakes","错题本"],["report","周报"],["stats","统计"],["plan","规划"],["exams","套卷"],["materials","资料"],["graph","图谱"],["school","院校"],["summary","总结"],["examMode","考试模式"],["setup","设置"],["notices","通知"],
 ];
 const VIEW_KEYS = VIEWS.map(v => v[0]);
+const TOP_VIEWS = ["home","focus","today","progress","kb","knowledge","electronic","qbank","mistakes","plan","exams"];
 const ui = { view: "home", kbSubj: "math", kbFilter: "all", kbQuery: "", open: new Set(), ksOpen: new Set(["math", "eng", "pol", "cs"]), ksQuery: "", ksStatusFilter: "all", ksMasteryFilter: "all", ecClosed: new Set(), ecQuery: "", ecShowPractice: new Set(), mf: { subj: "all", state: "open", reason: "all", chapter: "all", kp: "all", mastery: "all" }, examSubj: "math", draft: null, sheet: null, confirm: null, taskFilter: { state: "all", subj: "all" }, matTab: "materials", noteQuery: "", notifFilter: "all", reportPeriod: "week", repDay: "", repMonth: "", qbankTab: "bank", qf: { subj: "all", chapter: "all", difficulty: "all", type: "all", query: "" }, ef: { module: "all", chapter: "all", kpId: "all", type: "all", difficulty: "all", importance: "all", query: "" }, qwFilter: "open", qwSubj: "all", qwChapter: "all", qwKp: "all", qwWrongCount: "all", qwImportant: "all", qwSort: "recent", qwSelected: new Set(), qwQuery: "", weakSubj: "all", weakSort: "index", overallPeriod: "30", overallDetailSubj: "", mistakesTab: "photo", ksEdit: false, ksEditDirty: false, ksEditExitConfirm: false, examAdvanced: false, examStartConfirm: false, examStartSnapshot: "", qfavoriteQuery: "", qrevSubj: "all", qrevFrom: "", qrevTo: "", cf: { subj: "all", chapter: "all", kind: "all", mastery: "all", query: "" }, cardFlip: new Set(), cardRun: null, cHisSubj: "all", cHisFrom: "", cHisTo: "", cHisLimit: 100, cardRandomId: "", quizResultId: "", epResultId: "", epDetailId: "", epDetailIndex: 0, examResultId: "", examConfirm: false, examFrom: "", examTo: "", examCompareA: "", examCompareB: "", examDeleteId: "", examDeleteConfirm: false, eexamForm: null, quizConfirm: false };
 const ALIAS = { todo: "today", review: "today" };
 function go(v) { v = ALIAS[v] || v; if (!VIEW_KEYS.includes(v) && v !== "more") v = "home"; ui.view = v; try { if (location.hash !== "#" + v) history.replaceState(null, "", "#" + v); } catch (e) {} render(); window.scrollTo(0, 0); }
@@ -2412,8 +2415,8 @@ const ico = (k, sw) => '<svg viewBox="0 0 24 24" fill="none" stroke="currentColo
 function renderNav() {
   const due = dueItems().length; const tm = timerState(); const t = theme();
   $("#topnav").innerHTML = '<button class="brand" data-act="go" data-v="home">' + emblem() + '<span><b>' + esc(modeCfg().title) + '</b><small>' + esc(t.name === "上岸" ? modeCfg().brand : "目标 · " + t.name) + "</small></span></button>" +
-    '<div class="tabs">' + VIEWS.map(([k, n]) => '<button class="' + (ui.view === k ? "on" : "") + '" data-act="go" data-v="' + k + '">' + n + (k === "today" && due ? ' <span class="badge">' + due + "</span>" : "") + (k === "focus" && tm && tm.running ? " ●" : "") + "</button>").join("") + "</div>" +
-    '<button class="topmore' + (!["home","today","focus","progress"].includes(ui.view) ? " on" : "") + '" data-act="go" data-v="more" aria-label="更多">' + ico("more") + "<span>更多</span></button>";
+    '<div class="tabs">' + VIEWS.filter(([k]) => TOP_VIEWS.includes(k)).map(([k, n]) => '<button class="' + (ui.view === k ? "on" : "") + '" data-act="go" data-v="' + k + '">' + n + (k === "today" && due ? ' <span class="badge">' + due + "</span>" : "") + (k === "focus" && tm && tm.running ? " ●" : "") + "</button>").join("") + "</div>" +
+    '<button class="topmore' + (matchMedia("(max-width:860px)").matches ? (!["home","today","focus","progress"].includes(ui.view) ? " on" : "") : (!TOP_VIEWS.includes(ui.view) ? " on" : "")) + '" data-act="go" data-v="more" aria-label="更多">' + ico("more") + "<span>更多</span></button>";
   const tabs = [["home","总览"],["today","今天"],["plus","记录"],["focus","专注"],["progress","进度"]];
   const inMore = false;
   $("#tabbar").innerHTML = tabs.map(([k, n]) => k === "plus" ? '<button class="plus" data-act="quick" aria-label="快速记录"><span class="pb">' + ico(k, 2.4) + "</span>" + n + "</button>" :

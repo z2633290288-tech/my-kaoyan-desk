@@ -76,6 +76,20 @@ const more = tabResults.find(x => x.tab === "more-groups");
 assert.equal(more.groups, 3);
 assert.equal(more.buttons, 16);
 
+await page.evaluate(() => { if (ui.sheet) { closeSheet(); render(); } });
+await page.setViewportSize({ width: 1724, height: 1080 });
+await page.waitForTimeout(120);
+await page.evaluate(() => { ui.view = "home"; render(); });
+await page.waitForTimeout(80);
+assert.equal(await page.locator("#topnav .tabs button").count(), 11);
+assert.equal(await page.locator('#topnav .tabs button[data-v="report"]').count(), 0);
+assert.equal(await page.locator('#topnav .topmore').isVisible(), true);
+assert.match(await page.locator('#topnav .topmore').textContent(), /更多/);
+assert.equal(await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth + 2), false);
+await page.locator('#topnav .topmore').click();
+await page.waitForTimeout(80);
+assert.equal(await page.evaluate(() => ui.view), "more");
+
 assert.deepEqual(errors, []);
 await browser.close();
 server.close();
