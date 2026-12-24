@@ -2348,7 +2348,7 @@ const VIEWS = [
   ["home","总览"],["focus","专注"],["today","今日"],["progress","进度"],["kb","知识库"],["knowledge","知识体系"],["electronic","电子技术基础"],["qbank","题库"],["mistakes","错题本"],["report","周报"],["stats","统计"],["plan","规划"],["exams","套卷"],["materials","资料"],["graph","图谱"],["school","院校"],["summary","总结"],["examMode","考试模式"],["setup","设置"],["notices","通知"],
 ];
 const VIEW_KEYS = VIEWS.map(v => v[0]);
-const ui = { view: "home", kbSubj: "math", kbFilter: "all", kbQuery: "", open: new Set(), ksOpen: new Set(["math", "eng", "pol", "cs"]), ksQuery: "", ksStatusFilter: "all", ksMasteryFilter: "all", ecClosed: new Set(), ecQuery: "", ecShowPractice: new Set(), mf: { subj: "all", state: "open", reason: "all", chapter: "all", kp: "all", mastery: "all" }, examSubj: "math", draft: null, sheet: null, confirm: null, taskFilter: { state: "all", subj: "all" }, matTab: "materials", noteQuery: "", notifFilter: "all", reportPeriod: "week", repDay: "", repMonth: "", qbankTab: "bank", qf: { subj: "all", chapter: "all", difficulty: "all", type: "all", query: "" }, ef: { module: "all", chapter: "all", kpId: "all", type: "all", difficulty: "all", importance: "all", query: "" }, qwFilter: "open", qwSubj: "all", qwChapter: "all", qwKp: "all", qwWrongCount: "all", qwImportant: "all", qwSort: "recent", qwSelected: new Set(), qwQuery: "", weakSubj: "all", weakSort: "index", overallPeriod: "30", overallDetailSubj: "", qfavoriteQuery: "", qrevSubj: "all", qrevFrom: "", qrevTo: "", cf: { subj: "all", chapter: "all", kind: "all", mastery: "all", query: "" }, cardFlip: new Set(), cardRun: null, cHisSubj: "all", cHisFrom: "", cHisTo: "", cHisLimit: 100, cardRandomId: "", quizResultId: "", epResultId: "", epDetailId: "", epDetailIndex: 0, examResultId: "", examConfirm: false, examFrom: "", examTo: "", examCompareA: "", examCompareB: "", examDeleteId: "", examDeleteConfirm: false, eexamForm: null, quizConfirm: false };
+const ui = { view: "home", kbSubj: "math", kbFilter: "all", kbQuery: "", open: new Set(), ksOpen: new Set(["math", "eng", "pol", "cs"]), ksQuery: "", ksStatusFilter: "all", ksMasteryFilter: "all", ecClosed: new Set(), ecQuery: "", ecShowPractice: new Set(), mf: { subj: "all", state: "open", reason: "all", chapter: "all", kp: "all", mastery: "all" }, examSubj: "math", draft: null, sheet: null, confirm: null, taskFilter: { state: "all", subj: "all" }, matTab: "materials", noteQuery: "", notifFilter: "all", reportPeriod: "week", repDay: "", repMonth: "", qbankTab: "bank", qf: { subj: "all", chapter: "all", difficulty: "all", type: "all", query: "" }, ef: { module: "all", chapter: "all", kpId: "all", type: "all", difficulty: "all", importance: "all", query: "" }, qwFilter: "open", qwSubj: "all", qwChapter: "all", qwKp: "all", qwWrongCount: "all", qwImportant: "all", qwSort: "recent", qwSelected: new Set(), qwQuery: "", weakSubj: "all", weakSort: "index", overallPeriod: "30", overallDetailSubj: "", mistakesTab: "photo", qfavoriteQuery: "", qrevSubj: "all", qrevFrom: "", qrevTo: "", cf: { subj: "all", chapter: "all", kind: "all", mastery: "all", query: "" }, cardFlip: new Set(), cardRun: null, cHisSubj: "all", cHisFrom: "", cHisTo: "", cHisLimit: 100, cardRandomId: "", quizResultId: "", epResultId: "", epDetailId: "", epDetailIndex: 0, examResultId: "", examConfirm: false, examFrom: "", examTo: "", examCompareA: "", examCompareB: "", examDeleteId: "", examDeleteConfirm: false, eexamForm: null, quizConfirm: false };
 const ALIAS = { todo: "today", review: "today" };
 function go(v) { v = ALIAS[v] || v; if (!VIEW_KEYS.includes(v) && v !== "more") v = "home"; ui.view = v; try { if (location.hash !== "#" + v) history.replaceState(null, "", "#" + v); } catch (e) {} render(); window.scrollTo(0, 0); }
 window.addEventListener("hashchange", () => { let h = location.hash.slice(1); h = ALIAS[h] || h; if (h && h !== ui.view) { ui.view = VIEW_KEYS.includes(h) || h === "more" ? h : "home"; render(); window.scrollTo(0, 0); } });
@@ -2798,10 +2798,34 @@ async function exportReport(kind) {
 
 /* ====================== 更多（手机） ====================== */
 function vMore() {
-  const due = dueItems().length;
-  const items = [["today","今天","待办和复习"],["report","报告","日/周/月学习报告与导出"],["kb","知识库","标记每个知识点的状态"],["knowledge","知识体系","四科章节、知识点与学习进度"],["electronic","电子技术基础","从零开始学习电路、模拟电子和数字电子"],["qbank","题库","四科题库、刷题、错题和统计"],["mistakes","错题本","未弄懂 " + DB.all("mistakes").filter(m => !m.mastered).length + " 道"],["stats","统计","专注日历、时段、科目分布"],["plan","规划","导入学长的周规划，分到每天"],["exams","套卷","真题和模拟题分数曲线"],["summary","年度总结","这一年一共学了多少，存成图片"],["materials","资料与笔记","资料、笔记与关联"],["graph","图谱","掌握情况一览"],["school","院校","分数线与时间点"],["examMode","考试模式","选择考研或广东专升本，配置考试信息"],["notices","通知中心","提醒、报告和同步状态"],["setup","设置与学校","换学校、导出导入"]];
-  return '<div class="page-head"><div><div class="eyebrow">More</div><h1>更多</h1></div></div><div class="more-grid">' + items.map(([k, n, d]) => '<button data-act="go" data-v="' + k + '"><b>' + n + '</b><span class="small muted">' + d + "</span></button>").join("") + "</div>";
+  const groups = [
+    ["学习", [
+      ["knowledge", "知识体系", "四科章节、知识点与学习进度"],
+      ["kb", "知识库", "快速标记知识点状态"],
+      ["electronic", "电子技术基础", "课程、题库、练习与模考"],
+      ["qbank", "题库", "四科题库、刷题、错题统计"],
+      ["materials", "资料与笔记", "资料、笔记与关联"]
+    ]],
+    ["复习与计划", [
+      ["plan", "计划与任务", "今日、本周、每日计划和智能调整"],
+      ["mistakes", "错题", "拍题错题与题库错题"],
+      ["report", "报告", "日、周、月学习和阶段总结"],
+      ["stats", "统计", "专注统计与学习分析"],
+      ["exams", "套卷", "真题和模拟题成绩曲线"]
+    ]],
+    ["数据与工具", [
+      ["summary", "年度总结", "年度学习总结和导出"],
+      ["graph", "图谱", "知识掌握情况一览"],
+      ["school", "院校", "分数线与关键时间点"],
+      ["examMode", "考试模式", "考研或广东专升本配置"],
+      ["notices", "通知中心", "提醒、报告和同步状态"],
+      ["setup", "设置", "备份、恢复和系统设置"]
+    ]]
+  ];
+  return '<div class="page-head"><div><div class="eyebrow">More</div><h1>更多</h1><p class="small muted">入口按类别收拢，点击分组展开；原有功能全部保留。</p></div></div>' +
+    groups.map(([name, items], i) => '<details class="fold"' + (i === 0 ? " open" : "") + '><summary><b>' + name + '</b> <span class="small muted">' + items.length + ' 个入口</span></summary><div class="more-grid">' + items.map(([k, n, d]) => '<button data-act="go" data-v="' + k + '"><b>' + n + '</b><span class="small muted">' + d + "</span></button>").join("") + "</div></details>").join("");
 }
+
 function notifTypeName(type) { return ({ today: "今日", review: "复习", overdue: "逾期", sync: "同步", weekly: "周报", monthly: "月报", report: "报告", backup: "备份" })[type] || "提醒"; }
 function vNotices() {
   const filter = ui.notifFilter || "all"; const all = notifItems().slice().sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
@@ -3369,7 +3393,7 @@ function sheetQuestion(q) {
 function vQBank() {
   const tab = ui.qbankTab || "bank";
   const reviewCount = qReviewDue().length;
-  const tabs = [["bank", "题库"], ["electronic", "电子题库"], ["epractice", "电子练习"], ["eexam", "电子模考"], ["weak", "薄弱分析"], ["review", "智能复习" + (reviewCount ? " (" + reviewCount + ")" : "")], ["cards", "记忆卡片"], ["cardHistory", "卡片历史"], ["quiz", "刷题"], ["wrong", "错题"], ["favorites", "收藏"], ["stats", "统计"]];
+  const tabs = [["bank", "题库"], ["electronic", "电子题库"], ["epractice", "电子练习"], ["eexam", "电子模考"], ["weak", "薄弱分析"], ["review", "智能复习" + (reviewCount ? " (" + reviewCount + ")" : "")], ["cards", "记忆卡片"], ["cardHistory", "卡片历史"], ["quiz", "刷题"], ["favorites", "收藏"], ["stats", "统计"]];
   return '<div class="page-head"><div><div class="eyebrow">QUESTION BANK · 题库</div><h1>题库与刷题</h1><p class="muted small">四科独立题库、电子技术专项题库、答题判分、错题记录和练习统计。</p></div></div>' +
     '<div class="seg" style="margin-bottom:12px">' + tabs.map(([k, n]) => '<button class="' + (tab === k ? "on" : "") + '" data-act="qTab" data-v="' + k + '">' + n + "</button>").join("") + '</div>' +
     (tab === "weak" ? vWeakAnalysis() : tab === "eexam" ? vElectronicExam() : tab === "epractice" ? vElectronicPractice() : tab === "electronic" ? qElectronicBankView() : tab === "quiz" ? qQuizView() : tab === "review" ? qReviewView() : tab === "cards" ? vCardsView() : tab === "cardHistory" ? vCardHistoryView() : tab === "wrong" ? qWrongView() : tab === "favorites" ? qFavoritesView() : tab === "stats" ? qStatsView() : qBankListView());
@@ -4421,6 +4445,12 @@ function vMistakes() {
     (list.length ? '<div class="mgrid">' + list.map(m => { const k = m.kpId ? kpById(m.kpId) : null; const mastery = masteryOf(m); return '<button class="mcard" data-act="mSheet" data-id="' + esc(m.id) + '"><div class="ph" data-photo="' + esc(m.photoId || "") + '">' + (m.photoId ? "加载中" : "无图片") + '</div><div class="meta"><div class="row" style="gap:6px">' + sdot(m.subj) + '<span class="small muted">' + SUBJ[m.subj].name + '</span><span class="small" style="color:var(--b);letter-spacing:1px">' + stars(impOf(m)) + '</span><span class="pill s' + (mastery === 2 ? "3" : mastery === 1 ? "1" : "0") + '">' + MASTERY[mastery] + '</span></div><div class="t">' + esc(m.title || (k ? k.name : "未关联知识点")) + '</div><div class="small muted">' + (m.mastered ? "刷完了" : m.nextReview ? (+m.nextReview.slice(5, 7)) + "." + (+m.nextReview.slice(8)) + " " + nextLabel(m) : "") + (m.reason ? " · " + esc(m.reason) : "") + ' · 复习 ' + reviewCountOf(m) + ' 次' + (lastReviewOf(m) ? ' · 最近 ' + esc(lastReviewOf(m).slice(5)) : "") + " · " + ymd(m.createdAt).slice(5) + "</div></div></button>"; }).join("") + "</div>" : '<div class="card empty">没有符合条件的错题。点“拍一道错题”开始积累，或换一个筛选条件。</div>') +
     mistakeDist();
 }
+function vMistakesHub() {
+  const tab = ui.mistakesTab || "photo";
+  const seg = '<div class="seg" style="margin-bottom:10px"><button class="' + (tab === "photo" ? "on" : "") + '" data-act="mistakesTab" data-v="photo">拍题错题</button><button class="' + (tab === "qbank" ? "on" : "") + '" data-act="mistakesTab" data-v="qbank">题库错题</button></div>';
+  if (tab === "qbank") return '<div class="page-head"><div><div class="eyebrow">Mistakes · 题库错题</div><h1>题库错题</h1><p class="small muted">来自普通刷题、电子练习和模拟考试的错题；拍题错题记录仍保留在另一个页签。</p></div></div>' + seg + qWrongView();
+  return seg + vMistakes();
+}
 function kpSuggest(subj, sel) { const ks = allKps(subj); const recent = DB.all("mistakes").filter(m => m.subj === subj && m.kpId).sort((a, b) => b.createdAt - a.createdAt).map(m => m.kpId); const act = DB.all("progress").filter(p => p.id.startsWith(subj + ":") && (p.status === 1 || p.status === 2)).sort((a, b) => b.updatedAt - a.updatedAt).map(p => p.id); const ids = [...new Set([sel, ...recent, ...act].filter(Boolean))].slice(0, 6); return ids.map(id => ks.find(k => k.id === id)).filter(Boolean); }
 function sheetMistake() {
   const d = ui.draft; d.imp ??= 1; d.redo ||= 2;
@@ -4877,7 +4907,7 @@ function sheetStudyPlan(p) {
 }
 function vPlan() {
   const tab = ui.planTab || "week";
-  return '<div class="seg plan-tabs">' + [["week", "本周安排"], ["phase", "阶段与查漏"], ["daily", "每日计划"], ["smart", "智能调整"], ["overall", "四科综合"], ["calendar", "学习日历"], ["goals", "学习目标"], ["stats", "统计分析"]].map(([k, n]) => '<button class="' + (tab === k ? "on" : "") + '" data-act="planTab" data-t="' + k + '">' + n + "</button>").join("") + "</div>" + (tab === "week" ? '<div class="page-head"><div><h1>本周安排</h1></div></div>' + vWeek() : tab === "phase" ? vPhase() : tab === "daily" ? vDailyPlans() : tab === "smart" ? vSmartPlan() : tab === "overall" ? vOverallAnalysis() : tab === "calendar" ? vPlanCalendar() : tab === "goals" ? vStudyGoals() : vPlanStats());
+  return '<div class="seg plan-tabs">' + [["today", "今日任务"], ["week", "本周安排"], ["daily", "每日计划"], ["phase", "阶段与查漏"], ["smart", "智能调整"], ["overall", "四科综合"], ["calendar", "学习日历"], ["goals", "学习目标"], ["stats", "统计分析"]].map(([k, n]) => '<button class="' + (tab === k ? "on" : "") + '" data-act="planTab" data-t="' + k + '">' + n + "</button>").join("") + "</div>" + (tab === "today" ? vToday() : tab === "week" ? '<div class="page-head"><div><h1>本周安排</h1></div></div>' + vWeek() : tab === "phase" ? vPhase() : tab === "daily" ? vDailyPlans() : tab === "smart" ? vSmartPlan() : tab === "overall" ? vOverallAnalysis() : tab === "calendar" ? vPlanCalendar() : tab === "goals" ? vStudyGoals() : vPlanStats());
 }
 function smartStudyStats(days) {
   const t = today(), from = addDays(t, -(days - 1)), bySubj = {}, lastDate = {}, daily = {};
@@ -5989,7 +6019,7 @@ function countUp(root) {
 /* ====================== 渲染与事件 ====================== */
 function render() {
   renderNav();
-  const V = { home: vHome, focus: vFocus, today: vToday, todo: vToday, progress: vProgress, report: vReport, summary: vSummary, stats: vStats, kb: vKB, qbank: vQBank, mistakes: vMistakes, review: vToday, plan: vPlan, exams: vExams, materials: vMaterials, graph: vGraph, school: vSchool, setup: vSetup, examMode: vExamMode, knowledge: vKnowledge, electronic: vElectronicCourse, notices: vNotices, more: vMore }[ui.view] || vHome;
+  const V = { home: vHome, focus: vFocus, today: vToday, todo: vToday, progress: vProgress, report: vReport, summary: vSummary, stats: vStats, kb: vKB, qbank: vQBank, mistakes: vMistakesHub, review: vToday, plan: vPlan, exams: vExams, materials: vMaterials, graph: vGraph, school: vSchool, setup: vSetup, examMode: vExamMode, knowledge: vKnowledge, electronic: vElectronicCourse, notices: vNotices, more: vMore }[ui.view] || vHome;
   const main = $("#main"); const fm = ui.view === "focus"; const entering = ui.view !== render._last; render._last = ui.view;
   main.className = (fm ? "focusmode" : ui.view === "home" ? "home" : "") + (entering ? " enter" : "");
   main.innerHTML = ui.view === "home" ? V() : (fm ? markW() : "") + '<div class="wrap">' + V() + "</div>";
@@ -6148,6 +6178,7 @@ document.addEventListener("click", async e => {
     }
     case "studyPlanDel": { const p = DB.get("studyPlans", id); if (!p) break; DB.del("studyPlans", id); render(); toastUndo("已删除每日计划", () => { DB.put("studyPlans", p); render(); }); break; }
     case "planTab": ui.planTab = el.dataset.t; render(); break;
+    case "mistakesTab": ui.mistakesTab = el.dataset.v || "photo"; render(); break;
     case "overallPeriod": ui.overallPeriod = el.dataset.v || "30"; render(); break;
     case "overallSubjectDetail": ui.overallDetailSubj = el.dataset.subj || ""; render(); break;
     case "overallDetailBack": ui.overallDetailSubj = ""; render(); break;

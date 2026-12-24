@@ -101,6 +101,9 @@ jobs:
       - name: Phase 5 V1.5.5.2.1 time comparison tests
         env: { PLAYWRIGHT_CHANNEL: chrome }
         run: node tests/phase5-v15-5-2-1-time.test.mjs
+      - name: Phase 5 V1.6.2 navigation simplification tests
+        env: { PLAYWRIGHT_CHANNEL: chrome }
+        run: node tests/phase5-v16-2-navigation.test.mjs
       - name: Phase 5 memory card tests
         env: { PLAYWRIGHT_CHANNEL: chrome }
         run: node tests/phase5-cards.test.mjs
