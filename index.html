@@ -6310,8 +6310,8 @@ document.addEventListener("click", async e => {
       if (ui.ksEditDirty && !ui.ksEditExitConfirm) { ui.ksEditExitConfirm = true; render(); toast("有未保存的编辑内容，再次点击确认退出编辑模式"); break; }
       ui.ksEdit = false; ui.ksEditDirty = false; ui.ksEditExitConfirm = false; render(); break;
     }
-    case "ksChapterAdd": ui.ksEditDirty = true; sheetKsChapter(el.dataset.s, null); break;
-    case "ksChapterEdit": { const tree = knowledgeTree(el.dataset.s), c = tree.chapters.find(x => x.id === el.dataset.c); if (c) { ui.ksEditDirty = true; sheetKsChapter(el.dataset.s, c); } break; }
+    case "ksChapterAdd": sheetKsChapter(el.dataset.s, null); break;
+    case "ksChapterEdit": { const tree = knowledgeTree(el.dataset.s), c = tree.chapters.find(x => x.id === el.dataset.c); if (c) sheetKsChapter(el.dataset.s, c); break; }
     case "ksChapterSave": {
       const s = el.dataset.s, name = (($("#ksChName") || {}).value || "").trim(), prereq = (($("#ksChPrereq") || {}).value || "").trim(); if (!name) { toast("请填写章节名称"); break; }
       const tree = JSON.parse(JSON.stringify(knowledgeTree(s))); const id = el.dataset.c;
@@ -6321,9 +6321,9 @@ document.addEventListener("click", async e => {
     }
     case "ksChapterDel": { const s = el.dataset.s, id = el.dataset.c, old = JSON.parse(JSON.stringify(knowledgeTree(s))); const tree = JSON.parse(JSON.stringify(old)); tree.chapters = tree.chapters.filter(x => x.id !== id); saveKnowledgeTree(s, tree); render(); toastUndo("已删除章节", () => { saveKnowledgeTree(s, old); render(); }); break; }
     case "ksChapterMove": { const s = el.dataset.s, id = el.dataset.c, d = +el.dataset.d, tree = JSON.parse(JSON.stringify(knowledgeTree(s))); const i = tree.chapters.findIndex(x => x.id === id), j = i + d; if (i < 0 || j < 0 || j >= tree.chapters.length) break; [tree.chapters[i], tree.chapters[j]] = [tree.chapters[j], tree.chapters[i]]; saveKnowledgeTree(s, tree); render(); break; }
-    case "ksKpAdd": ui.ksEditDirty = true; sheetKsKp(el.dataset.s, el.dataset.c, null); break;
-    case "ksKpEdit": { const tree = knowledgeTree(el.dataset.s), c = tree.chapters.find(x => x.id === el.dataset.c), k = c && c.kps.find(x => x.id === el.dataset.k); if (k) { ui.ksEditDirty = true; sheetKsKp(el.dataset.s, el.dataset.c, k); } break; }
-    case "ksLinks": { const tree = knowledgeTree(el.dataset.s), c = tree.chapters.find(x => x.id === el.dataset.c), k = c && c.kps.find(x => x.id === el.dataset.k); if (k) { ui.ksEditDirty = true; sheetKsLinks(el.dataset.s, el.dataset.c, k); } break; }
+    case "ksKpAdd": sheetKsKp(el.dataset.s, el.dataset.c, null); break;
+    case "ksKpEdit": { const tree = knowledgeTree(el.dataset.s), c = tree.chapters.find(x => x.id === el.dataset.c), k = c && c.kps.find(x => x.id === el.dataset.k); if (k) sheetKsKp(el.dataset.s, el.dataset.c, k); break; }
+    case "ksLinks": { const tree = knowledgeTree(el.dataset.s), c = tree.chapters.find(x => x.id === el.dataset.c), k = c && c.kps.find(x => x.id === el.dataset.k); if (k) sheetKsLinks(el.dataset.s, el.dataset.c, k); break; }
     case "ksLinksSave": {
       const s = el.dataset.s, cid = el.dataset.c, kid = el.dataset.k, tree = JSON.parse(JSON.stringify(knowledgeTree(s))), c = tree.chapters.find(x => x.id === cid), k = c && c.kps.find(x => x.id === kid); if (!k) { toast("知识点不存在"); break; }
       k.note = (($("#ksNote") || {}).value || "").trim();
@@ -6646,7 +6646,9 @@ document.addEventListener("click", async e => {
     case "doClear": { const keep = ["syncCfg", "syncState", "settings"]; for (const c of DB.cols) for (const o of DB.raw(c)) if (!o.deleted && !(c === "meta" && keep.includes(o.id))) DB.del(c, o.id); const st0 = DB.get("meta", "settings"); if (st0 && st0.demo) { delete st0.demo; DB.put("meta", st0); } await DB.photoClear(); ui.confirm = null; toast(SYNC.cfg() && SYNC.cfg().user ? "已清除，其他设备同步后也会清空" : "已清除全部数据"); render(); if (SYNC.cfg() && SYNC.cfg().user) SYNC.run(); break; }
   }
 });
+const KS_EDIT_FORM_FIELDS = new Set(["ksChName","ksChPrereq","ksKpName","ksKpDifficulty","ksKpImportance","ksKpMinutes","ksKpTags","ksKpZero","ksKpPrereq","ksNote","ksCards","ksWrongs","ksSessions"]);
 document.addEventListener("input", e => {
+  if (KS_EDIT_FORM_FIELDS.has(e.target.id)) ui.ksEditDirty = true;
   if (e.target.classList.contains("wp-t") && ui.wpd && ui.wpd.items) { const x = ui.wpd.items.find(i => i.k === e.target.dataset.k); if (x) x.title = e.target.value; }
   if (e.target.id === "kbq") { ui.kbQuery = e.target.value; const pos = e.target.selectionStart; render(); const q = $("#kbq"); if (q) { q.focus(); try { q.setSelectionRange(pos, pos); } catch (er) {} } }
   if (e.target.id === "ksq") { ui.ksQuery = e.target.value; const pos = e.target.selectionStart; render(); const q = $("#ksq"); if (q) { q.focus(); try { q.setSelectionRange(pos, pos); } catch (er) {} } }
@@ -6670,6 +6672,7 @@ document.addEventListener("input", e => {
   if (e.target.classList.contains("qwrong-note")) { const w = DB.get("qWrong", e.target.dataset.qid); if (w) { w.note = e.target.value; w.updatedAt = Date.now(); DB.put("qWrong", w); } }
 });
 document.addEventListener("change", e => {
+  if (KS_EDIT_FORM_FIELDS.has(e.target.id)) ui.ksEditDirty = true;
   if (e.target.id === "ksStatusFilter") { ui.ksStatusFilter = e.target.value; render(); }
   if (e.target.id === "ksMasteryFilter") { ui.ksMasteryFilter = e.target.value; render(); }
   if (e.target.id === "ksVersionSelect") { if (switchKnowledgeVersion(e.target.value)) { render(); toast("已切换大纲版本"); } }

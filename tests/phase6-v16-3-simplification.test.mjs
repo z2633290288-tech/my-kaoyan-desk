@@ -111,6 +111,16 @@ assert.ok(await page.locator('[data-act="ksChapterAdd"]').count() > 0);
 assert.ok(await page.locator('[data-act="ksKpAdd"]').count() > 0);
 
 await page.locator('[data-act="ksChapterEdit"][data-s="cs"][data-c="' + originalChapter.id + '"]').click();
+await page.locator(".sheet [data-act='close']").click();
+await page.waitForTimeout(80);
+assert.equal(await page.evaluate(() => ui.ksEditDirty), false);
+await page.locator('[data-act="ksEditToggle"]').click();
+await page.waitForTimeout(80);
+assert.equal(await page.evaluate(() => ui.ksEdit), false);
+await page.locator('[data-act="ksEditToggle"]').click();
+await page.waitForTimeout(80);
+
+await page.locator('[data-act="ksChapterEdit"][data-s="cs"][data-c="' + originalChapter.id + '"]').click();
 await page.locator("#ksChName").fill("不应保存的章节名");
 await page.locator(".sheet [data-act='close']").click();
 await page.waitForTimeout(80);
@@ -125,6 +135,23 @@ await page.locator('[data-act="ksEditToggle"]').click();
 await page.waitForTimeout(80);
 assert.equal(await page.evaluate(() => ui.ksEdit), false);
 
+const originalKp = await page.evaluate(() => knowledgeTree("cs").chapters[0].kps[0]);
+await page.locator('[data-act="ksEditToggle"]').click();
+await page.waitForTimeout(80);
+await page.locator('[data-act="ksKpEdit"][data-s="cs"][data-c="' + originalChapter.id + '"][data-k="' + originalKp.id + '"]').click();
+await page.locator("#ksKpName").fill("不应保存的知识点名");
+await page.locator(".sheet [data-act='close']").click();
+await page.waitForTimeout(80);
+assert.equal(await page.evaluate(({ cid, kid }) => knowledgeTree("cs").chapters.find(c => c.id === cid).kps.find(k => k.id === kid).name, { cid: originalChapter.id, kid: originalKp.id }), originalKp.name);
+assert.equal(await page.evaluate(() => ui.ksEditDirty), true);
+await page.locator('[data-act="ksEditToggle"]').click();
+await page.waitForTimeout(80);
+assert.equal(await page.evaluate(() => ui.ksEdit), true);
+assert.equal(await page.evaluate(() => ui.ksEditExitConfirm), true);
+await page.locator('[data-act="ksEditToggle"]').click();
+await page.waitForTimeout(80);
+assert.equal(await page.evaluate(() => ui.ksEdit), false);
+
 await page.locator('[data-act="ksEditToggle"]').click();
 await page.waitForTimeout(80);
 const chapterCountBefore = await page.evaluate(() => knowledgeTree("cs").chapters.length);
@@ -135,6 +162,7 @@ await page.waitForTimeout(80);
 const addedChapter = await page.evaluate(() => knowledgeTree("cs").chapters.find(c => c.name === "V163临时章节"));
 assert.ok(addedChapter);
 assert.equal(await page.evaluate(() => knowledgeTree("cs").chapters.length), chapterCountBefore + 1);
+assert.equal(await page.evaluate(() => ui.ksEditDirty), false);
 
 await page.locator('[data-act="ksChapterEdit"][data-s="cs"][data-c="' + addedChapter.id + '"]').click();
 await page.locator("#ksChName").fill("V163临时章节改");
@@ -148,6 +176,7 @@ await page.locator('[data-act="ksKpSave"]').click();
 await page.waitForTimeout(80);
 const addedKp = await page.evaluate((id) => knowledgeTree("cs").chapters.find(c => c.id === id).kps[0], addedChapter.id);
 assert.ok(addedKp);
+assert.equal(await page.evaluate(() => ui.ksEditDirty), false);
 await page.locator('[data-act="ksKpEdit"][data-s="cs"][data-c="' + addedChapter.id + '"][data-k="' + addedKp.id + '"]').click();
 await page.locator("#ksKpName").fill("V163临时知识点改");
 await page.locator('[data-act="ksKpSave"]').click();
