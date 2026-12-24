@@ -31,7 +31,7 @@ await page.waitForTimeout(350);
 await page.evaluate(() => { const q = document.querySelector(".quote"); if (q) q.click(); });
 await page.waitForTimeout(500);
 
-await page.evaluate(async () => { saveS({ mode: "zsb", examDate: "", major: "电子信息工程" }); applyMode("zsb"); await DB.flush(); ui.view = "knowledge"; render(); });
+await page.evaluate(async () => { saveS({ mode: "zsb", examDate: "", major: "电子信息工程" }); applyMode("zsb"); await DB.flush(); ui.view = "knowledge"; ui.ksEdit = true; render(); });
 const defaults = await page.evaluate(() => {
   const t = knowledgeTree("cs"), c1 = t.chapters[0], c2 = t.chapters[1], k = c1.kps[0];
   return { prereq: c2.prereq, difficulty: k.difficulty, importance: k.importance, minutes: k.estimatedMin, zero: k.zeroBased, versions: knowledgeVersionList().length };

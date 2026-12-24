@@ -84,7 +84,7 @@ assert.match(homeText, /电子技术基础/);
 assert.match(homeText, /3 \/ 74/);
 assert.equal(await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth + 2), false);
 
-await page.evaluate(() => { ui.view = "knowledge"; render(); });
+await page.evaluate(() => { ui.view = "knowledge"; ui.ksEdit = true; render(); });
 await page.locator('[data-act="ksLinks"][data-s="cs"][data-c="cs-ch-1"][data-k="cs-ch-1-kp-4"]').click();
 await page.locator("#ksNote").fill("这是知识点学习笔记");
 await page.locator("#ksCards").selectOption(["ks-card"]);
@@ -139,6 +139,7 @@ assert.deepEqual(persisted.wrongIds, ["ks-q"]);
 assert.deepEqual(persisted.sessionIds, ["ks-session"]);
 
 await page.evaluate(() => { ui.view = "knowledge"; render(); });
+await page.evaluate(() => { ui.ksEdit = true; render(); });
 await page.locator('[data-act="ksKpDel"][data-s="cs"][data-c="cs-ch-1"][data-k="cs-ch-1-kp-4"]').click();
 await page.waitForTimeout(100);
 const deleted = await page.evaluate(() => ({ kp: !!DB.get("knowledgeTrees", "cs").chapters.find(c => c.id === "cs-ch-1").kps.find(k => k.id === "cs-ch-1-kp-4"), card: !!DB.get("cards", "ks-card"), wrong: !!DB.get("qWrong", "ks-q"), session: !!DB.get("sessions", "ks-session") }));

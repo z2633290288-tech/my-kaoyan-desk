@@ -56,6 +56,7 @@ assert.match(searchText, /共射放大电路/);
 assert.doesNotMatch(searchText, /时序逻辑电路/);
 await page.locator("#ksq").fill("");
 await page.waitForTimeout(100);
+await page.evaluate(() => { ui.ksEdit = true; render(); });
 
 await page.locator('[data-act="ksChapterAdd"][data-s="cs"]').click();
 await page.locator("#ksChName").fill("持久章节");

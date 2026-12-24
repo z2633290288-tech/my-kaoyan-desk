@@ -86,8 +86,89 @@ assert.match(await page.locator("#main").textContent(), /错题页面简化测�
 assert.equal(await page.evaluate(() => DB.all("mistakes").length), 1);
 assert.equal(await page.evaluate(() => DB.all("qWrong").length), 1);
 assert.equal(await page.evaluate(() => DB.get("qWrong", "v163-qwrong").history.length), 1);
+// V1.6.3.2 knowledge browse and edit mode.
+await page.evaluate(() => { ui.view = "knowledge"; ui.ksEdit = false; ui.ksEditDirty = false; ui.ksEditExitConfirm = false; render(); });
+await page.waitForTimeout(100);
+let knowledgeText = await page.locator("#main").textContent();
+assert.match(knowledgeText, /四科知识体系/);
+assert.ok(await page.locator(".ks-mastery").count() > 0);
+assert.ok(await page.locator(".ks-chapter-status").count() > 0);
+assert.equal(await page.locator('[data-act="ksChapterAdd"]').count(), 0);
+assert.equal(await page.locator('[data-act="ksKpAdd"]').count(), 0);
+assert.equal(await page.locator('[data-act="ksChapterDel"]').count(), 0);
+assert.equal(await page.locator('[data-act="ksKpDel"]').count(), 0);
+assert.equal(await page.locator('[data-act="ksChapterMove"]').count(), 0);
+assert.equal(await page.locator('[data-act="ksKpMove"]').count(), 0);
+assert.equal(await page.locator('[data-act="ksLinks"]').count(), 0);
+assert.equal(await page.locator('[data-act="ksEditToggle"]').count(), 1);
+
+const progressBefore = await page.evaluate(() => DB.all("progress").length);
+const originalChapter = await page.evaluate(() => knowledgeTree("cs").chapters[0]);
+await page.locator('[data-act="ksEditToggle"]').click();
+await page.waitForTimeout(80);
+assert.match(await page.locator("#main").textContent(), /编辑模式/);
+assert.ok(await page.locator('[data-act="ksChapterAdd"]').count() > 0);
+assert.ok(await page.locator('[data-act="ksKpAdd"]').count() > 0);
+
+await page.locator('[data-act="ksChapterEdit"][data-s="cs"][data-c="' + originalChapter.id + '"]').click();
+await page.locator("#ksChName").fill("不应保存的章节名");
+await page.locator(".sheet [data-act='close']").click();
+await page.waitForTimeout(80);
+assert.equal(await page.evaluate((id) => knowledgeTree("cs").chapters.find(c => c.id === id).name, originalChapter.id), originalChapter.name);
+assert.equal(await page.evaluate(() => ui.ksEditDirty), true);
+await page.locator('[data-act="ksEditToggle"]').click();
+await page.waitForTimeout(80);
+assert.equal(await page.evaluate(() => ui.ksEdit), true);
+assert.equal(await page.evaluate(() => ui.ksEditExitConfirm), true);
+assert.match(await page.locator("#main").textContent(), /再次点击确认退出/);
+await page.locator('[data-act="ksEditToggle"]').click();
+await page.waitForTimeout(80);
+assert.equal(await page.evaluate(() => ui.ksEdit), false);
+
+await page.locator('[data-act="ksEditToggle"]').click();
+await page.waitForTimeout(80);
+const chapterCountBefore = await page.evaluate(() => knowledgeTree("cs").chapters.length);
+await page.locator('[data-act="ksChapterAdd"][data-s="cs"]').click();
+await page.locator("#ksChName").fill("V163临时章节");
+await page.locator('[data-act="ksChapterSave"]').click();
+await page.waitForTimeout(80);
+const addedChapter = await page.evaluate(() => knowledgeTree("cs").chapters.find(c => c.name === "V163临时章节"));
+assert.ok(addedChapter);
+assert.equal(await page.evaluate(() => knowledgeTree("cs").chapters.length), chapterCountBefore + 1);
+
+await page.locator('[data-act="ksChapterEdit"][data-s="cs"][data-c="' + addedChapter.id + '"]').click();
+await page.locator("#ksChName").fill("V163临时章节改");
+await page.locator('[data-act="ksChapterSave"]').click();
+await page.waitForTimeout(80);
+assert.equal(await page.evaluate((id) => knowledgeTree("cs").chapters.find(c => c.id === id).name, addedChapter.id), "V163临时章节改");
+
+await page.locator('[data-act="ksKpAdd"][data-s="cs"][data-c="' + addedChapter.id + '"]').click();
+await page.locator("#ksKpName").fill("V163临时知识点");
+await page.locator('[data-act="ksKpSave"]').click();
+await page.waitForTimeout(80);
+const addedKp = await page.evaluate((id) => knowledgeTree("cs").chapters.find(c => c.id === id).kps[0], addedChapter.id);
+assert.ok(addedKp);
+await page.locator('[data-act="ksKpEdit"][data-s="cs"][data-c="' + addedChapter.id + '"][data-k="' + addedKp.id + '"]').click();
+await page.locator("#ksKpName").fill("V163临时知识点改");
+await page.locator('[data-act="ksKpSave"]').click();
+await page.waitForTimeout(80);
+assert.equal(await page.evaluate(({ id, kid }) => knowledgeTree("cs").chapters.find(c => c.id === id).kps.find(k => k.id === kid).name, { id: addedChapter.id, kid: addedKp.id }), "V163临时知识点改");
+
+await page.locator('[data-act="ksKpDel"][data-s="cs"][data-c="' + addedChapter.id + '"][data-k="' + addedKp.id + '"]').click();
+await page.waitForTimeout(80);
+assert.equal(await page.evaluate((id) => knowledgeTree("cs").chapters.find(c => c.id === id).kps.length, addedChapter.id), 0);
+await page.locator('[data-act="ksChapterDel"][data-s="cs"][data-c="' + addedChapter.id + '"]').click();
+await page.waitForTimeout(80);
+assert.equal(await page.evaluate((id) => knowledgeTree("cs").chapters.some(c => c.id === id), addedChapter.id), false);
+assert.equal(await page.evaluate(() => knowledgeTree("cs").chapters.length), chapterCountBefore);
+assert.equal(await page.evaluate(() => DB.all("progress").length), progressBefore);
+await page.locator('[data-act="ksEditToggle"]').click();
+await page.waitForTimeout(80);
+assert.equal(await page.evaluate(() => ui.ksEdit), false);
+assert.equal(await page.evaluate(() => ui.ksEditDirty), false);
+
 assert.equal(await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth + 2), false);
 assert.deepEqual(errors, []);
 await browser.close();
 server.close();
-console.log("phase6 V1.6.3.1 wrong page simplification tests passed");
+console.log("phase6 V1.6.3.1 wrong and V1.6.3.2 knowledge simplification tests passed");
