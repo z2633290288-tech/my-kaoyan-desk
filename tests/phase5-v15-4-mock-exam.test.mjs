@@ -65,6 +65,42 @@ assert.deepEqual(selection.out, { math: ["math"], eng: ["eng"], pol: ["pol"], cs
 assert.equal(selection.allCount, 8);
 assert.deepEqual(selection.allSubjects.reduce((acc, s) => { acc[s] = (acc[s] || 0) + 1; return acc; }, {}), { math: 2, eng: 2, pol: 2, cs: 2 });
 
+// Refresh and reopen restores the active comprehensive exam.
+const restoreId = await page.evaluate(async () => {
+  const f = examFormDefaults(); f.subject = "all"; f.name = "刷新恢复模考"; f.minutes = 30; f.random = false; f.compCounts = { math: 1, eng: 1, pol: 1, cs: 1 }; f.compScores = { math: 100, eng: 100, pol: 100, cs: 200 };
+  const s = startElectronicExam(f); s.answers[s.questionIds[0]] = "A"; s.review[s.questionIds[1]] = true; s.updatedAt = Date.now(); DB.put("quiz", s); await DB.flush(); return { id: s.id, first: s.questionIds[0], second: s.questionIds[1] };
+});
+await page.reload();
+await page.waitForFunction(() => document.querySelector("#main")?.innerHTML.length > 500, null, { timeout: 15000 });
+await page.waitForFunction((id) => typeof DB !== "undefined" && !!DB.get("quiz", id), restoreId.id, { timeout: 8000 });
+await page.waitForTimeout(450);
+await page.evaluate(() => { ui.view = "qbank"; ui.qbankTab = "eexam"; render(); });
+await page.waitForTimeout(150);
+const restored = await page.evaluate((ids) => { const s = electronicExamActive(); return s ? { id: s.id, answer: s.answers[ids.first], review: s.review[ids.second], index: s.index, count: s.questionIds.length } : null; }, restoreId);
+assert.ok(restored);
+assert.equal(restored.id, restoreId.id);
+assert.equal(restored.answer, "A");
+assert.equal(restored.review, true);
+assert.equal(restored.index, 0);
+assert.equal(restored.count, 4);
+await page.evaluate(async () => { const s = electronicExamActive(); if (s) { s.abandoned = true; s.updatedAt = Date.now(); DB.put("quiz", s); await DB.flush(); } });
+
+// Time-out auto-submit only once.
+const autoSubmit = await page.evaluate(() => {
+  const f = examFormDefaults(); f.subject = "math"; f.name = "自动交卷模考"; f.minutes = 1; f.fullScore = 10; f.random = false; f.counts = { single: 1, multi: 0, judge: 0, fill: 0, calc: 0, short: 0 };
+  const s = startElectronicExam(f); s.answers[s.questionIds[0]] = "B"; s.startedAt = Date.now() - 61000; s.lastTickAt = Date.now() - 61000; s.updatedAt = Date.now(); DB.put("quiz", s);
+  tick(); const first = { submitted: s.submitted, auto: s.autoSubmitted, score: s.score, at: s.submittedAt, wrong: DB.get("qWrong", s.questionIds[0])?.wrongCount || 0 };
+  tick(); const second = { submitted: s.submitted, auto: s.autoSubmitted, score: s.score, at: s.submittedAt, wrong: DB.get("qWrong", s.questionIds[0])?.wrongCount || 0 };
+  return { id: s.id, first, second };
+});
+assert.equal(autoSubmit.first.submitted, true);
+assert.equal(autoSubmit.first.auto, true);
+assert.equal(autoSubmit.first.score, 0);
+assert.equal(autoSubmit.first.wrong, 1);
+assert.equal(autoSubmit.second.at, autoSubmit.first.at);
+assert.equal(autoSubmit.second.score, autoSubmit.first.score);
+assert.equal(autoSubmit.second.wrong, autoSubmit.first.wrong);
+
 // Single subject exam and per-subject timing.
 const mathExam = await page.evaluate(() => {
   const f = examFormDefaults(); f.subject = "math"; f.name = "高数单科模考"; f.minutes = 30; f.fullScore = 80; f.random = false; f.counts = { single: 1, multi: 0, judge: 0, fill: 0, calc: 0, short: 0 };
@@ -115,6 +151,23 @@ assert.match(compReport.history, /成绩趋势/);
 assert.match(compReport.history, /成绩对比/);
 assert.match(compReport.history, /考试 A/);
 assert.match(compReport.history, /<svg/);
+
+const duplicate = await page.evaluate((id) => {
+  const s = DB.get("quiz", id), at = s.submittedAt, score = s.score, results = Object.keys(s.results || {}).length;
+  const before = DB.all("qWrong").map(w => [w.id, w.wrongCount || 1]).sort();
+  submitElectronicExam(s, false);
+  const after = DB.all("qWrong").map(w => [w.id, w.wrongCount || 1]).sort();
+  return { sameAt: s.submittedAt === at, sameScore: s.score === score, sameResults: Object.keys(s.results || {}).length === results, sameWrong: JSON.stringify(before) === JSON.stringify(after) };
+}, compExam.id);
+assert.deepEqual(duplicate, { sameAt: true, sameScore: true, sameResults: true, sameWrong: true });
+
+const compareRates = await page.evaluate((ids) => { ui.examCompareA = ids.a; ui.examCompareB = ids.b; return electronicExamHistoryView(); }, { a: mathExam.id, b: compExam.id });
+assert.match(compareRates, /平均得分率/);
+assert.match(compareRates, /最高得分率/);
+assert.match(compareRates, /最低得分率/);
+assert.match(compareRates, /得分率差值/);
+assert.match(compareRates, /100%/);
+assert.match(compareRates, /50%/);
 
 // Manual subjective score is not auto-awarded.
 const shortExam = await page.evaluate(() => {

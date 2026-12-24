@@ -3882,9 +3882,9 @@ function electronicExamHistoryView() {
     return true;
   });
   const stats = all.map(s => ({ s, st: electronicExamStats(s) }));
-  const scores = stats.map(x => x.st.score);
-  const avg = scores.length ? Math.round(scores.reduce((a, b) => a + b, 0) / scores.length * 100) / 100 : 0;
-  const max = scores.length ? Math.max(...scores) : 0, min = scores.length ? Math.min(...scores) : 0;
+  const rates = stats.map(x => x.st.rate);
+  const avgRate = rates.length ? Math.round(rates.reduce((a, b) => a + b, 0) / rates.length * 10) / 10 : 0;
+  const maxRate = rates.length ? Math.max(...rates) : 0, minRate = rates.length ? Math.min(...rates) : 0;
   const kpAgg = {};
   for (const { st } of stats) for (const x of st.byKp) if (x.score < x.max) { if (!kpAgg[x.key]) kpAgg[x.key] = { label: x.label, max: 0, score: 0, count: 0 }; kpAgg[x.key].max += x.max; kpAgg[x.key].score += x.score; kpAgg[x.key].count++; }
   const repeatedWeak = Object.values(kpAgg).sort((a, b) => (a.score / (a.max || 1)) - (b.score / (b.max || 1)) || b.count - a.count).slice(0, 5);
@@ -3893,12 +3893,13 @@ function electronicExamHistoryView() {
   const cmpASt = cmpA ? electronicExamStats(cmpA) : null, cmpBSt = cmpB ? electronicExamStats(cmpB) : null;
   const subjectCmpRows = SK.filter(s => (cmpASt && cmpASt.bySubj.some(x => x.key === s)) || (cmpBSt && cmpBSt.bySubj.some(x => x.key === s))).map(s => {
     const a = cmpASt && cmpASt.bySubj.find(x => x.key === s), b = cmpBSt && cmpBSt.bySubj.find(x => x.key === s);
-    return '<tr><td>' + SUBJ[s].name + '</td><td class="n">' + (a ? a.score + " / " + a.max : "–") + '</td><td class="n">' + (b ? b.score + " / " + b.max : "–") + '</td><td class="n">' + (a && b ? ((a.score - b.score) > 0 ? "+" : "") + Math.round((a.score - b.score) * 100) / 100 : "–") + "</td></tr>";
+    const ar = a ? Math.round(a.score / (a.max || 1) * 100) : null, br = b ? Math.round(b.score / (b.max || 1) * 100) : null;
+    return '<tr><td>' + SUBJ[s].name + '</td><td class="n">' + (a ? a.score + " / " + a.max + "（" + ar + "%）" : "–") + '</td><td class="n">' + (b ? b.score + " / " + b.max + "（" + br + "%）" : "–") + '</td><td class="n">' + (ar != null && br != null ? (ar - br > 0 ? "+" : "") + (ar - br) + " 个百分点" : "–") + "</td></tr>";
   }).join("");
   const compareOpts = id => all.map(s => '<option value="' + esc(s.id) + '"' + (s.id === id ? " selected" : "") + '>' + esc(s.title || "模拟考试") + " · " + ymd(new Date(s.submittedAt || s.updatedAt || Date.now())) + "</option>").join("");
-  const compareHtml = all.length >= 2 && cmpASt && cmpBSt ? '<div class="tbl-wrap"><table><thead><tr><th>项目</th><th>考试 A</th><th>考试 B</th><th>差值</th></tr></thead><tbody><tr><td>总分</td><td class="n">' + cmpASt.score + " / " + cmpASt.full + '</td><td class="n">' + cmpBSt.score + " / " + cmpBSt.full + '</td><td class="n">' + ((cmpASt.score - cmpBSt.score) > 0 ? "+" : "") + Math.round((cmpASt.score - cmpBSt.score) * 100) / 100 + "</td></tr>" + subjectCmpRows + "</tbody></table></div>" : '<div class="empty">需要至少两次考试记录才能对比。</div>';
+  const compareHtml = all.length >= 2 && cmpASt && cmpBSt ? '<div class="tbl-wrap"><table><thead><tr><th>项目</th><th>考试 A（得分 / 满分 · 得分率）</th><th>考试 B（得分 / 满分 · 得分率）</th><th>得分率差值</th></tr></thead><tbody><tr><td>总分</td><td class="n">' + cmpASt.score + " / " + cmpASt.full + "（" + cmpASt.rate + "%）</td><td class=\"n\">" + cmpBSt.score + " / " + cmpBSt.full + "（" + cmpBSt.rate + "%）</td><td class=\"n\">" + ((cmpASt.rate - cmpBSt.rate) > 0 ? "+" : "") + (cmpASt.rate - cmpBSt.rate) + " 个百分点</td></tr>" + subjectCmpRows + "</tbody></table></div>" : '<div class="empty">需要至少两次考试记录才能对比。</div>';
   return '<div class="card"><div class="card-head"><h2>历史考试与成绩趋势</h2><span class="small muted">共 ' + all.length + ' 次</span></div>' +
-    '<div class="row small" style="gap:14px;flex-wrap:wrap"><span>平均分 <b class="num">' + avg + '</b></span><span>最高分 <b class="num">' + max + '</b></span><span>最低分 <b class="num">' + min + '</b></span></div>' +
+    '<div class="row small" style="gap:14px;flex-wrap:wrap"><span>平均得分率 <b class="num">' + avgRate + '%</b></span><span>最高得分率 <b class="num">' + maxRate + '%</b></span><span>最低得分率 <b class="num">' + minRate + '%</b></span></div>' +
     '<div class="card"><div class="card-head"><h2>成绩趋势</h2></div>' + electronicExamTrendChart(stats) + '</div>' +
     '<div class="card"><div class="card-head"><h2>成绩对比</h2><span class="small muted">选择两次考试</span></div><div class="grid g2" style="gap:8px"><label class="f"><span>考试 A</span><select id="examCompareA">' + compareOpts(cmpAId) + '</select></label><label class="f"><span>考试 B</span><select id="examCompareB">' + compareOpts(cmpBId) + '</select></label></div>' + compareHtml + '</div>' +
     '<div class="grid g2" style="gap:8px;margin-top:8px"><label class="f"><span>开始日期</span><input type="date" id="examFrom" value="' + esc(ui.examFrom || "") + '"></label><label class="f"><span>结束日期</span><input type="date" id="examTo" value="' + esc(ui.examTo || "") + '"></label></div>' +
