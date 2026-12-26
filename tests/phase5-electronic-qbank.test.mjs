@@ -58,7 +58,7 @@ assert.equal(initial.invalid, 0);
 assert.equal(initial.badKp, 0);
 assert.equal(initial.legacy, true);
 assert.equal(initial.totalAll, 27);
-assert.equal(initial.kpCount, 74);
+assert.equal(initial.kpCount, 31);
 assert.match(await page.locator("#main").textContent(), /总题数 24/);
 assert.match(await page.locator("#main").textContent(), /各章节题目数量/);
 assert.match(await page.locator("#main").textContent(), /参考学习题库（非官方题库）/);
@@ -73,19 +73,19 @@ const filterResults = await page.evaluate(() => {
   const set = (patch) => { ui.ef = { ...base, ...patch }; return qElectronicFiltered().length; };
   return {
     module: set({ module: "ec2" }),
-    chapter: set({ chapter: "半导体基础" }),
-    kp: set({ kpId: "cs-ch-7-kp-1" }),
+    chapter: set({ chapter: "二极管" }),
+    kp: set({ kpId: "cs-ch-1-kp-6" }),
     type: set({ type: "calc" }),
     importance: set({ importance: "hf" }),
     query: set({ query: "PN" }),
   };
 });
 assert.equal(filterResults.module, 3);
-assert.equal(filterResults.chapter, 3);
+assert.equal(filterResults.chapter, 4);
 assert.equal(filterResults.kp, 1);
 assert.equal(filterResults.type, 4);
 assert.equal(filterResults.importance, 3);
-assert.equal(filterResults.query, 3);
+assert.equal(filterResults.query, 4);
 await page.evaluate(() => { ui.ef = { module: "all", chapter: "all", kpId: "all", type: "all", difficulty: "all", importance: "all", query: "" }; render(); });
 
 await page.locator('[data-act="qFav"][data-id="eq-ec2-3"]').click();
@@ -100,7 +100,7 @@ await page.locator('[data-act="qAdd"]').first().click();
 await page.locator("#qSubj").selectOption("cs");
 await page.locator("#qType").selectOption("single");
 await page.locator("#qModule").selectOption("ec5");
-await page.locator("#qKpId").selectOption("cs-ch-7-kp-1");
+await page.locator("#qKpId").selectOption("cs-ch-6-kp-1");
 await page.locator("#qImportance").selectOption("key");
 await page.locator("#qStem").fill("测试电子题库题目");
 await page.locator("#qOptions").fill("选项A\n选项B");
@@ -116,9 +116,9 @@ const added = await page.evaluate(() => allQuestions().find(q => q.stem === "测
 assert.ok(added);
 assert.equal(added.subj, "cs");
 assert.equal(added.module, "ec5");
-assert.equal(added.kpId, "cs-ch-7-kp-1");
-assert.equal(added.chapter, "数字逻辑基础");
-assert.equal(added.kp, "进制转换");
+assert.equal(added.kpId, "cs-ch-6-kp-1");
+assert.equal(added.chapter, "逻辑门");
+assert.equal(added.kp, "与门、或门、非门");
 assert.equal(added.answerData.kind, "single");
 assert.deepEqual(added.answerData.letters, "A");
 assert.deepEqual(added.steps, ["第一步", "第二步"]);
@@ -150,7 +150,7 @@ assert.equal(exportedQuestions.length, 28);
 assert.ok(["legacy-math", "legacy-eng", "legacy-pol", added.id, "eq-ec2-3"].every(id => exportedQuestions.some(q => q.id === id)));
 const exportedEq = exportedQuestions.find(q => q.id === "eq-ec2-3");
 assert.equal(exportedEq.favorite, true);
-assert.equal(exportedEq.kpId, "cs-ch-4-kp-5");
+assert.equal(exportedEq.kpId, "cs-ch-3-kp-3");
 assert.equal(exportedEq.answer, "4.3 mA");
 assert.ok(exported.docs.qWrong.some(w => w.id === "eq-ec2-3" && w.questionSnapshot && w.questionSnapshot.stem.includes("5 V 电源串联硅二极管")));
 
@@ -199,7 +199,7 @@ assert.equal(restored.total, 28);
 assert.ok(restored.eq);
 assert.equal(restored.eq.favorite, true);
 assert.equal(restored.eq.answer, "4.3 mA");
-assert.equal(restored.eq.kpId, "cs-ch-4-kp-5");
+assert.equal(restored.eq.kpId, "cs-ch-3-kp-3");
 assert.equal(restored.eq.questionSnapshot, undefined);
 assert.ok(restored.added);
 assert.equal(restored.added.stem, "测试电子题库题目（已修改）");
@@ -235,8 +235,8 @@ const beforeBadImport = await page.evaluate(() => allQuestions().length);
 await page.evaluate(async (json) => { await doImport(json); }, JSON.stringify(badBackup));
 await page.waitForTimeout(150);
 assert.equal(await page.evaluate(() => allQuestions().length), beforeBadImport);
-assert.equal(await page.evaluate(() => questionById("eq-ec2-3").kpId), "cs-ch-4-kp-5");
-assert.equal(await page.evaluate(() => questionById("eq-ec2-3").chapter), "二极管与三极管");
+assert.equal(await page.evaluate(() => questionById("eq-ec2-3").kpId), "cs-ch-3-kp-3");
+assert.equal(await page.evaluate(() => questionById("eq-ec2-3").chapter), "二极管");
 assert.equal(await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth + 2), false);
 assert.deepEqual(errors, []);
 

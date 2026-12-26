@@ -62,7 +62,7 @@ assert.equal(grading.empty, false);
 
 await page.evaluate(() => { ui.qbankTab = "epractice"; render(); });
 await page.locator("#epMode").selectOption("kp");
-await page.locator("#epKp").selectOption("cs-ch-4-kp-5");
+await page.locator("#epKp").selectOption("cs-ch-3-kp-3");
 await page.locator("#epCount").fill("1");
 await page.locator('[data-act="epStart"]').click();
 await page.waitForTimeout(150);
@@ -125,7 +125,7 @@ await page.waitForTimeout(100);
 await page.locator('[data-act="epNew"]').click();
 await page.waitForTimeout(100);
 await page.locator("#epMode").selectOption("kp");
-await page.locator("#epKp").selectOption("cs-ch-7-kp-2");
+await page.locator("#epKp").selectOption("cs-ch-6-kp-1");
 await page.locator("#epCount").fill("1");
 await page.locator('[data-act="epStart"]').click();
 await page.waitForTimeout(150);

@@ -39,7 +39,7 @@ await page.waitForTimeout(300);
 
 await page.evaluate(() => { ui.qbankTab = "epractice"; render(); });
 await page.locator("#epMode").selectOption("kp");
-await page.locator("#epKp").selectOption("cs-ch-4-kp-5");
+await page.locator("#epKp").selectOption("cs-ch-3-kp-3");
 await page.locator("#epCount").fill("1");
 await page.locator('[data-act="epStart"]').click();
 await page.waitForTimeout(150);
@@ -71,7 +71,7 @@ const modes = await page.evaluate(() => ({
   repeat: selectElectronicPracticeQuestions("wrongRepeat", {}).map(q => q.id),
   marked: selectElectronicPracticeQuestions("wrongMarked", {}).map(q => q.id),
   weak: selectElectronicPracticeQuestions("weak", {}).map(q => q.id),
-  filterCount: (() => { const old = { ...ui }; ui.qwSubj = "cs"; ui.qwKp = "cs-ch-4-kp-5"; ui.qwWrongCount = "all"; ui.qwFilter = "all"; const n = qWrongFiltered().map(x => x.id); Object.assign(ui, old); return n; })(),
+  filterCount: (() => { const old = { ...ui }; ui.qwSubj = "cs"; ui.qwKp = "cs-ch-3-kp-3"; ui.qwWrongCount = "all"; ui.qwFilter = "all"; const n = qWrongFiltered().map(x => x.id); Object.assign(ui, old); return n; })(),
   repeatFilter: (() => { const old = { ...ui }; ui.qwSubj = "cs"; ui.qwKp = "all"; ui.qwWrongCount = "2"; ui.qwFilter = "all"; const n = qWrongFiltered().map(x => x.id); Object.assign(ui, old); return n; })(),
   sorted: qWrongRecords().every((w, i, a) => i === 0 || (a[i - 1].lastWrongAt || 0) >= (w.lastWrongAt || 0)),
 }));

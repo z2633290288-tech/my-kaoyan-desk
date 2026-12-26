@@ -40,8 +40,8 @@ await page.waitForTimeout(300);
 const selection = await page.evaluate(() => {
   const f = examFormDefaults(); f.counts = { single: 2, multi: 0, judge: 0, fill: 0, calc: 1, short: 1 }; f.random = false;
   const auto = selectElectronicExamQuestions(f).map(q => q.id);
-  const chapter = selectElectronicExamQuestions({ ...f, chapter: "数字逻辑基础", counts: { single: 1, multi: 0, judge: 0, fill: 0, calc: 0, short: 1 } }).map(q => q.id);
-  const kp = selectElectronicExamQuestions({ ...f, kpId: "cs-ch-7-kp-1", counts: { single: 0, multi: 0, judge: 0, fill: 1, calc: 0, short: 0 } }).map(q => q.id);
+  const chapter = selectElectronicExamQuestions({ ...f, chapter: "逻辑门", counts: { single: 1, multi: 0, judge: 0, fill: 0, calc: 0, short: 1 } }).map(q => q.id);
+  const kp = selectElectronicExamQuestions({ ...f, kpId: "cs-ch-6-kp-3", counts: { single: 0, multi: 0, judge: 0, fill: 1, calc: 0, short: 0 } }).map(q => q.id);
   const manual = selectElectronicExamQuestions({ ...f, manualMode: true, manual: ["eq-ec1-1", "eq-ec1-3"], random: false }).map(q => q.id);
   const random = selectElectronicExamQuestions({ ...f, counts: { single: 6, multi: 1, judge: 3, fill: 7, calc: 4, short: 3 }, random: true }).map(q => q.id);
   return { auto, chapter, kp, manual, random, randomUnique: new Set(random).size };

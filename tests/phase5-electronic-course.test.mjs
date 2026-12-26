@@ -32,10 +32,10 @@ await page.evaluate(() => { const q = document.querySelector(".quote"); if (q) q
 await page.waitForTimeout(500);
 await page.evaluate(async () => { saveS({ mode: "zsb", examDate: "", major: "电子信息工程" }); applyMode("zsb"); setKnowledgeMastery("cs", "cs-ch-1-kp-1", 3); setKnowledgeMastery("cs", "cs-ch-1-kp-2", 1); await DB.flush(); ui.view = "electronic"; render(); });
 assert.match(await page.locator("#main").textContent(), /电子技术基础 · 从零开始/);
-assert.equal(await page.locator(".ec-chapter").count(), 9);
+assert.equal(await page.locator(".ec-chapter").count(), 8);
 assert.match(await page.locator("#main").textContent(), /课程完成率/);
-assert.match(await page.locator("#main").textContent(), /2 \/ 74/);
-assert.match(await page.locator(".ec-chapter[data-ec-chapter='cs-ch-1']").textContent(), /2 \/ 5 已学 · 40%/);
+assert.match(await page.locator("#main").textContent(), /2 \/ 31/);
+assert.match(await page.locator(".ec-chapter[data-ec-chapter='cs-ch-1']").textContent(), /2 \/ 6 已学 · 33%/);
 assert.match(await page.locator(".ec-chapter[data-ec-chapter='cs-ch-1']").textContent(), /零基础入门/);
 assert.match(await page.locator(".ec-chapter[data-ec-chapter='cs-ch-1']").textContent(), /简单/);
 assert.equal(await page.evaluate(() => knowledgeKpStatus("cs", { id: "cs-ch-1-kp-1", name: "电压与电流" })), 3);
@@ -50,9 +50,9 @@ assert.equal(await page.evaluate(() => ui.ecClosed.has("cs-ch-1")), false);
 await page.locator("#ecq").fill("基尔霍夫");
 await page.waitForTimeout(100);
 const search = await page.locator("#main").textContent();
-assert.match(search, /直流电路/);
-assert.match(search, /基尔霍夫电流定律/);
-assert.doesNotMatch(search, /时序逻辑电路/);
+assert.match(search, /电压、电流、电阻/);
+assert.match(search, /基尔霍夫定律/);
+assert.doesNotMatch(search, /触发器与计数器/);
 await page.locator("#ecq").fill("");
 await page.waitForTimeout(100);
 
