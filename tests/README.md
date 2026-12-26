@@ -36,6 +36,7 @@ node tests/phase5-v16-2-navigation.test.mjs
 node tests/phase6-v16-3-simplification.test.mjs
 node tests/phase6-v16-4-final-regression.test.mjs
 node tests/phase6-mode-isolation.test.mjs
+node tests/phase6-data-safety.test.mjs
 node tests/phase5-cards.test.mjs
 node tests/phase5-acceptance.test.mjs
 node tests/phase5-study-plans.test.mjs
@@ -45,7 +46,6 @@ node tests/phase5-learning-calendar.test.mjs
 node tests/phase5-study-goals.test.mjs
 node tests/phase5-analytics.test.mjs
 node tests/phase5-exam-mode.test.mjs
-node tests/phase5-knowledge-import-validation.test.mjs
 node tests/phase5-knowledge-final.test.mjs
 node tests/phase5-electronic-course.test.mjs
 node tests/phase5-electronic-content-validation.test.mjs
@@ -75,7 +75,7 @@ node tests/phase5-kb-course.test.mjs
 - `phase5-v15-5-1-overall.test.mjs`：V1.5.5.1 四科综合数据面板，覆盖四科学习时长、任务、练习、错题、知识点、模拟考试成绩、暂无数据和数据隔离。
 - `phase5-v15-5-2-1-time.test.mjs`：V1.5.5.2.1 四科学习时间对比，覆盖累计/7天/30天/90天、占比、负时长、Infinity、NaN、单科详情和周期切换。
 - `phase5-v16-2-navigation.test.mjs`：V1.6.2 导航菜单精简，覆盖更多页分组、计划入口合并、错题入口合并、两套错题数据和手机布局。
-- `phase6-v16-3-simplification.test.mjs`：V1.6.3.1 错题页面操作简化、V1.6.3.2 知识体系浏览/编辑模式和 V1.6.3.3 模拟考试设置简化，覆盖核心按钮、筛选排序、批量操作、两套错题数据、浏览/编辑模式、未保存提醒、默认/高级设置、刷新保留、开始确认、配置变化失效和失败确认保护。
+- `phase6-v16-3-simplification.test.mjs`：V1.6.3.1 错题页面操作简化、V1.6.3.2 知识体系页面移除校验（旧链接回首页、不再存在 ks 操作）和 V1.6.3.3 模拟考试设置简化，覆盖核心按钮、筛选排序、批量操作、两套错题数据、默认/高级设置、刷新保留、开始确认、配置变化失效和失败确认保护。
 - `phase6-v16-4-final-regression.test.mjs`：V1.6.4 收尾回归，覆盖主要页面、题库页签、计划页签、错题双页签、更多页分组、首页当前考试卡片移除和 390px 窄屏无横向溢出。
 - `phase5-cards.test.mjs`：记忆卡片新增/编辑/删除、分类搜索、随机抽卡、正反面翻转、连续学习、只学未掌握、掌握筛选、卡片独立历史、四档复习、间隔复习、备份和刷新后持久化。
 - `phase5-acceptance.test.mjs`：损坏/不完整备份不破坏现有数据、旧版本备份迁移兼容、手机视口卡片学习/翻转/评分/刷新/备份恢复。
@@ -86,12 +86,12 @@ node tests/phase5-kb-course.test.mjs
 - `phase5-study-goals.test.mjs`：每日/每周时长目标、四科目标、刷题/卡片目标、完成率、连续达成天数、保存、备份和刷新后持久化。
 - `phase5-analytics.test.mjs`：统计分析页的任务完成率、各科学习时长、计划与实际用时、未完成任务、逾期统计和学习计划历史。
 - `phase5-exam-mode.test.mjs`：考研/广东专升本模式切换、默认考试信息、科目增删改、总分、目标比例、首页显示、考试日期待公布、内部规划参考标注、动态距离文案、院校时间表适配、备份、刷新持久化、旧数据迁移和原数据保留。
-- `phase5-knowledge-import-validation.test.mjs`：大纲导入 JSON、顶层结构、四科完整性、章节/知识点类型、重复 ID、前置知识点有效性和失败不改原数据。
 - `phase5-knowledge-final.test.mjs`：旧知识树迁移、旧进度关联、版本快照、无效版本 ID、完整备份恢复、元数据/笔记/关联完整性和错误备份保护。
 - `phase5-electronic-course.test.mjs`：电子技术基础独立课程页、章节展开折叠、搜索、章节进度、零基础标记、难度/重要程度展示和刷新持久化。
 - `phase5-electronic-content-validation.test.mjs`：课程解释/公式/符号/例题/练习结构、diagramKey、课程与知识点 ID/章节匹配、无效导入保护、缺失默认内容补充和异常数据友好提示。
 - `phase5-kb-course.test.mjs`：电子技术基础课程直接使用知识库（专升本 cs）8 章 31 个知识点；章节/知识点/模块归属、知识库进度双向同步、课堂讲义/笔记/收藏、备份恢复校验、旧版 9 章 74 点课程树迁移和旧讲义清理。
 - `phase6-mode-isolation.test.mjs`：考研与专升本数据隔离（同为 math/cs 的记录分别统计与保存、相同 ID 进度/资料/快照互不覆盖、知识树/目标/笔记/计划独立、刷新与切模式保持、备份恢复两模式隔离、旧版无模式标记数据升级）。
+- `phase6-data-safety.test.mjs`：数据安全/迁移总回归（真实 `test-data/zsb-demo-*.json` 导入与关键页面、过期旧 74 点题/结构错误/危险 ID/非法图片备份拒绝且原数据不变、旧版无模式备份归入当前模式并随模式隔离、迁移幂等、真实导出后新设备再导入、主要页面 390px 无溢出、隐藏知识体系链接回首页、清除全部数据保留隔离标记）。
 - Rust 后端参数校验和 SQLite 读写测试在 `src-tauri/main.rs` 的 `#[cfg(test)]` 模块中；`verify.yml` 会安装 Linux Tauri 依赖并运行 `cargo test --locked --manifest-path src-tauri/Cargo.toml`。
 
 这两个 Playwright 测试会启动本机临时 HTTP 服务，不会修改项目数据文件；桌面桥接测试会先生成被 `.gitignore` 忽略的 `src-tauri/web/`。
