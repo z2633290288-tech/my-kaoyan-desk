@@ -858,6 +858,7 @@ function isRecordFieldTypeSafe(col, obj) {
 function isSafeImportRecord(col, obj) {
   if (!obj || typeof obj !== "object" || Array.isArray(obj)) return false;
   if (!isSafeRecordId(obj.id)) return false;
+  if (obj._mode !== undefined && !MODE_KEYS.includes(obj._mode)) return false;
   if (RECORD_SUBJECT_COLS.has(col) && !SK.includes(obj.subj)) return false;
   if (obj.photoId !== undefined && obj.photoId !== "" && !isSafeRecordId(obj.photoId)) return false;
   if (obj.kpId !== undefined && obj.kpId !== "" && !isSafeRecordId(obj.kpId)) return false;
@@ -1645,13 +1646,16 @@ function saveKnowledgeTree(subj, tree) {
 function ensureKnowledgeTrees() { for (const s of SK) if (!DB.get("knowledgeTrees", s)) saveKnowledgeTree(s, defaultKnowledgeTree(s)); }
 let KNOWLEDGE_LOADING_VERSION = false;
 function knowledgeVersionList() { return DB.all("knowledgeVersions").slice().sort((a, b) => (a.createdAt || 0) - (b.createdAt || 0)); }
-function activeKnowledgeVersion() { const meta = DB.get("meta", "knowledgeVersion"), list = knowledgeVersionList(); return list.find(v => v.id === (meta && meta.activeId)) || list[0] || null; }
+function activeKnowledgeVersion() { const meta = DB.get("meta", "knowledgeVersion"), by = meta && meta.byMode || {}, list = knowledgeVersionList(); return list.find(v => v.id === by[modeNow()]) || list[0] || null; }
+function setKnowledgeVersionActive(id) { const meta = DB.get("meta", "knowledgeVersion") || {}, by = { ...(meta.byMode || {}) }; by[modeNow()] = id; DB.put("meta", { ...meta, id: "knowledgeVersion", byMode: by, activeId: id, updatedAt: Date.now() }); }
 function knowledgeVersionSnapshot() { const trees = {}; for (const s of SK) trees[s] = JSON.parse(JSON.stringify(knowledgeTree(s))); return trees; }
 function syncActiveKnowledgeVersionSubject(subj, tree) { const v = activeKnowledgeVersion(); if (!v) return; v.trees = v.trees || {}; v.trees[subj] = JSON.parse(JSON.stringify(tree)); v.updatedAt = Date.now(); DB.put("knowledgeVersions", v); }
 function ensureKnowledgeVersions() {
   const list = knowledgeVersionList();
-  if (!list.length) { const v = { id: "ref-2028", name: "2028 参考大纲（非官方）", isReference: true, createdAt: Date.now(), updatedAt: Date.now(), trees: knowledgeVersionSnapshot() }; DB.put("knowledgeVersions", v); DB.put("meta", { id: "knowledgeVersion", activeId: v.id, updatedAt: Date.now() }); return; }
-  const meta = DB.get("meta", "knowledgeVersion"); if (!meta || !list.some(v => v.id === meta.activeId)) DB.put("meta", { id: "knowledgeVersion", activeId: list[0].id, updatedAt: Date.now() }); else if (!meta.updatedAt) DB.put("meta", { ...meta, updatedAt: Date.now() });
+  const meta = DB.get("meta", "knowledgeVersion") || {}, by = { ...(meta.byMode || {}) };
+  if (!list.length) { const v = { id: "ref-2028", name: "2028 参考大纲（非官方）", isReference: true, createdAt: Date.now(), updatedAt: Date.now(), trees: knowledgeVersionSnapshot() }; DB.put("knowledgeVersions", v); by[modeNow()] = v.id; DB.put("meta", { ...meta, id: "knowledgeVersion", byMode: by, activeId: v.id, updatedAt: Date.now() }); return; }
+  const cur = by[modeNow()]; if (!cur || !list.some(v => v.id === cur)) { by[modeNow()] = list[0].id; DB.put("meta", { ...meta, id: "knowledgeVersion", byMode: by, activeId: list[0].id, updatedAt: Date.now() }); }
+  else if (meta.activeId !== cur || !meta.updatedAt) DB.put("meta", { ...meta, id: "knowledgeVersion", byMode: by, activeId: cur, updatedAt: meta.updatedAt || Date.now() });
 }
 function migrateKnowledgeTrees() { let changed = false; for (const s of SK) { const stored = DB.get("knowledgeTrees", s); if (!stored) continue; const norm = normalizeKnowledgeTree(s, stored); if (JSON.stringify(norm) !== JSON.stringify(stored)) { saveKnowledgeTree(s, norm); changed = true; } } return changed; }
 function ensureElectronicCourseKps() {
@@ -1722,8 +1726,8 @@ function ensureElectronicCourseKps() {
   }
   if (changed) saveKnowledgeTree("cs", tree); return changed;
 }
-function switchKnowledgeVersion(id) { const v = DB.get("knowledgeVersions", id); if (!v) return false; KNOWLEDGE_LOADING_VERSION = true; for (const s of SK) saveKnowledgeTree(s, v.trees && v.trees[s] || defaultKnowledgeTree(s)); KNOWLEDGE_LOADING_VERSION = false; DB.put("meta", { id: "knowledgeVersion", activeId: id, updatedAt: Date.now() }); return true; }
-function addKnowledgeVersion(name) { const base = activeKnowledgeVersion(), v = { id: "kv" + uid(), name: name || "新大纲", isReference: true, createdAt: Date.now(), updatedAt: Date.now(), trees: base && base.trees ? JSON.parse(JSON.stringify(base.trees)) : knowledgeVersionSnapshot() }; DB.put("knowledgeVersions", v); DB.put("meta", { id: "knowledgeVersion", activeId: v.id, updatedAt: Date.now() }); return v; }
+function switchKnowledgeVersion(id) { const v = DB.get("knowledgeVersions", id); if (!v) return false; KNOWLEDGE_LOADING_VERSION = true; for (const s of SK) saveKnowledgeTree(s, v.trees && v.trees[s] || defaultKnowledgeTree(s)); KNOWLEDGE_LOADING_VERSION = false; setKnowledgeVersionActive(id); return true; }
+function addKnowledgeVersion(name) { const base = activeKnowledgeVersion(), v = { id: "kv" + uid(), name: name || "新大纲", isReference: true, createdAt: Date.now(), updatedAt: Date.now(), trees: base && base.trees ? JSON.parse(JSON.stringify(base.trees)) : knowledgeVersionSnapshot() }; DB.put("knowledgeVersions", v); setKnowledgeVersionActive(v.id); return v; }
 function knowledgeVersionDiff(aId, bId) {
   const a = DB.get("knowledgeVersions", aId), b = DB.get("knowledgeVersions", bId); if (!a || !b) return [];
   return SK.map(s => {
@@ -2053,6 +2057,26 @@ const DB = (() => {
       const cur = (mem[col] ||= {})[obj.id];
       if (!cur || (obj.updatedAt || 0) > (cur.updatedAt || 0)) { mem[col][obj.id] = obj; return write(col, obj); }
     },
+    putRaw(col, obj) {
+      if (!Object.hasOwn(mem, col) || !obj || !obj.id) throw new Error("无效记录");
+      (mem[col] ||= {})[obj.id] = obj;
+      return write(col, obj);
+    },
+    removeRaw(col, id) {
+      if (!Object.hasOwn(mem, col)) return Promise.resolve();
+      delete (mem[col] || {})[id];
+      if (!idb) return Promise.resolve();
+      return enqueue(() => new Promise((res, reject) => {
+        let t;
+        try {
+          t = idb.transaction("docs", "readwrite");
+          t.oncomplete = () => res();
+          t.onerror = () => reject(t.error || new Error("数据库删除失败"));
+          t.onabort = () => reject(t.error || new Error("数据库删除中止"));
+          t.objectStore("docs").delete(col + "/" + id);
+        } catch (e) { reject(e); }
+      }));
+    },
     async flush() {
       await writeChain;
       if (writeError) { const err = writeError; writeError = null; throw err; }
@@ -2138,6 +2162,153 @@ const DB = (() => {
 const DEFAULT_SETTINGS = { id: "settings", mode: "kaoyan", examDate: "2027-12-25", startDate: today(), targets: { math: 120, eng: 70, pol: 70, cs: 120 }, theme: "shore", school: "", major: "计算机科学与技术（11408）", dailyGoalMin: 480, favSubj: "math", dark: false, homeView: "home", fontScale: 1 };
 function S() { const s = DB.get("meta", "settings"); if (s) { s.targets ||= { ...DEFAULT_SETTINGS.targets }; return s; } return { ...DEFAULT_SETTINGS, targets: { ...DEFAULT_SETTINGS.targets } }; }
 function saveS(patch) { const s = { ...S(), ...patch }; DB.put("meta", s); }
+/* ====================== 考试模式数据隔离 ======================
+   除全局集合（meta / examConfigs / electronicLessons）外，所有学习记录都带 _mode，
+   底层按 "模式:记录ID" 存储，避免同一 ID（知识点进度、知识树、日期快照等）在两个模式互相覆盖。
+   DB.all/get/raw/put/del/merge 只暴露当前模式；rawAll 供备份、同步和迁移读取所有模式。 */
+const MODE_SCOPED_COLS = new Set(["progress","customKp","mistakes","exams","sessions","materials","schools","todos","mentor","questions","quiz","qWrong","cards","cardReviewLogs","studyPlans","studyGoals","weakSnapshots","planAdjustments","knowledgeTrees","knowledgeVersions"]);
+const MODE_KEYED_COLS = new Set(["progress","customKp","materials","studyGoals","weakSnapshots","knowledgeTrees","knowledgeVersions"]);
+const __modeBaseDB = { all: DB.all.bind(DB), raw: DB.raw.bind(DB), get: DB.get.bind(DB), put: DB.put.bind(DB), del: DB.del.bind(DB), merge: DB.merge.bind(DB), importAll: DB.importAll.bind(DB), putRaw: DB.putRaw.bind(DB), removeRaw: DB.removeRaw.bind(DB) };
+function modeNow() { return MODE_KEYS.includes(APP_MODE) ? APP_MODE : "kaoyan"; }
+function modeValid(v) { return typeof v === "string" && MODE_KEYS.includes(v); }
+function modeLegacy() { const d = __modeBaseDB.get("meta", "modeIsolation"); return d && modeValid(d.legacyMode) ? d.legacyMode : modeNow(); }
+function modeKeyed(col) { return MODE_KEYED_COLS.has(col); }
+function modeStoredOf(col, obj) {
+  if (!obj) return null;
+  if (modeValid(obj._mode)) return obj._mode;
+  if (modeKeyed(col) && obj.id && typeof obj.id === "string") { const p = obj.id.split(":")[0]; if (modeValid(p) && obj.id.length > p.length + 1) return p; }
+  return modeLegacy();
+}
+function modePhysicalId(mode, id) { return mode + ":" + id; }
+function modeLogicalId(mode, id) { const pre = mode + ":"; return typeof id === "string" && id.startsWith(pre) ? id.slice(pre.length) : id; }
+function modeClean(col, obj, mode, keepMode) {
+  if (!obj) return obj;
+  const out = { ...obj, id: modeLogicalId(mode, obj.id) };
+  if (!keepMode) delete out._mode;
+  return out;
+}
+function modeRawAll(col) {
+  const list = __modeBaseDB.raw(col) || [];
+  if (!MODE_SCOPED_COLS.has(col)) return list;
+  return list.map(o => { const mode = modeStoredOf(col, o); const c = { ...o, _mode: mode }; if (modeKeyed(col)) c.id = modeLogicalId(mode, o.id); return c; });
+}
+DB.rawAll = modeRawAll;
+DB.all = function (col) {
+  if (!MODE_SCOPED_COLS.has(col)) return __modeBaseDB.all(col);
+  const cur = modeNow();
+  return (__modeBaseDB.raw(col) || []).filter(o => !o.deleted && modeStoredOf(col, o) === cur).map(o => modeClean(col, o, cur, false));
+};
+DB.raw = function (col) {
+  if (!MODE_SCOPED_COLS.has(col)) return __modeBaseDB.raw(col);
+  const cur = modeNow();
+  const list = (__modeBaseDB.raw(col) || []).filter(o => modeStoredOf(col, o) === cur);
+  return modeKeyed(col) ? list.map(o => modeClean(col, o, cur, false)) : list;
+};
+DB.get = function (col, id) {
+  if (!MODE_SCOPED_COLS.has(col)) return __modeBaseDB.get(col, id);
+  const cur = modeNow();
+  if (modeKeyed(col)) {
+    const x = __modeBaseDB.get(col, modePhysicalId(cur, id));
+    if (x) return modeClean(col, x, cur, false);
+    const legacy = __modeBaseDB.get(col, id);
+    return legacy && modeStoredOf(col, legacy) === cur ? modeClean(col, legacy, cur, false) : null;
+  }
+  const x = __modeBaseDB.get(col, id);
+  return x && modeStoredOf(col, x) === cur ? modeClean(col, x, cur, false) : null;
+};
+DB.put = function (col, obj) {
+  if (!MODE_SCOPED_COLS.has(col)) return __modeBaseDB.put(col, obj);
+  obj.id ||= uid();
+  const mode = modeValid(obj._mode) ? obj._mode : modeNow();
+  if (!modeKeyed(col)) { obj._mode = mode; return __modeBaseDB.put(col, obj); }
+  const logical = obj.id;
+  const storage = { ...obj, id: modePhysicalId(mode, logical), _mode: mode };
+  const p = __modeBaseDB.put(col, storage);
+  return withSave(obj, Promise.resolve(p).then(() => { if (!obj.createdAt) obj.createdAt = storage.createdAt; obj.updatedAt = storage.updatedAt; }));
+};
+DB.del = function (col, id) {
+  if (!MODE_SCOPED_COLS.has(col)) return __modeBaseDB.del(col, id);
+  const cur = modeNow();
+  if (modeKeyed(col)) return __modeBaseDB.del(col, modePhysicalId(cur, id));
+  const x = __modeBaseDB.get(col, id);
+  if (!x || modeStoredOf(col, x) !== cur) return;
+  return __modeBaseDB.del(col, id);
+};
+DB.merge = function (col, obj) {
+  if (!MODE_SCOPED_COLS.has(col)) return __modeBaseDB.merge(col, obj);
+  const mode = modeValid(obj._mode) ? obj._mode : modeNow();
+  if (!modeKeyed(col)) return __modeBaseDB.merge(col, { ...obj, _mode: mode });
+  const storage = { ...obj, id: modePhysicalId(mode, modeLogicalId(mode, obj.id)), _mode: mode };
+  return __modeBaseDB.merge(col, storage);
+};
+DB.importAll = function (records, photos) {
+  const mapped = records.map(r => {
+    if (!MODE_SCOPED_COLS.has(r.col)) {
+      if (r.col === "meta" && r.obj && !r.obj.byMode && (r.obj.id === "goals" || r.obj.id === "notes")) {
+        const items = Array.isArray(r.obj.items) ? r.obj.items : [];
+        return { col: r.col, obj: { ...r.obj, byMode: { [modeNow()]: items } } };
+      }
+      if (r.col === "meta" && r.obj && !r.obj.byMode && r.obj.id === "knowledgeVersion") {
+        const active = typeof r.obj.activeId === "string" ? r.obj.activeId : "ref-2028";
+        return { col: r.col, obj: { ...r.obj, byMode: { [modeNow()]: active } } };
+      }
+      return r;
+    }
+    const mode = modeValid(r.obj && r.obj._mode) ? r.obj._mode : modeNow();
+    if (!modeKeyed(r.col)) return { col: r.col, obj: { ...r.obj, _mode: mode } };
+    return { col: r.col, obj: { ...r.obj, id: modePhysicalId(mode, modeLogicalId(mode, r.obj.id)), _mode: mode } };
+  });
+  return __modeBaseDB.importAll(mapped, photos);
+};
+DB.delStored = function (col, id, mode) {
+  if (!MODE_SCOPED_COLS.has(col)) return __modeBaseDB.del(col, id);
+  const m = modeValid(mode) ? mode : modeNow();
+  if (modeKeyed(col)) return __modeBaseDB.del(col, modePhysicalId(m, id));
+  const x = __modeBaseDB.get(col, id);
+  if (!x || modeStoredOf(col, x) !== m) return;
+  return __modeBaseDB.del(col, id);
+};
+DB._isolation = { rawStored: col => __modeBaseDB.raw(col), getStored: (col, id) => __modeBaseDB.get(col, id), putRaw: (col, obj) => __modeBaseDB.putRaw(col, obj), removeRaw: (col, id) => __modeBaseDB.removeRaw(col, id), scopedCols: MODE_SCOPED_COLS };
+function migrateModeIsolation() {
+  if (DB._isolation.getStored("meta", "modeIsolation")) return false;
+  const settings = DB._isolation.getStored("meta", "settings");
+  const legacyMode = settings && modeValid(settings.mode) ? settings.mode : "kaoyan";
+  const iso = DB._isolation;
+  for (const col of iso.scopedCols) {
+    for (const old of iso.rawStored(col)) {
+      if (!old || typeof old !== "object" || typeof old.id !== "string") continue;
+      let mode = modeValid(old._mode) ? old._mode : legacyMode;
+      if (!modeValid(old._mode)) {
+        if (col === "questions" && old.subj === "cs" && old.module) mode = "zsb";
+        else if (col === "quiz" && (old.electronic || old.electronicExam)) mode = "zsb";
+      }
+      if (modeKeyed(col)) {
+        const logical = modeLogicalId(mode, old.id), physical = modePhysicalId(mode, logical);
+        if (old.id === physical && old._mode === mode) continue;
+        iso.putRaw(col, { ...old, id: physical, _mode: mode });
+        if (physical !== old.id) iso.removeRaw(col, old.id);
+      } else if (old._mode !== mode) {
+        iso.putRaw(col, { ...old, _mode: mode });
+      }
+    }
+  }
+  for (const oldKey of ["goals", "notes"]) {
+    const doc = iso.getStored("meta", oldKey);
+    if (!doc || doc.byMode) continue;
+    const byMode = { ...(doc.byMode || {}) };
+    if (!Array.isArray(byMode[legacyMode])) byMode[legacyMode] = Array.isArray(doc.items) ? doc.items : [];
+    iso.putRaw("meta", { ...doc, id: oldKey, byMode, updatedAt: doc.updatedAt || Date.now() });
+  }
+  const kv = iso.getStored("meta", "knowledgeVersion");
+  if (kv && !kv.byMode) {
+    const byMode = { ...(kv.byMode || {}) };
+    const oldActive = typeof kv.activeId === "string" && kv.activeId ? kv.activeId : "ref-2028";
+    if (!byMode[legacyMode]) byMode[legacyMode] = oldActive;
+    iso.putRaw("meta", { ...kv, byMode, activeId: byMode[legacyMode] || oldActive, updatedAt: kv.updatedAt || Date.now() });
+  }
+  iso.putRaw("meta", { id: "modeIsolation", version: 1, legacyMode, at: Date.now() });
+  return true;
+}
 function migrateData() {
   const current = DB.get("meta", "schema"); const version = current && Number(current.version) || 1;
   if (version >= DATA_SCHEMA_VERSION) return false;
@@ -2153,8 +2324,10 @@ function migrateData() {
   DB.put("meta", { id: "schema", version: DATA_SCHEMA_VERSION, history, updatedAt: Date.now() });
   return hadData;
 }
-function goalItems() { const doc = DB.get("meta", "goals"); return doc && Array.isArray(doc.items) ? doc.items : []; }
-function saveGoalItems(items) { DB.put("meta", { id: "goals", items }); }
+function modeMetaItems(id) { const doc = DB.get("meta", id) || {}; if (doc.byMode) { const cur = doc.byMode[modeNow()]; return Array.isArray(cur) ? cur : []; } return modeNow() === modeLegacy() && Array.isArray(doc.items) ? doc.items : []; }
+function saveModeMetaItems(id, items) { const doc = DB.get("meta", id) || {}, by = { ...(doc.byMode || {}) }; by[modeNow()] = items; DB.put("meta", { ...doc, id, items, byMode: by, updatedAt: Date.now() }); }
+function goalItems() { return modeMetaItems("goals"); }
+function saveGoalItems(items) { saveModeMetaItems("goals", items); }
 function goalSummary() { const items = goalItems(); const done = items.filter(x => x.done).length; return { total: items.length, done, rate: items.length ? Math.round(done / items.length * 100) : 0 }; }
 function targetCard() {
   const s = S(); const left = s.examDate ? Math.max(0, daysBetween(today(), s.examDate)) : null; const g = goalSummary();
@@ -3465,6 +3638,7 @@ function ensureElectronicQuestionDetails() {
   }
 }
 function ensureElectronicQuestions() {
+  if (!modeIsZsb()) return 0;
   ensureElectronicQuestionDetails();
   const seeded = DB.get("meta", "electronicQuestionBank");
   const existing = allQuestions().filter(q => q.subj === "cs" && q.module);
@@ -3475,6 +3649,12 @@ function ensureElectronicQuestions() {
   });
   DB.put("meta", { id: "electronicQuestionBank", seededAt: now, count: DEFAULT_ELECTRONIC_QUESTIONS.length });
   return DEFAULT_ELECTRONIC_QUESTIONS.length;
+}
+function ensureModeDefaults() {
+  try { ensureKnowledgeTrees(); } catch (e) {}
+  try { ensureKnowledgeVersions(); } catch (e) {}
+  try { migrateKnowledgeTrees(); } catch (e) {}
+  try { ensureElectronicCourseKps(); } catch (e) {}
 }
 function qElectronicCounts() {
   const all = allQuestions().filter(q => q.subj === "cs" && q.module);
@@ -4623,6 +4803,7 @@ const CH_AL = { 进程管理: "进程与线程", 处理机调度: "进程与线�
 const SUBJ_WORDS_KAOYAN_SRC = "数学一|数学|英语一|英语|政治|专业课|408|计算机";
 let SUBJ_WORDS = new RegExp(SUBJ_WORDS_KAOYAN_SRC, "g");
 function applyMode(mode) {
+  const prevMode = APP_MODE;
   APP_MODE = MODE_KEYS.includes(mode) ? mode : "kaoyan";
   const cfg = modeCfg();
   SK.forEach(k => {
@@ -4640,6 +4821,7 @@ function applyMode(mode) {
   document.title = cfg.title;
   const meta = document.querySelector('meta[name="apple-mobile-web-app-title"]'); if (meta) meta.content = cfg.title;
   if (THEMES.shore) THEMES.shore.en = modeIsZsb() ? "ASHORE · ZSB" : "ASHORE · 11408";
+  if (prevMode !== APP_MODE && typeof ensureModeDefaults === "function") { try { ensureModeDefaults(); } catch (e) {} }
 }
 function matchKB(s, text) {
   let chs = KB[s]; const hit = new Set(); let t = text; let partOnly = null;
@@ -5301,8 +5483,8 @@ async function exportSummary(kind) {
 }
 
 /* ====================== 页面：资料 ====================== */
-function noteItems() { const doc = DB.get("meta", "notes"); return doc && Array.isArray(doc.items) ? doc.items : []; }
-function saveNoteItems(items) { DB.put("meta", { id: "notes", items }); }
+function noteItems() { return modeMetaItems("notes"); }
+function saveNoteItems(items) { saveModeMetaItems("notes", items); }
 function noteLinks(n) {
   const m = n.mistakeId ? DB.get("mistakes", n.mistakeId) : null; const t = n.todoId ? DB.get("todos", n.todoId) : null;
   return (m ? '<span class="chip">错题：' + esc(m.title || m.id) + "</span>" : "") + (t ? '<span class="chip">任务：' + esc(t.title || t.id) + "</span>" : "") + (n.kpId ? '<span class="chip">知识点：' + esc((kpById(n.kpId) || {}).name || n.kpId) + "</span>" : "");
@@ -5611,12 +5793,12 @@ function compress(file, maxSide) {
 }
 
 /* ====================== 备份 ====================== */
-const LOCAL_ONLY_META = ["syncCfg", "syncState", "timer", "bulkSeen", "device", "notifications", "activityLog", "backupState"];
+const LOCAL_ONLY_META = ["syncCfg", "syncState", "timer", "bulkSeen", "device", "notifications", "activityLog", "backupState", "modeIsolation"];
 function backupAllowed(col, record) {
   return col !== "meta" || !LOCAL_ONLY_META.includes(record.id);
 }
 async function doExport() {
-  const docs = {}; DB.cols.forEach(c => docs[c] = DB.raw(c).filter(o => backupAllowed(c, o)));
+  const docs = {}; DB.cols.forEach(c => docs[c] = DB.rawAll(c).filter(o => backupAllowed(c, o)));
   let photos;
   try { photos = await DB.photoAll(); } catch (e) { toast("读取本机照片失败，备份未生成。请检查存储空间后重试"); return; }
   const badPhoto = photos.find(p => !p || !isSafeRecordId(p.id) || !isSafePhotoData(p.data));
@@ -5662,8 +5844,8 @@ async function doImport(text) {
   let data; try { data = JSON.parse(text); } catch (e) { toast("文件格式不对，请选择导出的 .json 备份"); return; }
   let parsed;
   try { parsed = validateBackup(data); } catch (e) { toast("备份文件未通过检查：" + (e && e.message ? e.message : "格式不正确")); return; }
-  const current = {}; for (const col of DB.cols) current[col] = new Map(DB.raw(col).map(o => [o.id, o]));
-  const records = parsed.records.filter(r => { const cur = current[r.col].get(r.obj.id); return !cur || cur.deleted || (r.obj.updatedAt || 0) > (cur.updatedAt || 0); });
+  const current = {}; for (const col of DB.cols) current[col] = new Map(DB.rawAll(col).map(o => [(o._mode || "") + "/" + o.id, o]));
+  const records = parsed.records.filter(r => { const mode = r.obj._mode || modeNow(); const cur = current[r.col].get(mode + "/" + r.obj.id); return !cur || cur.deleted || (r.obj.updatedAt || 0) > (cur.updatedAt || 0); });
   try {
     await DB.importAll(records, parsed.photos);
     await DB.flush();
@@ -5707,8 +5889,8 @@ async function applyRemoteDocsToLocal(remote, priorState) {
   let pulled = 0, newConflicts = 0; const rIdx = {};
   if (remote && remote.docs) for (const cn of DB.cols) for (const o of remote.docs[cn] || []) {
     if (!isSafeImportRecord(cn, o) || !isSyncableRecord(cn, o)) continue;
-    rIdx[cn + "/" + o.id] = o.updatedAt || 0;
-    const cur = DB.raw(cn).find(x => x.id === o.id);
+    rIdx[cn + "/" + (o._mode || legacyModeName()) + "/" + o.id] = o.updatedAt || 0;
+    const cur = DB.rawAll(cn).find(x => x.id === o.id && (x._mode || legacyModeName()) === (o._mode || legacyModeName()));
     const conflict = syncConflictOf(cur, o, lastPush);
     if (conflict) {
       const serialized = JSON.stringify(conflict.losing);
@@ -5721,6 +5903,7 @@ async function applyRemoteDocsToLocal(remote, priorState) {
   await DB.flush();
   return { pulled, newConflicts, conflicts, rIdx };
 }
+function legacyModeName() { const d = DB.get("meta", "modeIsolation"); return d && MODE_KEYS.includes(d.legacyMode) ? d.legacyMode : modeNow(); }
 function currentDevice() {
   let d = DB.get("meta", "device");
   if (!d || !d.deviceId) d = { deviceId: "dev" + uid(), name: ((navigator.platform || "设备") + (/(Mobile|Android|iPhone|iPad)/.test(navigator.userAgent || "") ? " · 手机" : " · 电脑")), createdAt: Date.now() };
@@ -5823,7 +6006,7 @@ const SYNC = (() => {
   }
   // ---- 数据 ----
   const syncable = (col, o) => isSyncableRecord(col, o);
-  function localDocs() { const d = {}; for (const col of DB.cols) d[col] = DB.raw(col).filter(o => syncable(col, o)); return d; }
+  function localDocs() { const d = {}; for (const col of DB.cols) d[col] = DB.rawAll(col).filter(o => syncable(col, o)); return d; }
   function maxStamp(d) { let m = 0; for (const col in d) for (const o of d[col] || []) m = Math.max(m, o.updatedAt || 0); return m; }
   async function photoIds() { const all = await DB.photoAll(); return all.filter(p => p.id !== "theme-bg").map(p => p.id); }
   async function shrinkForUpload(dataUrl) {
@@ -5851,7 +6034,7 @@ const SYNC = (() => {
       const mergeResult = await applyRemoteDocsToLocal(remote, priorState);
       const { pulled, newConflicts, conflicts, rIdx } = mergeResult;
       // 3) 照片：下载本机缺的，上传云端缺的
-      const refs = new Set(); for (const cn of DB.cols) for (const o of DB.all(cn)) if (o.photoId) refs.add(o.photoId);
+      const refs = new Set(); for (const cn of DB.cols) for (const o of DB.rawAll(cn)) if (o.photoId) refs.add(o.photoId);
       const local = new Set((await photoIds()).filter(id => refs.has(id))); const remoteP = new Set(((remote && remote.photos) || []).filter(id => isSafeRecordId(id) && refs.has(id)));
       let down = 0, up = 0;
       for (const id of remoteP) if (!local.has(id)) { const b = await getDoc(col, "p_" + id); if (b) { const s = dec(await unpack(c, b)); if (isSafePhotoData(s)) { await DB.photoPut(id, s); local.add(id); down++; } } }
@@ -5859,7 +6042,7 @@ const SYNC = (() => {
       for (const id of local) if (!remoteP.has(id)) { const d = await readPhotoForSync(id); if (!d) continue; await putDoc(col, "p_" + id, await pack(c, enc(await shrinkForUpload(d)))); uploaded.add(id); up++; }
       // 4) 本机有云端没有（或比云端新）的记录才上传，省流量
       const docs = localDocs();
-      const newer = DB.cols.some(cn => docs[cn].some(o => !((cn + "/" + o.id) in rIdx) || (o.updatedAt || 0) > rIdx[cn + "/" + o.id]));
+      const newer = DB.cols.some(cn => docs[cn].some(o => { const k = cn + "/" + (o._mode || legacyModeName()) + "/" + o.id; return !(k in rIdx) || (o.updatedAt || 0) > rIdx[k]; }));
       const needPush = !remote || newer || up > 0 || remoteP.size !== ((remote && remote.photos) || []).length || (!!cred.secret !== !!remote.enc);
       if (needPush) await putDoc(col, "data", await pack(c, enc(JSON.stringify({ app: "kaoyan-desk", v: 1, at: Date.now(), enc: !!cred.secret, docs, photos: [...uploaded], device: { id: device.id, name: device.name } }))));
       await setSt({ error: "", lastAt: Date.now(), lastPush: maxStamp(docs), conflicts, devices: [...knownDevices.filter(d => d.id !== device.id), { id: device.id, name: device.name, lastSync: Date.now() }].slice(-10), info: "收到 " + pulled + " 条、照片 " + down + " 张；传出照片 " + up + " 张" + (needPush ? "，已更新云端" : "") + (newConflicts ? "；发现 " + newConflicts + " 条冲突" : "") });
@@ -6420,7 +6603,7 @@ document.addEventListener("click", async e => {
     case "notifReadAll": { const items = notifItems(); items.forEach(n => n.read = true); saveNotifItems(items); render(); break; }
     case "notifDel": { const items = notifItems(); const n = items.find(x => x.id === id); if (!n) break; saveNotifItems(items.filter(x => x.id !== id)); render(); toastUndo("通知已删除", () => { const cur = notifItems(); cur.push(n); saveNotifItems(cur); render(); }); break; }
     case "notifClear": { const old = notifItems(); saveNotifItems([]); render(); toastUndo("通知已清理", () => { saveNotifItems(old); render(); }); break; }
-    case "storageReport": { const photos = await DB.photoAll(); const chars = photos.reduce((a, p) => a + ((p && p.data) || "").length, 0); const records = DB.cols.reduce((a, c) => a + DB.raw(c).length, 0); openSheet(sheetHead("存储占用") + '<div class="small">照片 ' + photos.length + ' 张，约 ' + (chars / 1024 / 1024).toFixed(2) + ' MB；记录约 ' + records + ' 条。</div><p class="small muted">按本机 data URL 字符数估算，实际占用可能略有差异。清理前请先导出备份；旧版本编辑错题留下的照片可能仍占用空间。</p><button class="btn" data-act="close" style="width:100%">关闭</button>'); break; }
+    case "storageReport": { const photos = await DB.photoAll(); const chars = photos.reduce((a, p) => a + ((p && p.data) || "").length, 0); const records = DB.cols.reduce((a, c) => a + DB.rawAll(c).length, 0); openSheet(sheetHead("存储占用") + '<div class="small">照片 ' + photos.length + ' 张，约 ' + (chars / 1024 / 1024).toFixed(2) + ' MB；记录约 ' + records + ' 条。</div><p class="small muted">按本机 data URL 字符数估算，实际占用可能略有差异。清理前请先导出备份；旧版本编辑错题留下的照片可能仍占用空间。</p><button class="btn" data-act="close" style="width:100%">关闭</button>'); break; }
     case "cardFlip": { if (ui.cardFlip.has(id)) ui.cardFlip.delete(id); else ui.cardFlip.add(id); render(); break; }
     case "cardStart": startCardRun(el.dataset.v || "sequence"); break;
     case "cardPrev": { if (!ui.cardRun) break; ui.cardRun.index = Math.max(0, ui.cardRun.index - 1); ui.cardFlip.clear(); render(); break; }
@@ -6678,7 +6861,7 @@ document.addEventListener("click", async e => {
     case "qViewResult": { const s = DB.get("quiz", id); if (s && s.submitted) { ui.quizResultId = s.id; ui.qbankTab = "quiz"; render(); } break; }
     case "qReviewRate": { const q = questionById(id); if (!q) break; const rating = Math.max(0, Math.min(3, +el.dataset.v || 0)); const ok = qReviewRate(id, rating); await DB.flush(); render(); if (ok) toast("已记录：" + QREV_NAMES[rating] + "，下次复习 " + (questionById(id)?.nextReview || "")); break; }
     case "cancelConfirm": ui.confirm = null; render(); break;
-    case "doClear": { const keep = ["syncCfg", "syncState", "settings"]; for (const c of DB.cols) for (const o of DB.raw(c)) if (!o.deleted && !(c === "meta" && keep.includes(o.id))) DB.del(c, o.id); const st0 = DB.get("meta", "settings"); if (st0 && st0.demo) { delete st0.demo; DB.put("meta", st0); } await DB.photoClear(); ui.confirm = null; toast(SYNC.cfg() && SYNC.cfg().user ? "已清除，其他设备同步后也会清空" : "已清除全部数据"); render(); if (SYNC.cfg() && SYNC.cfg().user) SYNC.run(); break; }
+    case "doClear": { const keep = ["syncCfg", "syncState", "settings", "modeIsolation"]; for (const c of DB.cols) for (const o of DB.rawAll(c)) if (!o.deleted && !(c === "meta" && keep.includes(o.id))) DB.delStored(c, o.id, o._mode); const st0 = DB.get("meta", "settings"); if (st0 && st0.demo) { delete st0.demo; DB.put("meta", st0); } await DB.photoClear(); ui.confirm = null; toast(SYNC.cfg() && SYNC.cfg().user ? "已清除，其他设备同步后也会清空" : "已清除全部数据"); render(); if (SYNC.cfg() && SYNC.cfg().user) SYNC.run(); break; }
   }
 });
 const KS_EDIT_FORM_FIELDS = new Set(["ksChName","ksChPrereq","ksKpName","ksKpDifficulty","ksKpImportance","ksKpMinutes","ksKpTags","ksKpZero","ksKpPrereq","ksNote","ksCards","ksWrongs","ksSessions"]);
@@ -6785,15 +6968,13 @@ document.addEventListener("visibilitychange", () => { if (!document.hidden && !u
   await DB.init(); applyTheme(); await loadHeroPhoto();
   let legacySyncScrubbed = false;
   try { legacySyncScrubbed = scrubLegacySyncSecrets(); } catch (e) {}
+  try { migrateModeIsolation(); } catch (e) {}
   let dataMigrated = false;
   try { dataMigrated = migrateData(); } catch (e) {}
   try { ensureExamConfigs(); } catch (e) {}
-  try { ensureKnowledgeTrees(); } catch (e) {}
-  try { ensureKnowledgeVersions(); } catch (e) {}
-  try { migrateKnowledgeTrees(); } catch (e) {}
-  try { ensureElectronicCourseKps(); } catch (e) {}
-  try { ensureElectronicLessons(); } catch (e) {}
   applyMode(S().mode);
+  ensureModeDefaults();
+  try { ensureElectronicLessons(); } catch (e) {}
   try { ensureQuestionReviewPlans(); } catch (e) {}
   try { ensureCardReviewPlans(); } catch (e) {}
   try { await ensureCardReviewLogs(); } catch (e) {}
