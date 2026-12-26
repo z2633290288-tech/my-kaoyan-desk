@@ -98,6 +98,11 @@ assert.equal(edited.subjects.find(s => s.id === "cs").target, 180);
 assert.equal(edited.subjects.find(s => s.id === "math").name, "高等数学（工科）");
 assert.equal(edited.examDate, "2029-04-01");
 assert.equal(await page.evaluate(() => S().examDate), "2029-04-01");
+// 阶段节点按考试月 4 月倒推：基础/强化/真题分别在考前 6/3/1 个月月底结束，冲刺到考试日
+const zsbPhases = await page.evaluate(() => phaseDates().map(p => [p.from, p.to]));
+assert.deepEqual(zsbPhases.map(p => p[1]), ["2028-10-31", "2029-01-31", "2029-03-31", "2029-04-01"]);
+assert.deepEqual(zsbPhases.map(p => p[0]).slice(1), ["2028-11-01", "2029-02-01", "2029-04-01"]);
+assert.ok(zsbPhases[0][0] <= "2029-04-01");
 await page.evaluate(() => { ui.view = "home"; render(); });
 const datedHome = await page.locator("#main").textContent();
 assert.match(datedHome, /距考试/);
