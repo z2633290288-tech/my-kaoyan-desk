@@ -141,9 +141,9 @@ jobs:
       - name: Phase 5 exam mode tests
         env: { PLAYWRIGHT_CHANNEL: chrome }
         run: node tests/phase5-exam-mode.test.mjs
-      - name: Phase 5 knowledge import validation tests
+      - name: Phase 6 data safety and migration tests
         env: { PLAYWRIGHT_CHANNEL: chrome }
-        run: node tests/phase5-knowledge-import-validation.test.mjs
+        run: node tests/phase6-data-safety.test.mjs
       - name: Phase 5 knowledge final tests
         env: { PLAYWRIGHT_CHANNEL: chrome }
         run: node tests/phase5-knowledge-final.test.mjs
