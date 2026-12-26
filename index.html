@@ -931,7 +931,7 @@ const EXAM_MODE_LABELS = { kaoyan: "考研模式", zsb: "广东普通专升本�
 const DEFAULT_EXAM_CONFIGS = {
   kaoyan: {
     region: "全国", examType: "硕士研究生招生考试（11408）", targetYear: 2027, examDate: "2027-12-25",
-    juniorMajor: "", targetMajor: "计算机科学与技术（11408）", household: "", policyStatus: "以当年招生简章为准",
+    targetMajor: "计算机科学与技术（11408）", policyStatus: "以当年招生简章为准",
     subjects: [
       { id: "math", name: "数学一", full: 150, target: 120 },
       { id: "eng", name: "英语一", full: 100, target: 70 },
@@ -941,7 +941,7 @@ const DEFAULT_EXAM_CONFIGS = {
   },
   zsb: {
     region: "广东省", examType: "普通专升本统一考试", targetYear: 2028, examDate: "",
-    juniorMajor: "机电一体化技术", targetMajor: "电子信息工程", household: "广东省", policyStatus: "等待2028年官方政策公布",
+    targetMajor: "电子信息工程", policyStatus: "等待2028年官方政策公布",
     subjects: [
       { id: "pol", name: "政治理论", full: 100, target: 70 },
       { id: "eng", name: "英语", full: 100, target: 70 },
@@ -5700,21 +5700,20 @@ function readExamConfigForm(mode) {
   const targetYear = clamp(+val("exYear") || old.targetYear || 2028, 2025, 2100);
   let examDate = val("exDate") ?? val("setExam") ?? old.examDate ?? "";
   if (examDate && +examDate.slice(0, 4) !== targetYear) examDate = targetYear + examDate.slice(4);
+  const { juniorMajor, household, ...rest } = old;
   return {
-    ...old,
+    ...rest,
     region: String(val("exRegion") ?? old.region ?? "").trim(),
     examType: String(val("exType") ?? old.examType ?? "").trim(),
     targetYear, examDate,
-    juniorMajor: String(val("exJunior") ?? old.juniorMajor ?? "").trim(),
     targetMajor: String(val("exMajor") ?? old.targetMajor ?? "").trim(),
-    household: String(val("exHousehold") ?? old.household ?? "").trim(),
     policyStatus: String(val("exPolicy") ?? old.policyStatus ?? "").trim(),
     subjects,
   };
 }
 function vSetup() {
   const s = S(), mode = APP_MODE, cfg = examConfig(mode), total = examConfigTotal(cfg);
-  const inp = (id, label, value, attrs) => '<label class="f"><span>' + label + '</span><input id="' + id + '" value="' + esc(value || "") + '"' + (attrs || "") + '></label>';
+  const inp = (id, label, value, attrs) => '<label class="f"><span>' + label + '</span><input type="text" id="' + id + '" value="' + esc(value || "") + '"' + (attrs || "") + '></label>';
   return '<div class="page-head"><div><div class="eyebrow">SETTINGS · 设置</div><h1>设置与备份</h1><p class="muted small">请按实际情况设置考试日期和目标分。 · <a href="LICENSE" target="_blank" rel="noopener">MIT 许可</a> · <a href="THIRD_PARTY_NOTICES.txt" target="_blank" rel="noopener">第三方声明</a></p><div class="small muted">应用版本 ' + APP_VERSION + ' · 数据版本 ' + DATA_SCHEMA_VERSION + '</div></div></div>' +
   '<div class="card"><div class="card-head"><h2>主题</h2><span class="small muted">上岸或韩山师范学院风格，全站配色跟着变</span></div>' + themeGrid() + "</div>" +
   homeCfgCard() +
@@ -5727,8 +5726,8 @@ function vSetup() {
       '<label class="f"><span>开始备考日期</span><input type="date" id="setStart" value="' + esc(s.startDate || "") + '"></label>' +
       inp("exRegion", "考试地区", cfg.region) + inp("exType", "考试类型", cfg.examType) +
       '<label class="f"><span>目标年份</span><input type="number" id="exYear" min="2025" max="2100" value="' + esc(cfg.targetYear || "") + '"></label>' +
-      inp("exJunior", "专科专业", cfg.juniorMajor) + inp("exMajor", "目标本科专业", cfg.targetMajor) +
-      inp("exHousehold", "户籍", cfg.household) + inp("exPolicy", "政策状态", cfg.policyStatus) +
+      inp("exMajor", "目标本科专业", cfg.targetMajor) +
+      '<label class="f" style="grid-column:1/-1"><span>政策状态</span><input type="text" id="exPolicy" value="' + esc(cfg.policyStatus || "") + '"></label>' +
     '</div>' +
     '<div class="small muted">目前配置为参考信息，不代表最终考试政策；官方公布后可在这里更新。未填写考试日期时，阶段规划使用目标年份 12 月 31 日作为内部规划参考，不代表官方考试日期。</div>' +
     '<div class="card-head" style="margin-top:4px"><h2 style="font-size:1.05rem">考试科目与目标分</h2><span class="small muted">总分 <b class="num">' + total + '</b> 分 · 分值可调整</span></div>' +

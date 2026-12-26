@@ -48,7 +48,7 @@ await page.locator('[data-act="saveSettings"]').click();
 await page.waitForTimeout(150);
 const zsb = await page.evaluate(() => {
   const c = examConfig("zsb");
-  return { mode: APP_MODE, savedMode: S().mode, examDate: c.examDate, phaseEnd: phaseDates()[3].to, region: c.region, examType: c.examType, year: c.targetYear, junior: c.juniorMajor, major: c.targetMajor, household: c.household, policy: c.policyStatus, subjects: c.subjects.map(s => [s.name, s.full, s.target]), total: examConfigTotal(c), subjNames: SK.map(k => SUBJ[k].name), counts: [DB.all("questions").length, DB.all("cards").length, DB.all("todos").length, DB.all("sessions").length] };
+  return { mode: APP_MODE, savedMode: S().mode, examDate: c.examDate, phaseEnd: phaseDates()[3].to, region: c.region, examType: c.examType, year: c.targetYear, major: c.targetMajor, policy: c.policyStatus, subjects: c.subjects.map(s => [s.name, s.full, s.target]), total: examConfigTotal(c), subjNames: SK.map(k => SUBJ[k].name), counts: [DB.all("questions").length, DB.all("cards").length, DB.all("todos").length, DB.all("sessions").length] };
 });
 assert.equal(zsb.mode, "zsb");
 assert.equal(zsb.savedMode, "zsb");
@@ -57,9 +57,7 @@ assert.equal(zsb.examDate, "");
 assert.equal(zsb.phaseEnd, "2028-12-31");
 assert.equal(zsb.examType, "普通专升本统一考试");
 assert.equal(zsb.year, 2028);
-assert.equal(zsb.junior, "机电一体化技术");
 assert.equal(zsb.major, "电子信息工程");
-assert.equal(zsb.household, "广东省");
 assert.match(zsb.policy, /2028/);
 assert.equal(zsb.total, 500);
 assert.deepEqual(zsb.subjects.map(x => x[0]), ["政治理论", "英语", "高等数学", "电子技术基础"]);
