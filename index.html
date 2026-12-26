@@ -2951,7 +2951,6 @@ function vMore() {
     ]],
     ["复习与计划", [
       ["plan", "计划与任务", "今日、本周、每日计划和智能调整"],
-      ["mistakes", "错题", "拍题错题与题库错题"],
       ["report", "报告", "日、周、月学习和阶段总结"],
       ["stats", "统计", "专注统计与学习分析"],
       ["exams", "套卷", "真题和模拟题成绩曲线"]
@@ -2965,7 +2964,7 @@ function vMore() {
     ]]
   ];
   return '<div class="page-head"><div><div class="eyebrow">More</div><h1>更多</h1><p class="small muted">入口按类别收拢，点击分组展开；原有功能全部保留。</p></div></div>' +
-    groups.map(([name, items], i) => '<details class="fold"' + (i === 0 ? " open" : "") + '><summary><b>' + name + '</b> <span class="small muted">' + items.length + ' 个入口</span></summary><div class="more-grid">' + items.map(([k, n, d]) => '<button data-act="go" data-v="' + k + '"><b>' + n + '</b><span class="small muted">' + d + "</span></button>").join("") + "</div></details>").join("");
+    groups.map(([name, items]) => '<details class="fold" open><summary><b>' + name + '</b> <span class="small muted">' + items.length + ' 个入口</span></summary><div class="more-grid">' + items.map(([k, n, d]) => '<button data-act="go" data-v="' + k + '"><b>' + n + '</b><span class="small muted">' + d + "</span></button>").join("") + "</div></details>").join("");
 }
 
 function notifTypeName(type) { return ({ today: "今日", review: "复习", overdue: "逾期", sync: "同步", weekly: "周报", monthly: "月报", report: "报告", backup: "备份" })[type] || "提醒"; }
