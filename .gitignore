@@ -5,6 +5,8 @@
 *.key
 *.json
 !manifest.json
+!manifest-kaoyan.json
+!manifest-zsb.json
 *.zip
 *.pdf
 *.jpg
