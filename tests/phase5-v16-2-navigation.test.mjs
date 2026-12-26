@@ -88,6 +88,30 @@ await page.evaluate(() => { ui.view = "qbank"; ui.qbankTab = "bank"; render(); }
 await page.waitForTimeout(100);
 assert.equal(await page.locator('[data-act="qTab"][data-v="wrong"]').count(), 0);
 
+// 移动端底部导航补齐规划、题库，7 项不溢出、可点击切换
+const tabbar = await page.evaluate(() => {
+  const btns = [...document.querySelectorAll("#tabbar button")];
+  return {
+    texts: btns.map(b => b.innerText.trim()),
+    views: btns.map(b => b.dataset.v || b.dataset.act || ""),
+    heights: btns.map(b => Math.round(b.getBoundingClientRect().height)),
+    overflow: btns.some(b => b.scrollWidth > b.clientWidth + 1),
+    colCount: getComputedStyle(document.querySelector("#tabbar")).gridTemplateColumns.split(" ").length,
+  };
+});
+assert.deepEqual(tabbar.texts, ["总览", "今天", "专注", "记录", "规划", "题库", "进度"]);
+assert.deepEqual(tabbar.views, ["home", "today", "focus", "quick", "plan", "qbank", "progress"]);
+assert.equal(tabbar.colCount, 7);
+assert.ok(tabbar.heights.every(h => h >= 44), JSON.stringify(tabbar.heights));
+assert.equal(tabbar.overflow, false);
+await page.locator('#tabbar button[data-v="plan"]').click();
+await page.waitForTimeout(100);
+assert.equal(await page.evaluate(() => ui.view), "plan");
+assert.equal(await page.locator('#tabbar button[data-v="plan"].on').count(), 1);
+await page.locator('#tabbar button[data-v="qbank"]').click();
+await page.waitForTimeout(100);
+assert.equal(await page.evaluate(() => ui.view), "qbank");
+assert.equal(await page.locator('#tabbar button[data-v="qbank"].on').count(), 1);
 assert.equal(await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth + 2), false);
 assert.deepEqual(errors, []);
 await browser.close();
