@@ -2508,7 +2508,7 @@ function vToday() {
 
 /* ====================== 状态与路由 ====================== */
 const VIEWS = [
-  ["home","总览"],["focus","专注"],["today","今日"],["progress","进度"],["kb","知识库"],["electronic","电子技术基础"],["qbank","题库"],["mistakes","错题本"],["report","周报"],["stats","统计"],["plan","规划"],["exams","套卷"],["materials","资料"],["graph","图谱"],["school","院校"],["summary","总结"],["examMode","考试模式"],["setup","设置"],["notices","通知"],
+  ["home","总览"],["focus","专注"],["today","今日"],["progress","进度"],["kb","知识库"],["electronic","电子技术基础"],["qbank","题库"],["mistakes","错题本"],["report","周报"],["stats","统计"],["plan","规划"],["exams","套卷"],["materials","资料"],["graph","图谱"],["school","院校"],["summary","总结"],["setup","设置"],["notices","通知"],
 ];
 const VIEW_KEYS = VIEWS.map(v => v[0]);
 const ui = { view: "home", kbSubj: "math", kbFilter: "all", kbQuery: "", open: new Set(), ksOpen: new Set(["math", "eng", "pol", "cs"]), ksQuery: "", ksStatusFilter: "all", ksMasteryFilter: "all", ecClosed: new Set(), ecQuery: "", ecShowPractice: new Set(), mf: { subj: "all", state: "open", reason: "all", chapter: "all", kp: "all", mastery: "all" }, examSubj: "math", draft: null, sheet: null, confirm: null, taskFilter: { state: "all", subj: "all" }, matTab: "materials", noteQuery: "", notifFilter: "all", reportPeriod: "week", repDay: "", repMonth: "", qbankTab: "bank", qf: { subj: "all", chapter: "all", difficulty: "all", type: "all", query: "" }, ef: { module: "all", chapter: "all", kpId: "all", type: "all", difficulty: "all", importance: "all", query: "" }, qwFilter: "open", qwSubj: "all", qwChapter: "all", qwKp: "all", qwWrongCount: "all", qwImportant: "all", qwSort: "recent", qwSelected: new Set(), qwQuery: "", weakSubj: "all", weakSort: "index", overallPeriod: "30", overallDetailSubj: "", mistakesTab: "photo", ksEdit: false, ksEditDirty: false, ksEditExitConfirm: false, examAdvanced: false, examStartConfirm: false, examStartSnapshot: "", qfavoriteQuery: "", qrevSubj: "all", qrevFrom: "", qrevTo: "", cf: { subj: "all", chapter: "all", kind: "all", mastery: "all", query: "" }, cardFlip: new Set(), cardRun: null, cHisSubj: "all", cHisFrom: "", cHisTo: "", cHisLimit: 100, cardRandomId: "", quizResultId: "", epResultId: "", epDetailId: "", epDetailIndex: 0, examResultId: "", examConfirm: false, examFrom: "", examTo: "", examCompareA: "", examCompareB: "", examDeleteId: "", examDeleteConfirm: false, eexamForm: null, quizConfirm: false };
@@ -2960,7 +2960,6 @@ function vMore() {
       ["summary", "年度总结", "年度学习总结和导出"],
       ["graph", "图谱", "知识掌握情况一览"],
       ["school", "院校", "分数线与关键时间点"],
-      ["examMode", "考试模式", "考研或广东专升本配置"],
       ["notices", "通知中心", "提醒、报告和同步状态"],
       ["setup", "设置", "备份、恢复和系统设置"]
     ]]
@@ -5689,27 +5688,58 @@ function themeGrid() {
 }
 function creditsHTML() { if (!CREDITS.length) return ""; return '<details style="margin-top:12px"><summary class="small muted" style="cursor:pointer">图片来源与授权</summary><div class="credits" style="margin-top:8px">' + CREDITS.map(c => "<div>" + esc(c.file) + "：" + esc(c.author || "佚名") + " · " + esc(c.license || "") + (String(c.source || "").startsWith("https://") ? ' · <a href="' + esc(c.source) + '" target="_blank" rel="noopener">来源</a>' : "") + "</div>").join("") + "</div></details>"; }
 const CREDITS = [];
-function vExamMode() {
-  const mode = APP_MODE, cfg = examConfig(mode), total = examConfigTotal(cfg);
-  return '<div class="page-head"><div><div class="eyebrow">EXAM MODE · 考试模式</div><h1>考试模式与考试信息</h1><p class="small muted">切换模式不会删除已有学习记录；考试信息按当前模式独立保存。</p></div></div>' +
-    '<div class="card"><div class="card-head"><h2>选择备考模式</h2><span class="small muted">上次选择会保留</span></div><div class="seg">' + MODE_KEYS.map(k => '<button class="' + (mode === k ? "on" : "") + '" data-act="setExamMode" data-m="' + k + '">' + esc(EXAM_MODE_LABELS[k]) + "</button>").join("") + '</div><p class="small muted" style="margin:10px 0 0">当前：<b>' + esc(EXAM_MODE_LABELS[mode]) + '</b> · ' + esc(cfg.examType) + '</p></div>' +
-    '<div class="card"><div class="card-head"><h2>考试信息配置</h2><span class="small muted">最后更新 ' + esc(examUpdatedText(cfg.updatedAt)) + '</span></div><div class="form">' +
-      '<div class="grid g2" style="gap:10px"><label class="f"><span>考试地区</span><input type="text" id="exRegion" value="' + esc(cfg.region || "") + '"></label><label class="f"><span>考试类型</span><input type="text" id="exType" value="' + esc(cfg.examType || "") + '"></label><label class="f"><span>目标年份</span><input type="number" id="exYear" min="2025" max="2100" value="' + esc(cfg.targetYear || "") + '"></label><label class="f"><span>考试日期</span><input type="date" id="exDate" value="' + esc(cfg.examDate || "") + '"></label><label class="f"><span>专科专业</span><input type="text" id="exJunior" value="' + esc(cfg.juniorMajor || "") + '"></label><label class="f"><span>目标本科专业</span><input type="text" id="exMajor" value="' + esc(cfg.targetMajor || "") + '"></label><label class="f"><span>户籍</span><input type="text" id="exHousehold" value="' + esc(cfg.household || "") + '"></label><label class="f"><span>政策状态</span><input type="text" id="exPolicy" value="' + esc(cfg.policyStatus || "") + '"></label></div>' +
-      '<div class="small muted">目前配置为参考信息，不代表最终考试政策；官方公布后可在这里更新。未填写考试日期时，阶段规划使用目标年份 12 月 31 日作为内部规划参考，不代表官方考试日期。</div></div></div>' +
-    '<div class="card"><div class="card-head"><h2>考试科目与分值</h2><span class="small muted">总分 <b class="num">' + total + '</b> 分 · 分值可调整</span></div>' +
-      (cfg.subjects.length ? cfg.subjects.map(s => '<div class="li ex-subj" data-exid="' + esc(s.id) + '"><div class="grow"><label class="f"><span>科目名称</span><input type="text" id="exName_' + esc(s.id) + '" value="' + esc(s.name) + '"></label></div><label class="f"><span>满分</span><input type="number" id="exFull_' + esc(s.id) + '" min="0" max="1000" value="' + s.full + '"></label><label class="f"><span>目标分</span><input type="number" id="exTarget_' + esc(s.id) + '" min="0" max="1000" value="' + s.target + '"></label><span class="small muted">目标/满分 ' + (s.full > 0 ? Math.round(s.target / s.full * 100) : 0) + '%</span><button class="btn sm danger" data-act="examSubjectDel" data-id="' + esc(s.id) + '">删除</button></div>').join("") : '<div class="empty">还没有考试科目。请点击新增科目。</div>') +
-      '<div class="row" style="margin-top:10px"><button class="btn" data-act="examSubjectAdd">+ 新增科目</button><button class="btn pri" data-act="saveExamConfig">保存考试信息</button></div></div>' +
-    '<div class="card"><div class="card-head"><h2>首页显示</h2></div><div class="small muted">当前考试模式不再占用首页空间，可在“考试模式”页查看和修改目标年份、专业、考试科目、总分与政策状态。</div></div>';
+function examSubjectRatio(s) { return s.full > 0 ? "目标/满分 " + Math.round(s.target / s.full * 100) + "%" : "目标/满分 0%"; }
+function readExamConfigForm(mode) {
+  const old = examConfig(mode), val = id => { const e = document.getElementById(id); return e ? e.value : undefined; };
+  const subjects = old.subjects.map(s => ({
+    id: s.id,
+    name: String(val("exName_" + s.id) ?? s.name).trim() || s.name,
+    full: clamp(+val("exFull_" + s.id) || 0, 0, 1000),
+    target: clamp(+val("exTarget_" + s.id) || 0, 0, 1000),
+  }));
+  const targetYear = clamp(+val("exYear") || old.targetYear || 2028, 2025, 2100);
+  let examDate = val("exDate") ?? val("setExam") ?? old.examDate ?? "";
+  if (examDate && +examDate.slice(0, 4) !== targetYear) examDate = targetYear + examDate.slice(4);
+  return {
+    ...old,
+    region: String(val("exRegion") ?? old.region ?? "").trim(),
+    examType: String(val("exType") ?? old.examType ?? "").trim(),
+    targetYear, examDate,
+    juniorMajor: String(val("exJunior") ?? old.juniorMajor ?? "").trim(),
+    targetMajor: String(val("exMajor") ?? old.targetMajor ?? "").trim(),
+    household: String(val("exHousehold") ?? old.household ?? "").trim(),
+    policyStatus: String(val("exPolicy") ?? old.policyStatus ?? "").trim(),
+    subjects,
+  };
 }
 function vSetup() {
-  const s = S();
+  const s = S(), mode = APP_MODE, cfg = examConfig(mode), total = examConfigTotal(cfg);
+  const inp = (id, label, value, attrs) => '<label class="f"><span>' + label + '</span><input id="' + id + '" value="' + esc(value || "") + '"' + (attrs || "") + '></label>';
   return '<div class="page-head"><div><div class="eyebrow">SETTINGS · 设置</div><h1>设置与备份</h1><p class="muted small">请按实际情况设置考试日期和目标分。 · <a href="LICENSE" target="_blank" rel="noopener">MIT 许可</a> · <a href="THIRD_PARTY_NOTICES.txt" target="_blank" rel="noopener">第三方声明</a></p><div class="small muted">应用版本 ' + APP_VERSION + ' · 数据版本 ' + DATA_SCHEMA_VERSION + '</div></div></div>' +
   '<div class="card"><div class="card-head"><h2>主题</h2><span class="small muted">上岸或韩山师范学院风格，全站配色跟着变</span></div>' + themeGrid() + "</div>" +
   homeCfgCard() +
   autoCardHTML() +
-  '<div class="grid g2"><div class="card"><div class="card-head"><h2>考试与目标</h2></div><div class="form"><label class="f"><span>备考模式</span><select id="setMode">' + MODE_KEYS.map(k => '<option value="' + k + '"' + ((s.mode || "kaoyan") === k ? " selected" : "") + ">" + MODE_CFG[k].label + "</option>").join("") + '</select></label><p class="small muted" style="margin:0">切换模式会切换科目名称、知识库、默认考试日期和资料列表；已有学习记录不会删除。</p><div class="grid g2" style="gap:10px"><label class="f"><span>' + (modeIsZsb() ? "考试日期" : "初试日期") + '</span><input type="date" id="setExam" value="' + esc(s.examDate) + '"></label><label class="f"><span>开始备考日期</span><input type="date" id="setStart" value="' + esc(s.startDate) + '"></label></div>' +
-    '<div class="grid g2" style="gap:10px">' + SK.map(k => '<label class="f"><span>' + SUBJ[k].name + " 目标分（满分 " + SUBJ[k].full + '）</span><input type="number" id="tg_' + k + '" min="0" max="' + SUBJ[k].full + '" value="' + (s.targets[k] ?? "") + '"></label>').join("") + "</div>" +
-    '<label class="f"><span>每日目标学习时长（分钟）</span><input type="number" id="setDaily" min="30" max="900" value="' + (s.dailyGoalMin || 480) + '"></label>' +
+  '<div class="card"><div class="card-head"><h2>考试与目标</h2><span class="small muted">考试信息按当前模式独立保存</span></div><div class="form">' +
+    '<label class="f"><span>备考模式</span><select id="setMode">' + MODE_KEYS.map(k => '<option value="' + k + '"' + (mode === k ? " selected" : "") + ">" + MODE_CFG[k].label + "</option>").join("") + '</select></label>' +
+    '<p class="small muted" style="margin:0">切换模式会切换科目名称、知识库、默认考试日期和资料列表；已有学习记录不会删除。</p>' +
+    '<div class="grid g2" style="gap:10px">' +
+      '<label class="f"><span>' + (modeIsZsb() ? "考试日期" : "初试日期") + '</span><input type="date" id="setExam" value="' + esc(cfg.examDate || "") + '"></label>' +
+      '<label class="f"><span>开始备考日期</span><input type="date" id="setStart" value="' + esc(s.startDate || "") + '"></label>' +
+      inp("exRegion", "考试地区", cfg.region) + inp("exType", "考试类型", cfg.examType) +
+      '<label class="f"><span>目标年份</span><input type="number" id="exYear" min="2025" max="2100" value="' + esc(cfg.targetYear || "") + '"></label>' +
+      inp("exJunior", "专科专业", cfg.juniorMajor) + inp("exMajor", "目标本科专业", cfg.targetMajor) +
+      inp("exHousehold", "户籍", cfg.household) + inp("exPolicy", "政策状态", cfg.policyStatus) +
+    '</div>' +
+    '<div class="small muted">目前配置为参考信息，不代表最终考试政策；官方公布后可在这里更新。未填写考试日期时，阶段规划使用目标年份 12 月 31 日作为内部规划参考，不代表官方考试日期。</div>' +
+    '<div class="card-head" style="margin-top:4px"><h2 style="font-size:1.05rem">考试科目与目标分</h2><span class="small muted">总分 <b class="num">' + total + '</b> 分 · 分值可调整</span></div>' +
+    (cfg.subjects.length ? cfg.subjects.map(x => '<div class="li ex-subj" data-exid="' + esc(x.id) + '" style="flex-wrap:wrap;gap:8px;align-items:flex-end">' +
+      '<label class="f" style="flex:1 1 150px;min-width:0"><span>科目名称</span><input type="text" id="exName_' + esc(x.id) + '" value="' + esc(x.name) + '"></label>' +
+      '<label class="f" style="flex:0 0 86px"><span>满分</span><input type="number" id="exFull_' + esc(x.id) + '" min="0" max="1000" value="' + esc(x.full) + '"></label>' +
+      '<label class="f" style="flex:0 0 86px"><span>目标分</span><input type="number" id="exTarget_' + esc(x.id) + '" min="0" max="1000" value="' + esc(x.target) + '"></label>' +
+      '<span class="small muted">' + examSubjectRatio(x) + '</span>' +
+      '<button class="btn sm danger" data-act="examSubjectDel" data-id="' + esc(x.id) + '">删除</button></div>').join("") : '<div class="empty">还没有考试科目。请点击新增科目。</div>') +
+    '<div class="row" style="margin-top:10px"><button class="btn" data-act="examSubjectAdd">+ 新增科目</button></div>' +
+    '<label class="f"><span>每日目标学习时长（分钟）</span><input type="number" id="setDaily" min="30" max="900" value="' + esc(s.dailyGoalMin || 480) + '"></label>' +
     '<div class="grid g2" style="gap:10px"><label class="f"><span>常用科目</span><select id="setFavSubj">' + SK.map(k => '<option value="' + k + '"' + ((s.favSubj || "math") === k ? " selected" : "") + ">" + SUBJ[k].name + "</option>").join("") + '</select></label><label class="row small" style="gap:8px;align-items:center"><input type="checkbox" id="setDark"' + (s.dark ? " checked" : "") + '> 深色模式</label></div>' +
     '<label class="f"><span>默认首页</span><select id="setHomeView">' + VIEWS.filter(v => v[0] !== "notices").map(v => '<option value="' + v[0] + '"' + ((s.homeView || "home") === v[0] ? " selected" : "") + ">" + v[1] + "</option>").join("") + '</select></label>' +
     '<label class="f"><span>字体大小</span><select id="setFontScale">' + [[0.9, "小"], [1, "标准"], [1.15, "大"], [1.3, "特大"]].map(([v, n]) => '<option value="' + v + '"' + (Math.abs((+s.fontScale || 1) - v) < .01 ? " selected" : "") + ">" + n + "</option>").join("") + '</select></label>' +
@@ -5717,7 +5747,7 @@ function vSetup() {
   '<div class="card"><div class="card-head"><h2>备份与迁移</h2></div><div class="form"><p class="small muted" style="margin:0">数据保存在浏览器中，启用同步后也会上传到所配置的云环境。换设备或清理浏览器前，请先导出。备份不包含同步配置，但包含学习记录和照片，未加密，请勿公开。</p><div class="row"><button class="btn pri" data-act="export">导出备份</button><button class="btn" data-act="import">导入备份</button></div><p class="small muted" style="margin:0">导入前会检查格式和图片；只合并修改时间较新的记录，不会删除本机未出现在备份里的记录；旧备份中的明文同步密码会被跳过。</p>' +
     '<hr style="border:0;border-top:1px dashed var(--line);width:100%"><div class="row"><button class="btn" data-act="storageReport">检查存储占用</button><button class="btn danger" data-act="askClear">清除全部数据</button></div>' +
     (ui.confirm === "clear" ? '<div class="note-banner"><b class="warn">确定清除全部数据？</b> 这一步无法撤销，建议先导出备份。<div class="row" style="margin-top:8px"><button class="btn danger" data-act="doClear">确定清除</button><button class="btn" data-act="cancelConfirm">取消</button></div></div>' : "") +
-    '<div id="exportBox"></div></div></div></div>' + syncCardHTML() +
+    '<div id="exportBox"></div></div></div>' + syncCardHTML() +
   '<div class="card"><div class="card-head"><h2>在手机和 iPad 上使用</h2></div><ol class="small" style="margin:0;padding-left:1.2em;display:grid;gap:6px"><li>用手机打开这个页面的链接。iPhone / iPad 建议用 Safari，安卓用 Chrome。</li><li>以后放到自己的网址后，可以点“分享 → 添加到主屏幕”，像 App 一样打开。</li><li>在上面的“多端同步”里登录同一个账号，各台设备的数据会自动合并。没设置同步时，每台设备的数据是分开的，可以用导出 / 导入搬过去。</li></ol></div>' +
   '<div class="card"><div class="card-head"><h2>AI 辅助（预留）</h2><span class="small muted">默认关闭</span></div><p class="small muted" style="margin:0">当前版本不调用外部 AI 服务，也不会上传学习记录、错题、笔记或图片。后续接入时必须由用户显式同意并单独配置；本机分析、复习和统计功能不依赖 AI。</p></div>';
 }
@@ -6205,7 +6235,7 @@ function countUp(root) {
 /* ====================== 渲染与事件 ====================== */
 function render() {
   renderNav();
-  const V = { home: vHome, focus: vFocus, today: vToday, todo: vToday, progress: vProgress, report: vReport, summary: vSummary, stats: vStats, kb: vKB, qbank: vQBank, mistakes: vMistakesHub, review: vToday, plan: vPlan, exams: vExams, materials: vMaterials, graph: vGraph, school: vSchool, setup: vSetup, examMode: vExamMode, knowledge: vKnowledge, electronic: vElectronicCourse, notices: vNotices, more: vMore }[ui.view] || vHome;
+  const V = { home: vHome, focus: vFocus, today: vToday, todo: vToday, progress: vProgress, report: vReport, summary: vSummary, stats: vStats, kb: vKB, qbank: vQBank, mistakes: vMistakesHub, review: vToday, plan: vPlan, exams: vExams, materials: vMaterials, graph: vGraph, school: vSchool, setup: vSetup, knowledge: vKnowledge, electronic: vElectronicCourse, notices: vNotices, more: vMore }[ui.view] || vHome;
   const main = $("#main"); const fm = ui.view === "focus"; const entering = ui.view !== render._last; render._last = ui.view;
   main.className = (fm ? "focusmode" : ui.view === "home" ? "home" : "") + (entering ? " enter" : "");
   main.innerHTML = ui.view === "home" ? V() : (fm ? markW() : "") + '<div class="wrap">' + V() + "</div>";
@@ -6450,25 +6480,15 @@ document.addEventListener("click", async e => {
     case "addLine": sheetSimple("添加一年复试线", [{ id: "nlYear", label: "年份", type: "number", ph: "2026" }, { id: "nlName", label: "院校 / 专业", ph: S().school }, { id: "nlLine", label: "复试线（总分）", type: "number" }, { id: "nlApply", label: "报考人数（可选）", type: "number" }, { id: "nlAdmit", label: "录取人数（可选）", type: "number" }], "saveLine"); break;
     case "saveLine": { const y = $("#nlYear").value, l = $("#nlLine").value; if (!y || !l) { toast("请填写年份和复试线"); return; } DB.put("schools", { year: y, name: $("#nlName").value.trim() || S().school, line: +l, apply: $("#nlApply").value, admit: $("#nlAdmit").value }); closeSheet(); render(); break; }
     case "delLine": DB.del("schools", id); render(); break;
-    case "setExamMode": {
-      const m = el.dataset.m; if (!MODE_KEYS.includes(m)) break;
-      const cfg = examConfig(m), targets = { ...S().targets };
-      cfg.subjects.forEach(s => { if (SK.includes(s.id)) targets[s.id] = Math.max(0, Math.min(+s.full || 0, +s.target || 0)); });
-      saveS({ mode: m, examDate: cfg.examDate, major: cfg.targetMajor, targets }); applyMode(m); render(); toast("已切换到" + EXAM_MODE_LABELS[m]); break;
+    case "examSubjectAdd": {
+      const cfg = readExamConfigForm(APP_MODE);
+      cfg.subjects.push({ id: "es" + uid(), name: "新科目", full: 100, target: 0 });
+      saveExamConfig(APP_MODE, cfg); render(); toast("已新增科目，可继续编辑后保存"); break;
     }
-    case "saveExamConfig": {
-      const old = examConfig(APP_MODE);
-      const subjects = old.subjects.map(s => ({ id: s.id, name: ($("#exName_" + s.id)?.value || s.name).trim(), full: Math.max(0, Math.min(1000, +($("#exFull_" + s.id)?.value) || 0)), target: Math.max(0, Math.min(1000, +($("#exTarget_" + s.id)?.value) || 0)) }));
-      const targetYear = Math.max(2025, Math.min(2100, +($("#exYear") || {}).value || old.targetYear || 2028));
-      let examDate = ($("#exDate") || {}).value || old.examDate || "";
-      if (examDate && +examDate.slice(0, 4) !== targetYear) examDate = targetYear + examDate.slice(4);
-      const cfg = saveExamConfig(APP_MODE, { ...old, region: ($("#exRegion") || {}).value.trim(), examType: ($("#exType") || {}).value.trim(), targetYear, examDate, juniorMajor: ($("#exJunior") || {}).value.trim(), targetMajor: ($("#exMajor") || {}).value.trim(), household: ($("#exHousehold") || {}).value.trim(), policyStatus: ($("#exPolicy") || {}).value.trim(), subjects });
-      const targets = { ...S().targets }; cfg.subjects.forEach(s => { if (SK.includes(s.id)) targets[s.id] = Math.max(0, Math.min(+s.full || 0, +s.target || 0)); });
-      saveS({ examDate: cfg.examDate, major: cfg.targetMajor, targets });
-      applyMode(APP_MODE); render(); toast("考试信息已保存"); break;
+    case "examSubjectDel": {
+      const old = readExamConfigForm(APP_MODE), cfg = { ...old, subjects: old.subjects.filter(s => s.id !== id) };
+      saveExamConfig(APP_MODE, cfg); render(); toastUndo("已删除科目", () => { saveExamConfig(APP_MODE, old); render(); }); break;
     }
-    case "examSubjectAdd": { const cfg = examConfig(APP_MODE); cfg.subjects.push({ id: "es" + uid(), name: "新科目", full: 100, target: 0 }); saveExamConfig(APP_MODE, cfg); applyMode(APP_MODE); render(); toast("已新增科目，可继续编辑后保存"); break; }
-    case "examSubjectDel": { const old = examConfig(APP_MODE); const cfg = { ...old, subjects: old.subjects.filter(s => s.id !== id) }; saveExamConfig(APP_MODE, cfg); applyMode(APP_MODE); render(); toastUndo("已删除科目", () => { saveExamConfig(APP_MODE, old); applyMode(APP_MODE); render(); }); break; }
     case "ksToggle": { const s = el.dataset.s; if (ui.ksOpen.has(s)) ui.ksOpen.delete(s); else ui.ksOpen.add(s); render(); break; }
     case "ecToggle": { const c = el.dataset.c; if (ui.ecClosed.has(c)) ui.ecClosed.delete(c); else ui.ecClosed.add(c); render(); break; }
     case "ecOpenLesson": sheetElectronicLesson(el.dataset.k); break;
@@ -6531,26 +6551,28 @@ document.addEventListener("click", async e => {
     case "ksKpMove": { const s = el.dataset.s, cid = el.dataset.c, kid = el.dataset.k, d = +el.dataset.d, tree = JSON.parse(JSON.stringify(knowledgeTree(s))), c = tree.chapters.find(x => x.id === cid); if (!c) break; const i = c.kps.findIndex(x => x.id === kid), j = i + d; if (i < 0 || j < 0 || j >= c.kps.length) break; [c.kps[i], c.kps[j]] = [c.kps[j], c.kps[i]]; saveKnowledgeTree(s, tree); render(); break; }
     case "saveSettings": {
       const old = S(), oldMode = old.mode || "kaoyan";
-      const mode = (($("#setMode") || {}).value && MODE_KEYS.includes($("#setMode").value)) ? $("#setMode").value : "kaoyan";
-      let ex = $("#setExam").value, st = $("#setStart").value, major = old.major || "";
-      if (!ex && mode !== "zsb") { toast("请填写考试日期"); return; }
-      const oldCfg = MODE_CFG[oldMode] || MODE_CFG.kaoyan, newCfg = MODE_CFG[mode];
+      const mode = (($("#setMode") || {}).value && MODE_KEYS.includes($("#setMode").value)) ? $("#setMode").value : oldMode;
+      const base = {
+        startDate: (($("#setStart") || {}).value) || today(),
+        dailyGoalMin: clamp(+((($("#setDaily") || {}).value) || 480), 30, 900),
+        favSubj: ($("#setFavSubj") || {}).value || "math",
+        dark: !!($("#setDark") && $("#setDark").checked),
+        homeView: (($("#setHomeView") || {}).value && VIEW_KEYS.includes($("#setHomeView").value)) ? $("#setHomeView").value : "home",
+        fontScale: Math.max(.9, Math.min(1.3, +($("#setFontScale") || {}).value || 1)),
+      };
+      const targets = { ...(old.targets || {}) };
       if (mode !== oldMode) {
-        if (!ex || ex === oldCfg.examDate) ex = newCfg.examDate;
-        if (!major || major === oldCfg.major || major === DEFAULT_SETTINGS.major) major = newCfg.major;
+        const cfg = examConfig(mode);
+        if (!cfg.examDate && mode !== "zsb") { toast("请填写考试日期"); return; }
+        cfg.subjects.forEach(s => { if (SK.includes(s.id)) targets[s.id] = clamp(+s.target || 0, 0, +s.full || 0); });
+        saveS({ ...base, mode, examDate: cfg.examDate || "", major: cfg.targetMajor || MODE_CFG[mode].major, targets });
+        applyMode(mode); applyTheme(); toast("已保存"); render(); break;
       }
-      const oldTargets = oldCfg.targets; const targetsAreDefault = SK.every(k => (+old.targets[k] || 0) === (+oldTargets[k] || 0));
-      const tg = {}; SK.forEach(k => {
-        const full = (newCfg.subjects[k] || MODE_CFG.kaoyan.subjects[k])[1];
-        let v = +$("#tg_" + k).value || 0;
-        if (mode !== oldMode && targetsAreDefault) v = newCfg.targets[k] ?? v;
-        tg[k] = clamp(v, 0, full);
-      });
-      const fav = ($("#setFavSubj") || {}).value || "math";
-      const dark = !!($("#setDark") && $("#setDark").checked);
-      const homeView = (($("#setHomeView") || {}).value && VIEW_KEYS.includes($("#setHomeView").value)) ? $("#setHomeView").value : "home";
-      const fontScale = Math.max(.9, Math.min(1.3, +($("#setFontScale") || {}).value || 1));
-      saveS({ mode, examDate: ex, startDate: st || today(), targets: tg, major, dailyGoalMin: clamp(+$("#setDaily").value || 480, 30, 900), favSubj: fav, dark, homeView, fontScale });
+      const cfg = readExamConfigForm(mode);
+      if (!cfg.examDate && mode !== "zsb") { toast("请填写考试日期"); return; }
+      saveExamConfig(mode, cfg);
+      cfg.subjects.forEach(s => { if (SK.includes(s.id)) targets[s.id] = clamp(+s.target || 0, 0, +s.full || 0); });
+      saveS({ ...base, mode, examDate: cfg.examDate || "", major: cfg.targetMajor || "", targets });
       applyMode(mode); applyTheme(); toast("已保存"); render(); break;
     }
     case "themeSheet": openSheet(sheetHead("选择主题") + themeGrid()); break;

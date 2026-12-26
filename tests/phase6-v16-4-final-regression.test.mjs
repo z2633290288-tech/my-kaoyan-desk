@@ -32,7 +32,7 @@ await page.evaluate(() => { const q = document.querySelector(".quote"); if (q) q
 await page.waitForTimeout(500);
 await page.evaluate(async () => { saveS({ mode: "zsb", examDate: "", major: "电子信息工程" }); applyMode("zsb"); DB.put("meta", { id: "bulkSeen" }); await DB.flush(); });
 
-const views = ["home", "focus", "today", "progress", "kb", "knowledge", "electronic", "qbank", "mistakes", "report", "stats", "plan", "exams", "materials", "graph", "school", "summary", "examMode", "setup", "notices", "more"];
+const views = ["home", "focus", "today", "progress", "kb", "knowledge", "electronic", "qbank", "mistakes", "report", "stats", "plan", "exams", "materials", "graph", "school", "summary", "setup", "notices", "more"];
 const viewResults = await page.evaluate((views) => {
   const out = [];
   for (const view of views) {
@@ -80,7 +80,7 @@ for (const r of tabResults) {
 }
 const more = tabResults.find(x => x.tab === "more-groups");
 assert.equal(more.groups, 3);
-assert.equal(more.buttons, 15); // 知识体系入口已下掉
+assert.equal(more.buttons, 14); // 知识体系与考试模式入口已下掉/合并到设置
 
 assert.deepEqual(errors, []);
 await browser.close();

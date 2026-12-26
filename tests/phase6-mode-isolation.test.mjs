@@ -37,8 +37,7 @@ async function openApp() {
   return { context, page, errors };
 }
 async function switchMode(page, m) {
-  await page.evaluate(() => { ui.view = "examMode"; render(); });
-  await page.locator(`[data-act="setExamMode"][data-m="${m}"]`).click();
+  await page.evaluate((m) => { ui.view = "setup"; render(); const sel = document.querySelector("#setMode"); if (sel) sel.value = m; document.querySelector('[data-act="saveSettings"]').click(); }, m);
   await page.waitForTimeout(200);
   await page.evaluate(async () => { await DB.flush(); });
 }
