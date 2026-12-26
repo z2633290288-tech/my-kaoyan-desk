@@ -2564,10 +2564,12 @@ const ICONS = {
   zen: '<path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/>',
 };
 const ico = (k, sw) => '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="' + (sw || 1.9) + '" stroke-linejoin="round" stroke-linecap="round">' + ICONS[k] + "</svg>";
+const NAV_TAB_KEYS = ["home","today","plan","qbank","mistakes","progress","focus"];
 function renderNav() {
   const due = dueItems().length; const tm = timerState(); const t = theme();
+  const navTabs = NAV_TAB_KEYS.map(k => VIEWS.find(v => v[0] === k)).filter(Boolean);
   $("#topnav").innerHTML = '<button class="brand" data-act="go" data-v="home">' + emblem() + '<span><b>' + esc(modeCfg().title) + '</b><small>' + esc(t.name === "上岸" ? modeCfg().brand : "目标 · " + t.name) + "</small></span></button>" +
-    '<div class="tabs">' + VIEWS.map(([k, n]) => '<button class="' + (ui.view === k ? "on" : "") + '" data-act="go" data-v="' + k + '">' + n + (k === "today" && due ? ' <span class="badge">' + due + "</span>" : "") + (k === "focus" && tm && tm.running ? " ●" : "") + "</button>").join("") + "</div>" +
+    '<div class="tabs">' + navTabs.map(([k, n]) => '<button class="' + (ui.view === k ? "on" : "") + '" data-act="go" data-v="' + k + '">' + n + (k === "today" && due ? ' <span class="badge">' + due + "</span>" : "") + (k === "focus" && tm && tm.running ? " ●" : "") + "</button>").join("") + '<button class="' + (ui.view === "more" ? "on" : "") + '" data-act="go" data-v="more">更多</button></div>' +
     '<button class="topmore' + (!["home","today","focus","progress"].includes(ui.view) ? " on" : "") + '" data-act="go" data-v="more" aria-label="更多">' + ico("more") + "<span>更多</span></button>";
   const tabs = [["home","总览"],["today","今天"],["plus","记录"],["focus","专注"],["progress","进度"]];
   const inMore = false;
