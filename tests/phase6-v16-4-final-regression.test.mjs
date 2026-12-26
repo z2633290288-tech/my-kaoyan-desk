@@ -80,7 +80,7 @@ for (const r of tabResults) {
 }
 const more = tabResults.find(x => x.tab === "more-groups");
 assert.equal(more.groups, 3);
-assert.equal(more.buttons, 14); // 知识体系与考试模式入口已下掉/合并到设置
+assert.equal(more.buttons, 13); // 知识体系、考试模式、错题入口已下掉/合并
 
 assert.deepEqual(errors, []);
 await browser.close();
