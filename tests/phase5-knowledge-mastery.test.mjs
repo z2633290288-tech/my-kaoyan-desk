@@ -79,9 +79,7 @@ await page.waitForTimeout(80);
 
 await page.evaluate(() => { ui.view = "home"; render(); });
 const homeText = await page.locator("#main").textContent();
-assert.match(homeText, /四科知识体系进度/);
-assert.match(homeText, /电子技术基础/);
-assert.match(homeText, /3 \/ 74/);
+assert.doesNotMatch(homeText, /四科知识体系进度/);
 assert.equal(await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth + 2), false);
 
 await page.evaluate(() => { ui.view = "knowledge"; ui.ksEdit = true; render(); });
