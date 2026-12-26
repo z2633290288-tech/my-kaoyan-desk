@@ -2564,7 +2564,7 @@ const ICONS = {
   zen: '<path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/>',
 };
 const ico = (k, sw) => '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="' + (sw || 1.9) + '" stroke-linejoin="round" stroke-linecap="round">' + ICONS[k] + "</svg>";
-const NAV_TAB_KEYS = ["home","today","plan","qbank","mistakes","progress","focus"];
+const NAV_TAB_KEYS = ["home","today","focus","plan","qbank","mistakes","progress"];
 function renderNav() {
   const due = dueItems().length; const tm = timerState(); const t = theme();
   const navTabs = NAV_TAB_KEYS.map(k => VIEWS.find(v => v[0] === k)).filter(Boolean);

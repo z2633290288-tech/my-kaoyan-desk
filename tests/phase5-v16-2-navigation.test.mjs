@@ -43,7 +43,7 @@ const setup = await page.evaluate(async () => {
 });
 assert.equal(setup.mistakes, 1);
 assert.equal(setup.qwrong, 1);
-assert.deepEqual(await page.locator("#topnav .tabs button").allTextContents().then(a => a.map(x => x.trim())), ["总览", "今日", "规划", "题库", "错题本", "进度", "专注", "更多"]);
+assert.deepEqual(await page.locator("#topnav .tabs button").allTextContents().then(a => a.map(x => x.trim())), ["总览", "今日", "专注", "规划", "题库", "错题本", "进度", "更多"]);
 
 let moreText = await page.locator("#main").textContent();
 assert.match(moreText, /学习/);
