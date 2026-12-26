@@ -37,14 +37,15 @@ const before = await page.evaluate(async () => {
   DB.put("todos", { id: "keep-t", title: "保留任务", subj: "math", date: today(), done: false, pomos: 0, createdAt: 1, updatedAt: 1 });
   DB.put("sessions", { id: "keep-s", subj: "math", date: today(), minutes: 30, from: "09:00", note: "", createdAt: 1, updatedAt: 1 });
   await DB.flush();
-  ui.view = "examMode"; render();
+  ui.view = "setup"; render();
   return { questions: DB.all("questions").length, cards: DB.all("cards").length, todos: DB.all("todos").length, sessions: DB.all("sessions").length };
 });
 assert.deepEqual(before, { questions: 1, cards: 1, todos: 1, sessions: 1 });
-assert.match(await page.locator("#main").textContent(), /考试模式与考试信息/);
+assert.match(await page.locator("#main").textContent(), /考试与目标/);
 
-await page.locator('[data-act="setExamMode"][data-m="zsb"]').click();
-await page.waitForTimeout(120);
+await page.locator("#setMode").selectOption("zsb");
+await page.locator('[data-act="saveSettings"]').click();
+await page.waitForTimeout(150);
 const zsb = await page.evaluate(() => {
   const c = examConfig("zsb");
   return { mode: APP_MODE, savedMode: S().mode, examDate: c.examDate, phaseEnd: phaseDates()[3].to, region: c.region, examType: c.examType, year: c.targetYear, junior: c.juniorMajor, major: c.targetMajor, household: c.household, policy: c.policyStatus, subjects: c.subjects.map(s => [s.name, s.full, s.target]), total: examConfigTotal(c), subjNames: SK.map(k => SUBJ[k].name), counts: [DB.all("questions").length, DB.all("cards").length, DB.all("todos").length, DB.all("sessions").length] };
@@ -82,15 +83,15 @@ assert.match(zsbSchool, /志愿填报与录取/);
 assert.match(zsbSchool, /待官方公布/);
 assert.doesNotMatch(zsbSchool, /预报名|正式报名|网上确认|国家线/);
 
-await page.evaluate(() => { ui.view = "examMode"; render(); });
+await page.evaluate(() => { ui.view = "setup"; render(); });
 await page.locator("#exYear").fill("2029");
 await page.locator("#exMajor").fill("通信工程");
-await page.locator("#exDate").fill("2029-04-01");
+await page.locator("#setExam").fill("2029-04-01");
 await page.locator("#exFull_cs").fill("250");
 await page.locator("#exTarget_cs").fill("180");
 await page.locator("#exName_math").fill("高等数学（工科）");
-await page.locator('[data-act="saveExamConfig"]').click();
-await page.waitForTimeout(120);
+await page.locator('[data-act="saveSettings"]').click();
+await page.waitForTimeout(150);
 let edited = await page.evaluate(() => examConfig("zsb"));
 assert.equal(edited.targetYear, 2029);
 assert.equal(edited.targetMajor, "通信工程");
@@ -98,21 +99,22 @@ assert.equal(edited.subjects.find(s => s.id === "cs").full, 250);
 assert.equal(edited.subjects.find(s => s.id === "cs").target, 180);
 assert.equal(edited.subjects.find(s => s.id === "math").name, "高等数学（工科）");
 assert.equal(edited.examDate, "2029-04-01");
+assert.equal(await page.evaluate(() => S().examDate), "2029-04-01");
 await page.evaluate(() => { ui.view = "home"; render(); });
 const datedHome = await page.locator("#main").textContent();
 assert.match(datedHome, /距考试/);
 assert.doesNotMatch(datedHome, /距初试/);
 assert.doesNotMatch(datedHome, /内部规划参考/);
 
-await page.evaluate(() => { ui.view = "examMode"; render(); });
+await page.evaluate(() => { ui.view = "setup"; render(); });
 await page.locator('[data-act="examSubjectAdd"]').click();
-await page.waitForTimeout(80);
+await page.waitForTimeout(100);
 const addedId = await page.evaluate(() => examConfig("zsb").subjects[examConfig("zsb").subjects.length - 1].id);
 await page.locator(`#exName_${addedId}`).fill("计算机基础");
 await page.locator(`#exFull_${addedId}`).fill("100");
 await page.locator(`#exTarget_${addedId}`).fill("60");
-await page.locator('[data-act="saveExamConfig"]').click();
-await page.waitForTimeout(100);
+await page.locator('[data-act="saveSettings"]').click();
+await page.waitForTimeout(150);
 assert.equal(await page.evaluate(() => examConfig("zsb").subjects.length), 5);
 assert.equal(await page.evaluate(() => examConfig("zsb").subjects.find(s => s.name === "计算机基础").full), 100);
 
@@ -124,8 +126,9 @@ assert.equal(afterDelete.total, 550);
 assert.equal(afterDelete.targetTotal, 380);
 assert.match(afterDelete.ratioText, /目标\/满分 72%/);
 
-await page.locator('[data-act="setExamMode"][data-m="kaoyan"]').click();
-await page.waitForTimeout(100);
+await page.locator("#setMode").selectOption("kaoyan");
+await page.locator('[data-act="saveSettings"]').click();
+await page.waitForTimeout(150);
 assert.equal(await page.evaluate(() => APP_MODE), "kaoyan");
 await page.evaluate(() => { ui.view = "school"; render(); });
 const kaoyanSchool = await page.locator("#main").textContent();
@@ -136,9 +139,10 @@ assert.equal(await page.evaluate(() => examConfig("kaoyan").targetYear), 2027);
 assert.equal(await page.evaluate(() => examConfig("kaoyan").subjects.length), 4);
 assert.deepEqual(await page.evaluate(() => [DB.all("questions").length, DB.all("cards").length, DB.all("todos").length, DB.all("sessions").length]), [1, 1, 1, 1]);
 
-await page.evaluate(() => { ui.view = "examMode"; render(); });
-await page.locator('[data-act="setExamMode"][data-m="zsb"]').click();
-await page.waitForTimeout(100);
+await page.evaluate(() => { ui.view = "setup"; render(); });
+await page.locator("#setMode").selectOption("zsb");
+await page.locator('[data-act="saveSettings"]').click();
+await page.waitForTimeout(150);
 assert.equal(await page.evaluate(() => examConfig("zsb").targetYear), 2029);
 assert.equal(await page.evaluate(() => examConfig("zsb").targetMajor), "通信工程");
 
