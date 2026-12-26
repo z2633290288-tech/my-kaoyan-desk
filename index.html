@@ -2404,9 +2404,17 @@ function subjStats(s) {
   for (const k of kps) { const st = prog(k.id).status || 0; c[st]++; const w = k.hf ? 2 : 1; wsum += WEIGHT[st] * w; wtot += w; }
   return { n, c, learned: (c[1]+c[2]+c[3]) / (n||1), mastered: c[3] / (n||1), mastery: wsum / (wtot||1) };
 }
+/* 阶段节点按「考试月」倒推：基础到考前 6 个月月底、强化到考前 3 个月月底、真题到考前 1 个月月底、冲刺到考试日。
+   考研（12 月）保持原来的 6/30、9/30、11/30、考试日；专升本（3 月等）自动前移，不会把阶段排到考试之后。 */
+function phaseEnds(E) {
+  const y = +E.slice(0,4), m = +E.slice(5,7);
+  const endOfMonth = k => ymd(new Date(y, m - k, 0)); // 考前 k 个月的月底
+  return { base: endOfMonth(6), strong: endOfMonth(3), real: endOfMonth(1) };
+}
 function phaseDates() {
-  const cfg = examConfig(APP_MODE), E = S().examDate || ((cfg.targetYear || 2028) + "-12-31"), y = +E.slice(0,4), st = S().startDate || today();
-  const b = [ [st, y + "-06-30"], [y + "-07-01", y + "-09-30"], [y + "-10-01", y + "-11-30"], [y + "-12-01", E] ];
+  const cfg = examConfig(APP_MODE), E = S().examDate || ((cfg.targetYear || 2028) + "-12-31"), st = S().startDate || today();
+  const e = phaseEnds(E);
+  const b = [ [st, e.base], [addDays(e.base, 1), e.strong], [addDays(e.strong, 1), e.real], [addDays(e.real, 1), E] ];
   return PHASES.map((p, i) => ({ ...p, from: b[i][0], to: b[i][1] }));
 }
 function curPhase() { const t = today(); const ps = phaseDates(); return ps.find(p => t <= p.to) || ps[ps.length-1]; }
@@ -2625,7 +2633,7 @@ function vHome() {
       '<div class="hero-top">' + emblem() + '<div><div class="hero-name">' + esc(th.name === "上岸" ? (s.school || "上岸") : th.name) + '</div><div class="hero-en">' + esc(th.en) + "</div></div></div>" +
       '<div class="hero-motto">' + esc(th.motto) + "</div>" +
       '<div class="hero-count"><div class="lab">' + (s.examDate ? '距离 ' + esc(s.examDate.slice(0, 4)) + " " + esc(modeCfg().examName) + " · " + (+s.examDate.slice(5, 7)) + " 月 " + (+s.examDate.slice(8)) + ' 日' : esc(examYear) + " " + esc(modeCfg().examName) + " · 考试日期待官方公布") + '</div><div class="big num">' + (s.examDate ? left + "<small>天</small>" : '<span style="font-size:1.3rem">待公布</span>') + "</div></div>" +
-      '<div><div class="row" style="justify-content:space-between;font-size:.84rem;margin-bottom:6px"><b>' + ph.name + '阶段<span class="ph-goal"> · ' + esc(ph.goal) + '</span></b><span class="num" style="opacity:.8">还剩 ' + Math.max(0, daysBetween(today(), ph.to)) + ' 天' + (s.examDate ? "" : ' <span class="chip" style="background:rgba(255,255,255,.2);color:inherit">内部规划参考</span>') + '</span></div><div class="phase-line"><i style="width:' + (phF * 100) + '%"></i></div></div>' +
+      '<div><div class="row" style="justify-content:space-between;font-size:.84rem;margin-bottom:6px"><b>' + ph.name + '阶段<span class="ph-goal"> · ' + esc(ph.goal) + '</span></b><span class="num" style="opacity:.8">本阶段还剩 ' + Math.max(0, daysBetween(today(), ph.to)) + ' 天' + (s.examDate ? "" : ' <span class="chip" style="background:rgba(255,255,255,.2);color:inherit">内部规划参考</span>') + '</span></div><div class="phase-line"><i style="width:' + (phF * 100) + '%"></i></div></div>' +
       (phaseNotice() ? '<div class="htag" style="align-self:flex-start;background:rgba(255,255,255,.22)">⏰ ' + phaseNotice().txt + "</div>" : "") + '<div class="hero-foot"><button class="htag solid" data-act="themeSheet">换学校</button><button class="htag" data-act="go" data-v="plan">看规划</button><button class="htag" data-act="quote">今日一句</button>' + "</div>" +
     "</section>" +
     '<div class="rightcol">' + greeting() + '<section class="tiles">' +
