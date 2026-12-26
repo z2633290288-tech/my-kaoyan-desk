@@ -294,6 +294,17 @@ assert.equal((themeInfo.grid.match(/theme-card/g) || []).length, 2);
 assert.ok(themeInfo.grid.includes("上岸") && themeInfo.grid.includes("韩山师范学院") && themeInfo.grid.includes("勤教力学 为人师表"));
 assert.ok(!themeInfo.grid.includes("南京大学"));
 
+// 知识体系入口已下掉：导航、首页、更多里都不再出现，旧链接回首页
+const removed = await page3.evaluate(() => {
+  const moreText = (() => { ui.view = "more"; render(); return document.querySelector("#main").textContent; })();
+  go("knowledge");
+  return { view: ui.view, views: VIEWS.map(v => v[0]), homeText: document.querySelector("#main").textContent, moreText };
+});
+assert.equal(removed.view, "home");
+assert.ok(!removed.views.includes("knowledge"));
+assert.ok(!removed.homeText.includes("知识体系"));
+assert.ok(!removed.moreText.includes("知识体系"));
+
 assert.deepEqual(errors, []);
 assert.deepEqual(errors3, []);
 await ctx3.close();

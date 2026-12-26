@@ -2518,7 +2518,7 @@ function vToday() {
 
 /* ====================== 状态与路由 ====================== */
 const VIEWS = [
-  ["home","总览"],["focus","专注"],["today","今日"],["progress","进度"],["kb","知识库"],["knowledge","知识体系"],["electronic","电子技术基础"],["qbank","题库"],["mistakes","错题本"],["report","周报"],["stats","统计"],["plan","规划"],["exams","套卷"],["materials","资料"],["graph","图谱"],["school","院校"],["summary","总结"],["examMode","考试模式"],["setup","设置"],["notices","通知"],
+  ["home","总览"],["focus","专注"],["today","今日"],["progress","进度"],["kb","知识库"],["electronic","电子技术基础"],["qbank","题库"],["mistakes","错题本"],["report","周报"],["stats","统计"],["plan","规划"],["exams","套卷"],["materials","资料"],["graph","图谱"],["school","院校"],["summary","总结"],["examMode","考试模式"],["setup","设置"],["notices","通知"],
 ];
 const VIEW_KEYS = VIEWS.map(v => v[0]);
 const ui = { view: "home", kbSubj: "math", kbFilter: "all", kbQuery: "", open: new Set(), ksOpen: new Set(["math", "eng", "pol", "cs"]), ksQuery: "", ksStatusFilter: "all", ksMasteryFilter: "all", ecClosed: new Set(), ecQuery: "", ecShowPractice: new Set(), mf: { subj: "all", state: "open", reason: "all", chapter: "all", kp: "all", mastery: "all" }, examSubj: "math", draft: null, sheet: null, confirm: null, taskFilter: { state: "all", subj: "all" }, matTab: "materials", noteQuery: "", notifFilter: "all", reportPeriod: "week", repDay: "", repMonth: "", qbankTab: "bank", qf: { subj: "all", chapter: "all", difficulty: "all", type: "all", query: "" }, ef: { module: "all", chapter: "all", kpId: "all", type: "all", difficulty: "all", importance: "all", query: "" }, qwFilter: "open", qwSubj: "all", qwChapter: "all", qwKp: "all", qwWrongCount: "all", qwImportant: "all", qwSort: "recent", qwSelected: new Set(), qwQuery: "", weakSubj: "all", weakSort: "index", overallPeriod: "30", overallDetailSubj: "", mistakesTab: "photo", ksEdit: false, ksEditDirty: false, ksEditExitConfirm: false, examAdvanced: false, examStartConfirm: false, examStartSnapshot: "", qfavoriteQuery: "", qrevSubj: "all", qrevFrom: "", qrevTo: "", cf: { subj: "all", chapter: "all", kind: "all", mastery: "all", query: "" }, cardFlip: new Set(), cardRun: null, cHisSubj: "all", cHisFrom: "", cHisTo: "", cHisLimit: 100, cardRandomId: "", quizResultId: "", epResultId: "", epDetailId: "", epDetailIndex: 0, examResultId: "", examConfirm: false, examFrom: "", examTo: "", examCompareA: "", examCompareB: "", examDeleteId: "", examDeleteConfirm: false, eexamForm: null, quizConfirm: false };
@@ -2614,10 +2614,6 @@ function homeCfgCard() {
   return '<div class="card"><div class="card-head"><h2>首页模块</h2><span class="small muted">勾选显示，按钮调整顺序</span></div>' + cfg.order.map((k, i) => { const def = HOME_MODULES.find(m => m[0] === k); return '<div class="row" style="justify-content:space-between"><label class="row small" style="gap:6px"><input type="checkbox" data-act="homeCfgToggle" data-k="' + k + '"' + (cfg.hidden.has(k) ? "" : " checked") + "> " + def[1] + '</label><div class="row"><button class="btn sm" data-act="homeCfgMove" data-k="' + k + '" data-d="-1"' + (i === 0 ? " disabled" : "") + '>上移</button><button class="btn sm" data-act="homeCfgMove" data-k="' + k + '" data-d="1"' + (i === cfg.order.length - 1 ? " disabled" : "") + ">下移</button></div></div>"; }).join("") + "</div>";
 }
 function examUpdatedText(ts) { if (!ts) return "未记录"; try { return new Date(ts).toLocaleString("zh-CN", { hour12: false }); } catch (e) { return "未记录"; } }
-function knowledgeHomeCard() {
-  return '<div class="card" style="max-width:1180px;margin:18px auto 0"><div class="card-head"><h2>四科知识体系进度</h2><button class="btn sm" data-act="go" data-v="knowledge">查看知识体系</button></div>' +
-    SK.map(s => { const st = knowledgeTreeStats(s, knowledgeTree(s)); return '<div class="li"><span class="grow">' + esc(SUBJ[s].name) + '</span><span class="num">' + st.learned + " / " + st.total + " · " + st.rate + '%</span></div><div class="bar"><i style="width:' + st.rate + '%;background:var(--' + s + ')"></i></div>'; }).join("") + "</div>";
-}
 function vHome() {
   const s = S(); const th = theme(); const examCfg = examConfig(APP_MODE); const examYear = s.examDate ? s.examDate.slice(0, 4) : (examCfg.targetYear || ""); const left = s.examDate ? Math.max(0, daysBetween(today(), s.examDate)) : null; const ph = curPhase();
   const md = minutesByDay(); const tMin = md[today()] || 0; const goal = s.dailyGoalMin || 480;
@@ -2647,7 +2643,7 @@ function vHome() {
       tile("mistakes", "", "cam", "错题本", openM + "<small>道未弄懂</small>", (mDue ? "今天要刷 " + mDue + " 道 · " : "") + "本周新增 " + newM + " 道", "", "拍一道") +
       tile("report", "", "doc", "本周周报", (wMin / 60).toFixed(1) + "<small>小时</small>", ws.slice(5).replace("-", ".") + " — " + addDays(ws, 6).slice(5).replace("-", ".") + " · 可导出给学长", "", "生成周报") +
       tile("kb", "", "kb", "知识库", kbL + "<small>/ " + kbN + " 学过</small>", "点一下就能标记掌握程度", "", "去标记") +
-    "</section></div></div>" + knowledgeHomeCard() + homeCustomHTML();
+    "</section></div></div>" + homeCustomHTML();
 }
 
 /* ====================== 今日待办（单独一页） ====================== */
@@ -2956,7 +2952,6 @@ async function exportReport(kind) {
 function vMore() {
   const groups = [
     ["学习", [
-      ["knowledge", "知识体系", "四科章节、知识点与学习进度"],
       ["kb", "知识库", "快速标记知识点状态"],
       ["electronic", "电子技术基础", "课程、题库、练习与模考"],
       ["qbank", "题库", "四科题库、刷题、错题统计"],
