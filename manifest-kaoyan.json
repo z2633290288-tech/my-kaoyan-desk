@@ -1,0 +1,1 @@
+{"name":"考研工作台","short_name":"考研工作台","description":"个人考研学习计划、错题本、复习统计和报告","id":"./","start_url":"./index.html","scope":"./","display":"standalone","orientation":"any","background_color":"#f3f5f9","theme_color":"#6a1b7c","lang":"zh-CN","categories":["education","productivity"],"icons":[{"src":"icon.svg","sizes":"any","type":"image/svg+xml","purpose":"any maskable"}]}

@@ -266,9 +266,15 @@ assert.equal(legacyZ.todo, false); assert.equal(legacyZ.prog, false); assert.equ
 // 年度总结文案随模式切换（专升本不显示“考研”）
 const sumZ = await page3.evaluate(() => summaryBody(summaryData()));
 assert.ok(sumZ.includes("我的专升本这一年") && !sumZ.includes("我的考研这一年"), "专升本年度总结标题应为专升本");
+// 「添加到主屏幕」的 manifest 也随模式切换
+assert.equal(await page3.evaluate(() => document.getElementById("appManifest")?.getAttribute("href") || ""), "manifest-zsb.json");
 await switchMode(page3, "kaoyan");
 const sumK = await page3.evaluate(() => summaryBody(summaryData()));
 assert.ok(sumK.includes("我的考研这一年") && !sumK.includes("我的专升本这一年"), "考研年度总结标题应为考研");
+assert.equal(await page3.evaluate(() => document.getElementById("appManifest")?.getAttribute("href") || ""), "manifest-kaoyan.json");
+const mfK = JSON.parse(readFileSync("manifest-kaoyan.json", "utf8"));
+const mfZsb = JSON.parse(readFileSync("manifest-zsb.json", "utf8"));
+assert.equal(mfK.name, "考研工作台"); assert.equal(mfZsb.name, "专升本工作台");
 
 assert.deepEqual(errors, []);
 assert.deepEqual(errors3, []);

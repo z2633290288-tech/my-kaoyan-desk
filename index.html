@@ -4802,6 +4802,10 @@ function partChs(s, al) { const full = PART_AL[al]; return full ? KB[s].filter(c
 const CH_AL = { 进程管理: "进程与线程", 处理机调度: "进程与线程", 文件系统: "文件管理", 存储系统: "存储器层次结构", 存储器: "存储器层次结构", CPU: "中央处理器", 处理器: "中央处理器", IO: "输入输出", 链表: "线性表", 二叉树: "树与二叉树", 积分: "一元函数积分学", 微分方程: "常微分方程", 级数: "无穷级数", 空间解析几何: "向量代数与空间解析几何", 特征值: "特征值与特征向量", 单词: "词汇", 阅读: "阅读理解", 作文: "大作文", 史纲: "中国近现代史纲要", 近代史: "中国近现代史纲要", 思修: "思想道德与法治", 习思想: "习近平新时代中国特色社会主义思想", 时政: "形势与政策" };
 const SUBJ_WORDS_KAOYAN_SRC = "数学一|数学|英语一|英语|政治|专业课|408|计算机";
 let SUBJ_WORDS = new RegExp(SUBJ_WORDS_KAOYAN_SRC, "g");
+function syncManifestLink() {
+  const l = document.getElementById("appManifest");
+  if (l) l.href = "manifest-" + modeNow() + ".json";
+}
 function applyMode(mode) {
   const prevMode = APP_MODE;
   APP_MODE = MODE_KEYS.includes(mode) ? mode : "kaoyan";
@@ -4820,6 +4824,7 @@ function applyMode(mode) {
   SUBJ_WORDS = new RegExp(modeIsZsb() ? "高等数学|数学|英语|政治理论|政治|电子技术基础|电子技术|电路|专业课" : SUBJ_WORDS_KAOYAN_SRC, "g");
   document.title = cfg.title;
   const meta = document.querySelector('meta[name="apple-mobile-web-app-title"]'); if (meta) meta.content = cfg.title;
+  if (typeof syncManifestLink === "function") syncManifestLink();
   if (THEMES.shore) THEMES.shore.en = modeIsZsb() ? "ASHORE · ZSB" : "ASHORE · 11408";
   if (prevMode !== APP_MODE && typeof ensureModeDefaults === "function") { try { ensureModeDefaults(); } catch (e) {} }
 }
@@ -6988,7 +6993,7 @@ document.addEventListener("visibilitychange", () => { if (!document.hidden && !u
   try { const auto = autoRun(); if (auto.created) { render(); toast("已自动生成 " + auto.created + " 条待复习任务"); } } catch (e) {}
   setInterval(() => { if (!document.hidden && autoCfg().enabled) autoCheckReminders(); }, 5 * 60 * 1000);
   // 部署到自己的网址后（非嵌入页面），启用离线缓存与“添加到主屏幕”
-  try { if (window.top === window && location.protocol.startsWith("http") && "serviceWorker" in navigator) { const l = document.createElement("link"); l.rel = "manifest"; l.href = "manifest.json"; document.head.appendChild(l); navigator.serviceWorker.register("sw.js").catch(() => {}); } } catch (e) {}
+  try { if (window.top === window && location.protocol.startsWith("http") && "serviceWorker" in navigator) { const l = document.createElement("link"); l.id = "appManifest"; l.rel = "manifest"; l.href = "manifest-" + modeNow() + ".json"; document.head.appendChild(l); navigator.serviceWorker.register("sw.js").catch(() => {}); } } catch (e) {}
 })();
 </script>
 
