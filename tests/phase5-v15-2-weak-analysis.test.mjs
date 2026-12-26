@@ -42,8 +42,8 @@ const setup = await page.evaluate(async () => {
   const mathKps = knowledgeTree("math").chapters.flatMap(c => c.kps).slice(0, 3);
   const engKps = knowledgeTree("eng").chapters.flatMap(c => c.kps).slice(0, 2);
   const polKps = knowledgeTree("pol").chapters.flatMap(c => c.kps).slice(0, 1);
-  const csKp2 = knowledgeTree("cs").chapters.flatMap(c => c.kps).find(k => k.id === "cs-ch-1-kp-2");
-  const csKp3 = knowledgeTree("cs").chapters.flatMap(c => c.kps).find(k => k.id === "cs-ch-1-kp-3");
+  const csKp2 = knowledgeTree("cs").chapters.flatMap(c => c.kps).find(k => k.id === "cs-ch-1-kp-4");
+  const csKp3 = knowledgeTree("cs").chapters.flatMap(c => c.kps).find(k => k.id === "cs-ch-1-kp-5");
   const mkQ = (id, subj, kp) => { const q = { id, subj, type: "single", chapter: "", kpId: kp.id, kp: kp.name, difficulty: "basic", stem: id + " 题干", options: ["A", "B"], answer: "A", analysis: id + " 解析", source: "测试题", favorite: false, createdAt: now, updatedAt: now }; DB.put("questions", q); return q; };
   const qm1 = mkQ("weak-math-1", "math", mathKps[0]), qm2 = mkQ("weak-math-2", "math", mathKps[1]), qm3 = mkQ("weak-math-3", "math", mathKps[2]);
   const qe1 = mkQ("weak-eng-1", "eng", engKps[0]), qe2 = mkQ("weak-eng-2", "eng", engKps[1]);

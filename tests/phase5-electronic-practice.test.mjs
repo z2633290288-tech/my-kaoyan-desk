@@ -47,8 +47,8 @@ await page.evaluate(async () => {
 
 const modeCounts = await page.evaluate(() => ({
   all: selectElectronicPracticeQuestions("all", {}).length,
-  chapter: selectElectronicPracticeQuestions("chapter", { chapter: "数字逻辑基础" }).length,
-  kp: selectElectronicPracticeQuestions("kp", { kpId: "cs-ch-7-kp-1" }).length,
+  chapter: selectElectronicPracticeQuestions("chapter", { chapter: "逻辑门" }).length,
+  kp: selectElectronicPracticeQuestions("kp", { kpId: "cs-ch-1-kp-6" }).length,
   random: selectElectronicPracticeQuestions("random", {}).length,
   randomUnique: new Set(selectElectronicPracticeQuestions("random", {}).map(q => q.id)).size,
   wrong: selectElectronicPracticeQuestions("wrong", {}).length,
@@ -65,8 +65,8 @@ assert.equal(modeCounts.random, 24);
 assert.equal(modeCounts.randomUnique, 24);
 assert.equal(modeCounts.wrong, 1);
 assert.deepEqual(modeCounts.wrongIds, ["eq-ec2-3"]);
-assert.equal(modeCounts.weak, 3);
-assert.ok(modeCounts.weakKps.includes("cs-ch-4-kp-5") && modeCounts.weakKps.includes("cs-ch-5-kp-2"));
+assert.equal(modeCounts.weak, 4);
+assert.ok(modeCounts.weakKps.includes("cs-ch-5-kp-1") && modeCounts.weakKps.includes("cs-ch-5-kp-2") && modeCounts.weakKps.includes("cs-ch-3-kp-3"));
 assert.equal(modeCounts.favorite, 1);
 assert.equal(modeCounts.count, 2);
 

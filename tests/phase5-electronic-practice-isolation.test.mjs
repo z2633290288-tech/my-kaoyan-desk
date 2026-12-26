@@ -39,7 +39,7 @@ await page.evaluate(async () => {
 });
 await page.waitForTimeout(300);
 const ids = await page.evaluate(async () => {
-  const ep = startElectronicPractice("kp", { kpId: "cs-ch-7-kp-1", count: 1 });
+  const ep = startElectronicPractice("kp", { kpId: "cs-ch-6-kp-3", count: 1 });
   const ordinary = startQuizWithQuestions([questionById("iso-math")], "sequence", "普通刷题隔离测试");
   const epAfterOrdinaryStart = DB.get("quiz", ep.id);
   return { epId: ep.id, ordinaryId: ordinary.id, epAbandonedAfterOrdinaryStart: !!epAfterOrdinaryStart.abandoned, epQuestionId: ep.questionIds[0] };

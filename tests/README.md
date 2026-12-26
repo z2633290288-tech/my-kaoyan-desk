@@ -26,7 +26,6 @@ node tests/phase5-electronic-practice-isolation.test.mjs
 node tests/phase5-electronic-grading.test.mjs
 node tests/phase5-electronic-wrong-review.test.mjs
 node tests/phase5-electronic-exam.test.mjs
-node tests/phase5-v143-final.test.mjs
 node tests/phase5-v15-1-wrong-efficiency.test.mjs
 node tests/phase5-v15-2-weak-analysis.test.mjs
 node tests/phase5-v15-3-smart-plan.test.mjs
@@ -46,22 +45,11 @@ node tests/phase5-learning-calendar.test.mjs
 node tests/phase5-study-goals.test.mjs
 node tests/phase5-analytics.test.mjs
 node tests/phase5-exam-mode.test.mjs
-node tests/phase5-knowledge-tree.test.mjs
-node tests/phase5-knowledge-mastery.test.mjs
-node tests/phase5-knowledge-outline.test.mjs
 node tests/phase5-knowledge-import-validation.test.mjs
 node tests/phase5-knowledge-final.test.mjs
 node tests/phase5-electronic-course.test.mjs
-node tests/phase5-electronic-lessons.test.mjs
 node tests/phase5-electronic-content-validation.test.mjs
-node tests/phase5-electronic-dc-lessons.test.mjs
-node tests/phase5-electronic-semiconductor-lessons.test.mjs
-node tests/phase5-electronic-diode-transistor-lessons.test.mjs
-node tests/phase5-electronic-amplifier-lessons.test.mjs
-node tests/phase5-electronic-opamp-lessons.test.mjs
-node tests/phase5-electronic-digital-lessons.test.mjs
-node tests/phase5-electronic-combinational-lessons.test.mjs
-node tests/phase5-electronic-sequential-lessons.test.mjs
+node tests/phase5-kb-course.test.mjs
 ```
 
 - `phase1-security.test.mjs`：图片白名单、备份校验、恶意导入、页面渲染、页面切换、刷新后数据、导入失败回滚。
@@ -80,7 +68,6 @@ node tests/phase5-electronic-sequential-lessons.test.mjs
 - `phase5-electronic-grading.test.mjs`：计算题数值误差和单位换算、多答案填空、详细逐题解析、上一题/下一题、简答题人工自评。
 - `phase5-electronic-wrong-review.test.mjs`：错题自动收集、连续答对、错题筛选排序、反复错题/标记不会练习、错题快照隔离、重新加入复习和错题历史备份恢复。
 - `phase5-electronic-exam.test.mjs`：模拟考试自动组卷、手动选题、章节/知识点筛选、倒计时、题号跳转、待检查、交卷确认、自动交卷、成绩报告、简答题自评、历史趋势和考试备份恢复。
-- `phase5-v143-final.test.mjs`：V1.4.3 最终验收，覆盖迁移幂等、真实文件选择导入、迁移失败保护、完整备份恢复、无效备份拒绝、重复导入、模块隔离、旧考研数据兼容和手机布局。
 - `phase5-v15-1-wrong-efficiency.test.mjs`：V1.5.1 错题复习效率，覆盖科目/知识点筛选、排序、重点错题、批量选择、四档掌握程度、错题统计、专项练习和详细解析。
 - `phase5-v15-2-weak-analysis.test.mjs`：V1.5.2 薄弱知识点分析，覆盖薄弱指数、四科排行、数据不足、针对性练习、历史趋势和练习后重算。
 - `phase5-v15-3-smart-plan.test.mjs`：V1.5.3 学习计划智能调整，覆盖学习情况分析、智能建议、计划预览、一键应用、避免重复、降低过重任务、撤销、后续手动修改保护和手动设置。
@@ -99,25 +86,14 @@ node tests/phase5-electronic-sequential-lessons.test.mjs
 - `phase5-study-goals.test.mjs`：每日/每周时长目标、四科目标、刷题/卡片目标、完成率、连续达成天数、保存、备份和刷新后持久化。
 - `phase5-analytics.test.mjs`：统计分析页的任务完成率、各科学习时长、计划与实际用时、未完成任务、逾期统计和学习计划历史。
 - `phase5-exam-mode.test.mjs`：考研/广东专升本模式切换、默认考试信息、科目增删改、总分、目标比例、首页显示、考试日期待公布、内部规划参考标注、动态距离文案、院校时间表适配、备份、刷新持久化、旧数据迁移和原数据保留。
-- `phase5-knowledge-tree.test.mjs`：四科知识体系、三级结构、章节/知识点增删改、排序、搜索、展开折叠、进度、备份、刷新持久化和手机布局。
-- `phase5-knowledge-mastery.test.mjs`：章节四状态、知识点四档掌握程度、筛选、进度统计、学习笔记、卡片/错题/学习记录关联、跳转、删除知识点和刷新持久化。
-- `phase5-knowledge-outline.test.mjs`：知识点难度/重要程度/标签/前置知识点/预计时长/零基础标记、章节前置、大纲版本新建/切换/差异/导入、进度保留、备份和刷新持久化。
 - `phase5-knowledge-import-validation.test.mjs`：大纲导入 JSON、顶层结构、四科完整性、章节/知识点类型、重复 ID、前置知识点有效性和失败不改原数据。
 - `phase5-knowledge-final.test.mjs`：旧知识树迁移、旧进度关联、版本快照、无效版本 ID、完整备份恢复、元数据/笔记/关联完整性和错误备份保护。
 - `phase5-electronic-course.test.mjs`：电子技术基础独立课程页、章节展开折叠、搜索、章节进度、零基础标记、难度/重要程度展示和刷新持久化。
-- `phase5-electronic-lessons.test.mjs`：电路基础解释、公式、例题步骤、练习题答案解析、掌握程度、收藏、笔记、章节切换、示意图、备份和刷新持久化。
 - `phase5-electronic-content-validation.test.mjs`：课程解释/公式/符号/例题/练习结构、diagramKey、课程与知识点 ID/章节匹配、无效导入保护、缺失默认内容补充和异常数据友好提示。
-- `phase5-electronic-dc-lessons.test.mjs`：KCL、KVL、节点电压法、网孔电流法、叠加定理、戴维南定理的解释、公式、电路图、例题答案、练习答案和手机布局。
-- `phase5-electronic-semiconductor-lessons.test.mjs`：导体/绝缘体/半导体、本征半导体、载流子、N/P 型半导体、PN 结形成、偏置与伏安特性，以及章节顺序、示意图和手机布局。
-- `phase5-electronic-diode-transistor-lessons.test.mjs`：二极管结构模型、伏安特性、应用、整流、稳压钳位、三极管结构、电流关系、工作状态、放大 Q 点和偏置电路，以及笔记/收藏/掌握程度持久化。
-- `phase5-electronic-amplifier-lessons.test.mjs`：共射、共集、共基放大电路、Q 点、动态分析、三种电路比较、直流通路/交流通路、耦合旁路电容、失真和工作点调整。
-- `phase5-electronic-opamp-lessons.test.mjs`：运算放大器结构、理想运放、虚短虚断、比例/加减/积分微分电路、反馈概念/类型/影响，以及所有知识点页面、图示和持久化。
-- `phase5-electronic-digital-lessons.test.mjs`：数字/模拟信号、进制转换、二进制加减、原码反码补码、逻辑门真值表、逻辑代数定律、化简、卡诺图和表达式电路转换。
-- `phase5-electronic-combinational-lessons.test.mjs`：组合逻辑特点与设计、分析、编码器、优先编码器、3线-8线译码器、七段译码器、4/8选1选择器、数据分配器和用选择器实现函数。
-- `phase5-electronic-sequential-lessons.test.mjs`：时序逻辑基础、RS/D/JK/T触发器、寄存器、移位寄存器、二进制/异步/同步/十进制/模N计数器和计数时序图。
+- `phase5-kb-course.test.mjs`：电子技术基础课程直接使用知识库（专升本 cs）8 章 31 个知识点；章节/知识点/模块归属、知识库进度双向同步、课堂讲义/笔记/收藏、备份恢复校验、旧版 9 章 74 点课程树迁移和旧讲义清理。
 - `phase6-mode-isolation.test.mjs`：考研与专升本数据隔离（同为 math/cs 的记录分别统计与保存、相同 ID 进度/资料/快照互不覆盖、知识树/目标/笔记/计划独立、刷新与切模式保持、备份恢复两模式隔离、旧版无模式标记数据升级）。
 - Rust 后端参数校验和 SQLite 读写测试在 `src-tauri/main.rs` 的 `#[cfg(test)]` 模块中；`verify.yml` 会安装 Linux Tauri 依赖并运行 `cargo test --locked --manifest-path src-tauri/Cargo.toml`。
 
 这两个 Playwright 测试会启动本机临时 HTTP 服务，不会修改项目数据文件；桌面桥接测试会先生成被 `.gitignore` 忽略的 `src-tauri/web/`。
 
-GitHub Actions 的 `verify.yml` 会安装 `playwright` 包并使用系统 Chrome（`PLAYWRIGHT_CHANNEL=chrome`）运行全部五十二套测试，避免在 CI 中额外下载 Chromium。
+GitHub Actions 的 `verify.yml` 会安装 `playwright` 包并使用系统 Chrome（`PLAYWRIGHT_CHANNEL=chrome`）运行全部四十套测试，避免在 CI 中额外下载 Chromium。

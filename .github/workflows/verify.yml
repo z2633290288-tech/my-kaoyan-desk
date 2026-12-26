@@ -80,9 +80,6 @@ jobs:
       - name: Phase 5 electronic exam tests
         env: { PLAYWRIGHT_CHANNEL: chrome }
         run: node tests/phase5-electronic-exam.test.mjs
-      - name: Phase 5 V1.4.3 final acceptance tests
-        env: { PLAYWRIGHT_CHANNEL: chrome }
-        run: node tests/phase5-v143-final.test.mjs
       - name: Phase 5 V1.5.1 wrong efficiency tests
         env: { PLAYWRIGHT_CHANNEL: chrome }
         run: node tests/phase5-v15-1-wrong-efficiency.test.mjs
@@ -144,15 +141,6 @@ jobs:
       - name: Phase 5 exam mode tests
         env: { PLAYWRIGHT_CHANNEL: chrome }
         run: node tests/phase5-exam-mode.test.mjs
-      - name: Phase 5 knowledge tree tests
-        env: { PLAYWRIGHT_CHANNEL: chrome }
-        run: node tests/phase5-knowledge-tree.test.mjs
-      - name: Phase 5 knowledge mastery tests
-        env: { PLAYWRIGHT_CHANNEL: chrome }
-        run: node tests/phase5-knowledge-mastery.test.mjs
-      - name: Phase 5 knowledge outline tests
-        env: { PLAYWRIGHT_CHANNEL: chrome }
-        run: node tests/phase5-knowledge-outline.test.mjs
       - name: Phase 5 knowledge import validation tests
         env: { PLAYWRIGHT_CHANNEL: chrome }
         run: node tests/phase5-knowledge-import-validation.test.mjs
@@ -162,36 +150,15 @@ jobs:
       - name: Phase 5 electronic course tests
         env: { PLAYWRIGHT_CHANNEL: chrome }
         run: node tests/phase5-electronic-course.test.mjs
-      - name: Phase 5 electronic lesson tests
-        env: { PLAYWRIGHT_CHANNEL: chrome }
-        run: node tests/phase5-electronic-lessons.test.mjs
       - name: Phase 5 electronic content validation tests
         env: { PLAYWRIGHT_CHANNEL: chrome }
         run: node tests/phase5-electronic-content-validation.test.mjs
-      - name: Phase 5 electronic DC lesson tests
+      - name: Phase 5 KB-driven course tests
         env: { PLAYWRIGHT_CHANNEL: chrome }
-        run: node tests/phase5-electronic-dc-lessons.test.mjs
-      - name: Phase 5 electronic semiconductor lesson tests
+        run: node tests/phase5-kb-course.test.mjs
+      - name: Phase 6 mode isolation tests
         env: { PLAYWRIGHT_CHANNEL: chrome }
-        run: node tests/phase5-electronic-semiconductor-lessons.test.mjs
-      - name: Phase 5 electronic diode transistor lesson tests
-        env: { PLAYWRIGHT_CHANNEL: chrome }
-        run: node tests/phase5-electronic-diode-transistor-lessons.test.mjs
-      - name: Phase 5 electronic amplifier lesson tests
-        env: { PLAYWRIGHT_CHANNEL: chrome }
-        run: node tests/phase5-electronic-amplifier-lessons.test.mjs
-      - name: Phase 5 electronic op-amp lesson tests
-        env: { PLAYWRIGHT_CHANNEL: chrome }
-        run: node tests/phase5-electronic-opamp-lessons.test.mjs
-      - name: Phase 5 electronic digital lesson tests
-        env: { PLAYWRIGHT_CHANNEL: chrome }
-        run: node tests/phase5-electronic-digital-lessons.test.mjs
-      - name: Phase 5 electronic combinational lesson tests
-        env: { PLAYWRIGHT_CHANNEL: chrome }
-        run: node tests/phase5-electronic-combinational-lessons.test.mjs
-      - name: Phase 5 electronic sequential lesson tests
-        env: { PLAYWRIGHT_CHANNEL: chrome }
-        run: node tests/phase5-electronic-sequential-lessons.test.mjs
+        run: node tests/phase6-mode-isolation.test.mjs
   rust:
     runs-on: ubuntu-latest
     timeout-minutes: 30

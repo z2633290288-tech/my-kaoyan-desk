@@ -71,7 +71,7 @@ const filtered = await page.evaluate(() => {
   const old = { ...ui };
   const run = (patch) => { ui.qwSubj = "all"; ui.qwChapter = "all"; ui.qwKp = "all"; ui.qwWrongCount = "all"; ui.qwImportant = "all"; ui.qwSort = "recent"; ui.qwFilter = "all"; Object.assign(ui, patch); return qWrongFiltered().map(w => w.id); };
   const math = run({ qwSubj: "math" });
-  const kp = run({ qwKp: "cs-ch-4-kp-5" });
+  const kp = run({ qwKp: "cs-ch-3-kp-3" });
   const wrong2 = run({ qwWrongCount: "2" });
   const important = run({ qwImportant: "important" });
   const recent = run({});

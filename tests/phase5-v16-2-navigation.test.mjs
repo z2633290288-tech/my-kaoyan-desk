@@ -49,7 +49,7 @@ assert.match(moreText, /学习/);
 assert.match(moreText, /复习与计划/);
 assert.match(moreText, /数据与工具/);
 assert.equal(await page.locator("#main details").count(), 3);
-assert.equal(await page.locator("#main .more-grid button").count(), 16);
+assert.equal(await page.locator("#main .more-grid button").count(), 15);
 assert.equal(await page.locator('#main button[data-v="today"]').count(), 0);
 assert.equal(await page.locator('#main button[data-v="plan"]').count(), 1);
 
