@@ -263,6 +263,13 @@ await switchMode(page3, "zsb");
 const legacyZ = await page3.evaluate(() => ({ todo: !!DB.get("todos", "legacy-todo"), prog: !!DB.get("progress", "legacy-kp"), quiz: !!DB.get("quiz", "legacy-zquiz"), goals: goalItems().length }));
 assert.equal(legacyZ.todo, false); assert.equal(legacyZ.prog, false); assert.equal(legacyZ.quiz, true); assert.equal(legacyZ.goals, 0);
 
+// 年度总结文案随模式切换（专升本不显示“考研”）
+const sumZ = await page3.evaluate(() => summaryBody(summaryData()));
+assert.ok(sumZ.includes("我的专升本这一年") && !sumZ.includes("我的考研这一年"), "专升本年度总结标题应为专升本");
+await switchMode(page3, "kaoyan");
+const sumK = await page3.evaluate(() => summaryBody(summaryData()));
+assert.ok(sumK.includes("我的考研这一年") && !sumK.includes("我的专升本这一年"), "考研年度总结标题应为考研");
+
 assert.deepEqual(errors, []);
 assert.deepEqual(errors3, []);
 await ctx3.close();

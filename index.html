@@ -5450,7 +5450,7 @@ function summaryBody(d) {
   const th = theme(); const ms = Object.keys(d.months).sort(); const mmx = Math.max(60, ...Object.values(d.months));
   const big = (v, u, l) => '<div class="sm-k"><b class="num">' + v + "<small>" + u + "</small></b><span>" + l + "</span></div>";
   const sec = (t, b) => '<div class="card"><div class="card-head"><h2>' + t + "</h2></div>" + b + "</div>";
-  return '<div class="sm-hero">' + (th.logo ? '<img class="sm-logo" src="' + PHOTO_DIR + tk() + '-logo-w.png" alt="" data-fallback>' : "") + '<div class="sm-en">' + esc(th.en) + '</div><h1>我的考研这一年</h1><div class="sm-date num">' + d.from.replace(/-/g, ".") + " — " + d.to.replace(/-/g, ".") + '</div>' +
+  return '<div class="sm-hero">' + (th.logo ? '<img class="sm-logo" src="' + PHOTO_DIR + tk() + '-logo-w.png" alt="" data-fallback>' : "") + '<div class="sm-en">' + esc(th.en) + '</div><h1>我的' + (modeIsZsb() ? "专升本" : "考研") + '这一年</h1><div class="sm-date num">' + d.from.replace(/-/g, ".") + " — " + d.to.replace(/-/g, ".") + '</div>' +
       '<div class="sm-grid">' + big((d.tot / 60).toFixed(0), " 小时", "一共学了") + big(d.studyDays, " 天", "学习天数") + big(d.best, " 天", "最长连续") + big(d.pomos, " 个", "番茄") + "</div>" +
       '<div class="sm-motto">' + esc(th.motto) + "</div></div>" +
     '<div class="grid g2">' + sec("每个月学了多久", '<div class="sm-months">' + (ms.length ? ms.map(m => '<div><i style="height:' + (d.months[m] / mmx * 100) + '%"></i><span class="num">' + (+m.slice(5)) + "月</span><b class=\"num\">" + (d.months[m] / 60).toFixed(0) + "</b></div>").join("") : '<div class="empty">还没有记录</div>') + "</div>" + (d.topDay ? '<p class="small muted" style="margin:10px 0 0">学得最久的一天：' + d.topDay[0].replace(/-/g, ".") + "，" + fmtMin(d.topDay[1]) + "</p>" : "")) +
@@ -5471,7 +5471,7 @@ async function exportSummary(kind) {
     box.innerHTML = summaryBody(summaryData()).replace(/<img class="sm-logo"[^>]*>/, ""); document.body.appendChild(box);
     box.querySelectorAll(".grid.g2").forEach(g => g.style.gridTemplateColumns = "repeat(2,minmax(0,1fr))");
     await new Promise(r => setTimeout(r, 150));
-    const name = "考研年度总结-" + today();
+    const name = (modeIsZsb() ? "专升本" : "考研") + "年度总结-" + today();
     if (kind === "png") { const c = await window.html2canvas(box, { scale: 2, backgroundColor: null }); box.remove(); const blob = await new Promise(r => c.toBlob(r, "image/png")); const r = await saveBlob(name + ".png", blob); toast(r === "ok" ? "图片已保存" : r === "declined" ? "已取消" : "这里不能下载"); return; }
     await loadScript("lib/jspdf.umd.min.js");
     const els = [...box.children].flatMap(c => c.classList.contains("grid") ? [c] : [c]);
