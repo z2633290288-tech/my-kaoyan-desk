@@ -276,13 +276,23 @@ const mfK = JSON.parse(readFileSync("manifest-kaoyan.json", "utf8"));
 const mfZsb = JSON.parse(readFileSync("manifest-zsb.json", "utf8"));
 assert.equal(mfK.name, "考研工作台"); assert.equal(mfZsb.name, "专升本工作台");
 
-// 只保留「上岸」主题，旧院校主题值自动归一到上岸
-const themeInfo = await page3.evaluate(() => { saveS({ theme: "nju" }); return { keys: Object.keys(THEMES), saved: S().theme, cur: tk(), grid: themeGrid() }; });
-assert.deepEqual(themeInfo.keys, ["shore"]);
-assert.equal(themeInfo.saved, "shore");
+// 主题只有「上岸」和「韩山师范学院」，旧院校主题值自动归一到上岸
+const themeInfo = await page3.evaluate(() => {
+  saveS({ theme: "nju" }); const invalid = S().theme;
+  saveS({ theme: "hstc" }); const saved = S().theme; const th = theme(); const grid = themeGrid();
+  saveS({ theme: "shore" });
+  return { keys: Object.keys(THEMES), invalid, saved, cur: tk(), t1: th.t1, motto: th.motto, en: th.en, grid };
+});
+assert.deepEqual(themeInfo.keys, ["shore", "hstc"]);
+assert.equal(themeInfo.invalid, "shore");
+assert.equal(themeInfo.saved, "hstc");
 assert.equal(themeInfo.cur, "shore");
-assert.equal((themeInfo.grid.match(/theme-card/g) || []).length, 1);
-assert.ok(themeInfo.grid.includes("上岸") && !themeInfo.grid.includes("大学"));
+assert.equal(themeInfo.t1, "#0f6f9c");
+assert.equal(themeInfo.motto, "勤教力学 为人师表");
+assert.equal(themeInfo.en, "HANSHAN NORMAL UNIVERSITY");
+assert.equal((themeInfo.grid.match(/theme-card/g) || []).length, 2);
+assert.ok(themeInfo.grid.includes("上岸") && themeInfo.grid.includes("韩山师范学院") && themeInfo.grid.includes("勤教力学 为人师表"));
+assert.ok(!themeInfo.grid.includes("南京大学"));
 
 assert.deepEqual(errors, []);
 assert.deepEqual(errors3, []);

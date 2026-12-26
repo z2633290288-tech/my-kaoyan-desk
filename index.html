@@ -2161,7 +2161,7 @@ const DB = (() => {
 /* ====================== 设置 ====================== */
 const DEFAULT_SETTINGS = { id: "settings", mode: "kaoyan", examDate: "2027-12-25", startDate: today(), targets: { math: 120, eng: 70, pol: 70, cs: 120 }, theme: "shore", school: "", major: "计算机科学与技术（11408）", dailyGoalMin: 480, favSubj: "math", dark: false, homeView: "home", fontScale: 1 };
 function S() { const s = DB.get("meta", "settings"); if (s) { s.targets ||= { ...DEFAULT_SETTINGS.targets }; return s; } return { ...DEFAULT_SETTINGS, targets: { ...DEFAULT_SETTINGS.targets } }; }
-function saveS(patch) { const s = { ...S(), ...patch }; if (s.theme !== "shore") s.theme = "shore"; DB.put("meta", s); }
+function saveS(patch) { const s = { ...S(), ...patch }; if (!THEMES[s.theme]) s.theme = "shore"; DB.put("meta", s); }
 /* ====================== 考试模式数据隔离 ======================
    除全局集合（meta / examConfigs / electronicLessons）外，所有学习记录都带 _mode，
    底层按 "模式:记录ID" 存储，避免同一 ID（知识点进度、知识树、日期快照等）在两个模式互相覆盖。
@@ -2532,10 +2532,11 @@ function toast(msg) { const t = $("#toast"); t.innerHTML = '<div class="toast" r
 /* ====================== 主题（校徽色） ====================== */
 const THEMES = {
   shore: { name: "上岸", short: "岸", t1: "#0f5e6b", t2: "#07343c", t3: "#f6bd68", motto: "乘风破浪 终会上岸", en: "ASHORE · 11408" },
+  hstc:  { name: "韩山师范学院", short: "韩师", t1: "#0f6f9c", t2: "#073b55", t3: "#f3c663", motto: "勤教力学 为人师表", en: "HANSHAN NORMAL UNIVERSITY" },
 };
 const THEME_KEYS = Object.keys(THEMES);
 const PHOTO_DIR = "photos/";
-function tk() { return "shore"; }
+function tk() { return THEMES[S().theme] ? S().theme : "shore"; }
 function theme() { return THEMES[tk()]; }
 function photoCSS(k, n) { k = k || tk(); if (heroPhoto && isSafePhotoData(heroPhoto) && n === 1 && k === tk()) return "url('" + heroPhoto + "')"; return "linear-gradient(135deg, transparent 40%, #fff 100%)"; }
 function emblem(k) { k = k || tk(); const t = THEMES[k]; return '<span class="emblem"><span>' + esc(t.short) + "</span>" + (t.logo ? '<img data-fallback src="' + PHOTO_DIR + k + '-logo.png" alt="' + esc(t.name) + '校徽" style="position:absolute;inset:0;background:#fff">' : "") + "</span>"; }
@@ -2637,7 +2638,7 @@ function vHome() {
       '<div class="hero-motto">' + esc(th.motto) + "</div>" +
       '<div class="hero-count"><div class="lab">' + (s.examDate ? '距离 ' + esc(s.examDate.slice(0, 4)) + " " + esc(modeCfg().examName) + " · " + (+s.examDate.slice(5, 7)) + " 月 " + (+s.examDate.slice(8)) + ' 日' : esc(examYear) + " " + esc(modeCfg().examName) + " · 考试日期待官方公布") + '</div><div class="big num">' + (s.examDate ? left + "<small>天</small>" : '<span style="font-size:1.3rem">待公布</span>') + "</div></div>" +
       '<div><div class="row" style="justify-content:space-between;font-size:.84rem;margin-bottom:6px"><b>' + ph.name + '阶段<span class="ph-goal"> · ' + esc(ph.goal) + '</span></b><span class="num" style="opacity:.8">还剩 ' + Math.max(0, daysBetween(today(), ph.to)) + ' 天' + (s.examDate ? "" : ' <span class="chip" style="background:rgba(255,255,255,.2);color:inherit">内部规划参考</span>') + '</span></div><div class="phase-line"><i style="width:' + (phF * 100) + '%"></i></div></div>' +
-      (phaseNotice() ? '<div class="htag" style="align-self:flex-start;background:rgba(255,255,255,.22)">⏰ ' + phaseNotice().txt + "</div>" : "") + '<div class="hero-foot"><button class="htag" data-act="go" data-v="plan">看规划</button><button class="htag" data-act="quote">今日一句</button>' + "</div>" +
+      (phaseNotice() ? '<div class="htag" style="align-self:flex-start;background:rgba(255,255,255,.22)">⏰ ' + phaseNotice().txt + "</div>" : "") + '<div class="hero-foot"><button class="htag solid" data-act="themeSheet">换主题</button><button class="htag" data-act="go" data-v="plan">看规划</button><button class="htag" data-act="quote">今日一句</button>' + "</div>" +
     "</section>" +
     '<div class="rightcol">' + greeting() + '<section class="tiles">' +
       tile("focus", "pri", "focus", running ? "专注中" : "开始专注", (tMin / 60).toFixed(1) + "<small>小时</small>", "今日目标 " + (goal / 60).toFixed(0) + " 小时 · " + pomos + " 个番茄", '<div class="minibar"><i style="width:' + clamp(tMin / goal, 0, 1) * 100 + '%"></i></div>', running ? "回到计时" : "开始") +
@@ -5715,7 +5716,7 @@ function vExamMode() {
 function vSetup() {
   const s = S();
   return '<div class="page-head"><div><div class="eyebrow">SETTINGS · 设置</div><h1>设置与备份</h1><p class="muted small">请按实际情况设置考试日期和目标分。 · <a href="LICENSE" target="_blank" rel="noopener">MIT 许可</a> · <a href="THIRD_PARTY_NOTICES.txt" target="_blank" rel="noopener">第三方声明</a></p><div class="small muted">应用版本 ' + APP_VERSION + ' · 数据版本 ' + DATA_SCHEMA_VERSION + '</div></div></div>' +
-  '<div class="card"><div class="card-head"><h2>主题</h2><span class="small muted">上岸主题 · 全站统一配色</span></div>' + themeGrid() + "</div>" +
+  '<div class="card"><div class="card-head"><h2>主题</h2><span class="small muted">上岸或韩山师范学院风格，全站配色跟着变</span></div>' + themeGrid() + "</div>" +
   homeCfgCard() +
   autoCardHTML() +
   '<div class="grid g2"><div class="card"><div class="card-head"><h2>考试与目标</h2></div><div class="form"><label class="f"><span>备考模式</span><select id="setMode">' + MODE_KEYS.map(k => '<option value="' + k + '"' + ((s.mode || "kaoyan") === k ? " selected" : "") + ">" + MODE_CFG[k].label + "</option>").join("") + '</select></label><p class="small muted" style="margin:0">切换模式会切换科目名称、知识库、默认考试日期和资料列表；已有学习记录不会删除。</p><div class="grid g2" style="gap:10px"><label class="f"><span>' + (modeIsZsb() ? "考试日期" : "初试日期") + '</span><input type="date" id="setExam" value="' + esc(s.examDate) + '"></label><label class="f"><span>开始备考日期</span><input type="date" id="setStart" value="' + esc(s.startDate) + '"></label></div>' +
@@ -5775,7 +5776,7 @@ let photoTarget = null;
 const photoInput = document.createElement("input"); photoInput.type = "file"; photoInput.accept = "image/*"; photoInput.hidden = true; document.body.appendChild(photoInput);
 photoInput.addEventListener("change", async () => {
   const f = photoInput.files && photoInput.files[0]; photoInput.value = "";
-  if (f && photoTarget === "bg") { try { const d = await compress(f, 1800); await DB.photoPut("theme-bg", d); saveS({ bgKey: "theme-bg" }); heroPhoto = d; toast("已设置首页背景"); render(); } catch (e) { toast("这张图片读不出来，换一张试试"); } return; }
+  if (f && photoTarget === "bg") { try { const d = await compress(f, 1800); await DB.photoPut("theme-bg", d); saveS({ bgKey: "theme-bg" }); heroPhoto = d; toast("已设置首页背景"); if (ui.sheet) openSheet(sheetHead("选择主题") + themeGrid()); render(); } catch (e) { toast("这张图片读不出来，换一张试试"); } return; }
   if (!f || !ui.draft) return;
   try { ui.draft.photo = await compress(f); ui.draft.photoDirty = true; } catch (e) { toast("这张图片读不出来，换一张试试"); return; }
   photoTarget === "exam" ? (syncExamDraft(), sheetExam()) : (syncDraft(), sheetMistake());
@@ -6564,9 +6565,10 @@ document.addEventListener("click", async e => {
       saveS({ mode, examDate: ex, startDate: st || today(), targets: tg, major, dailyGoalMin: clamp(+$("#setDaily").value || 480, 30, 900), favSubj: fav, dark, homeView, fontScale });
       applyMode(mode); applyTheme(); toast("已保存"); render(); break;
     }
-    case "setTheme": saveS({ theme: "shore" }); applyTheme(); toast("当前已是「上岸」主题"); render(); break;
+    case "themeSheet": openSheet(sheetHead("选择主题") + themeGrid()); break;
+    case "setTheme": if (!THEMES[el.dataset.k]) break; saveS({ theme: el.dataset.k }); applyTheme(); toast("已切换为「" + THEMES[el.dataset.k].name + "」主题"); if (ui.sheet) openSheet(sheetHead("选择主题") + themeGrid()); render(); break;
     case "pickBg": ui.draft = ui.draft || {}; photoTarget = "bg"; photoInput.removeAttribute("capture"); photoInput.click(); break;
-    case "clearBg": saveS({ bgKey: "" }); heroPhoto = null; toast("已去掉背景照片"); render(); break;
+    case "clearBg": saveS({ bgKey: "" }); heroPhoto = null; toast("已去掉背景照片"); if (ui.sheet) openSheet(sheetHead("选择主题") + themeGrid()); render(); break;
     case "quick": openSheet(sheetHead("快速记录") + '<div class="quick"><button data-act="newMistake"><b>拍错题</b><span class="small muted">拍照、选知识点和错因</span></button><button data-act="qTimer"><b>开始计时</b><span class="small muted">选科目一键开始</span></button><button data-act="qExam"><b>记一套真题</b><span class="small muted">得分、用时、照片</span></button><button data-act="go" data-v="mistakes"><b>看错题本</b><span class="small muted">按科目和错因筛选</span></button></div>'); break;
     case "qTimer": closeSheet(); go("focus"); break;
     case "qExam": closeSheet(); ui.draft = { subj: ui.examSubj, year: "" }; photoTarget = "exam"; ui.view = "exams"; render(); sheetExam(); break;
@@ -6968,7 +6970,7 @@ document.addEventListener("visibilitychange", () => { if (!document.hidden && !u
   try { dataMigrated = migrateData(); } catch (e) {}
   try { ensureExamConfigs(); } catch (e) {}
   applyMode(S().mode);
-  if (S().theme !== "shore") saveS({});
+  if (!THEMES[S().theme]) saveS({ theme: "shore" });
   ensureModeDefaults();
   try { ensureElectronicLessons(); } catch (e) {}
   try { ensureQuestionReviewPlans(); } catch (e) {}
