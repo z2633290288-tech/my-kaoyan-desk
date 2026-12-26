@@ -1,5 +1,6 @@
 /target/
 /web/
 /icons/
-/gen/
+/gen/*
+!/gen/android/
 !tauri.conf.json

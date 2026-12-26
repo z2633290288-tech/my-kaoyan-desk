@@ -3,6 +3,7 @@
 *.local.*
 *.pem
 *.key
+*.jks
 *.json
 !manifest.json
 !manifest-kaoyan.json
