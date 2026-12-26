@@ -2946,11 +2946,9 @@ function vMore() {
     ["学习", [
       ["kb", "知识库", "快速标记知识点状态"],
       ["electronic", "电子技术基础", "课程、题库、练习与模考"],
-      ["qbank", "题库", "四科题库、刷题、错题统计"],
       ["materials", "资料与笔记", "资料、笔记与关联"]
     ]],
     ["复习与计划", [
-      ["plan", "计划与任务", "今日、本周、每日计划和智能调整"],
       ["report", "报告", "日、周、月学习和阶段总结"],
       ["stats", "统计", "专注统计与学习分析"],
       ["exams", "套卷", "真题和模拟题成绩曲线"]
@@ -2963,7 +2961,7 @@ function vMore() {
       ["setup", "设置", "备份、恢复和系统设置"]
     ]]
   ];
-  return '<div class="page-head"><div><div class="eyebrow">More</div><h1>更多</h1><p class="small muted">入口按类别收拢，点击分组展开；原有功能全部保留。</p></div></div>' +
+  return '<div class="page-head"><div><div class="eyebrow">More</div><h1>更多</h1><p class="small muted">顶部导航已有的一级入口不在这里重复列出；点击分组可收起或展开。</p></div></div>' +
     groups.map(([name, items]) => '<details class="fold" open><summary><b>' + name + '</b> <span class="small muted">' + items.length + ' 个入口</span></summary><div class="more-grid">' + items.map(([k, n, d]) => '<button data-act="go" data-v="' + k + '"><b>' + n + '</b><span class="small muted">' + d + "</span></button>").join("") + "</div></details>").join("");
 }
 
