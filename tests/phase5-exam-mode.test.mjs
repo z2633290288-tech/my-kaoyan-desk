@@ -63,7 +63,7 @@ assert.match(zsb.policy, /2028/);
 assert.equal(zsb.total, 500);
 assert.deepEqual(zsb.subjects.map(x => x[0]), ["政治理论", "英语", "高等数学", "电子技术基础"]);
 assert.deepEqual(zsb.subjNames, ["高等数学", "英语", "政治理论", "电子技术基础"]);
-assert.deepEqual(zsb.counts, [1, 1, 1, 1]);
+assert.deepEqual(zsb.counts, [0, 0, 0, 0]); // 数据按考试模式隔离：考研模式创建的题目/卡片/任务/时长不会出现在专升本模式
 
 await page.evaluate(() => { ui.view = "home"; render(); });
 const homeText = await page.locator("#main").textContent();

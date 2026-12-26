@@ -36,6 +36,7 @@ node tests/phase5-v15-5-2-1-time.test.mjs
 node tests/phase5-v16-2-navigation.test.mjs
 node tests/phase6-v16-3-simplification.test.mjs
 node tests/phase6-v16-4-final-regression.test.mjs
+node tests/phase6-mode-isolation.test.mjs
 node tests/phase5-cards.test.mjs
 node tests/phase5-acceptance.test.mjs
 node tests/phase5-study-plans.test.mjs
@@ -114,8 +115,9 @@ node tests/phase5-electronic-sequential-lessons.test.mjs
 - `phase5-electronic-digital-lessons.test.mjs`：数字/模拟信号、进制转换、二进制加减、原码反码补码、逻辑门真值表、逻辑代数定律、化简、卡诺图和表达式电路转换。
 - `phase5-electronic-combinational-lessons.test.mjs`：组合逻辑特点与设计、分析、编码器、优先编码器、3线-8线译码器、七段译码器、4/8选1选择器、数据分配器和用选择器实现函数。
 - `phase5-electronic-sequential-lessons.test.mjs`：时序逻辑基础、RS/D/JK/T触发器、寄存器、移位寄存器、二进制/异步/同步/十进制/模N计数器和计数时序图。
+- `phase6-mode-isolation.test.mjs`：考研与专升本数据隔离（同为 math/cs 的记录分别统计与保存、相同 ID 进度/资料/快照互不覆盖、知识树/目标/笔记/计划独立、刷新与切模式保持、备份恢复两模式隔离、旧版无模式标记数据升级）。
 - Rust 后端参数校验和 SQLite 读写测试在 `src-tauri/main.rs` 的 `#[cfg(test)]` 模块中；`verify.yml` 会安装 Linux Tauri 依赖并运行 `cargo test --locked --manifest-path src-tauri/Cargo.toml`。
 
 这两个 Playwright 测试会启动本机临时 HTTP 服务，不会修改项目数据文件；桌面桥接测试会先生成被 `.gitignore` 忽略的 `src-tauri/web/`。
 
-GitHub Actions 的 `verify.yml` 会安装 `playwright` 包并使用系统 Chrome（`PLAYWRIGHT_CHANNEL=chrome`）运行全部五十一套测试，避免在 CI 中额外下载 Chromium。
+GitHub Actions 的 `verify.yml` 会安装 `playwright` 包并使用系统 Chrome（`PLAYWRIGHT_CHANNEL=chrome`）运行全部五十二套测试，避免在 CI 中额外下载 Chromium。

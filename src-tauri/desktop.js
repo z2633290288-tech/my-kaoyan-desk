@@ -100,6 +100,15 @@ const DB = (() => {
       const x = mem[col][obj.id];
       if (!x || (obj.updatedAt || 0) > (x.updatedAt || 0)) return putRecord(col, obj);
     },
+    putRaw(col, obj) {
+      if (!Object.hasOwn(mem, col) || !obj || !obj.id) throw new Error("无效记录");
+      return putRecord(col, obj);
+    },
+    removeRaw(col, id) {
+      if (!Object.hasOwn(mem, col)) return Promise.resolve();
+      delete mem[col][id]; delete committed[col][id]; delete versions[col][id];
+      return enqueue(() => call("delete_item", { bucket: "docs", id: col + "/" + id }));
+    },
     async flush() {
       await writeChain;
       if (writeError) { const err = writeError; writeError = null; throw err; }
