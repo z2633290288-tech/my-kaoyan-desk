@@ -4,12 +4,12 @@
 
 | 位置 | 字段 | 当前值 |
 |---|---|---|
-| `package.json` | `version` | `1.6.15` |
-| `package-lock.json` | 根包 `version` | `1.6.15` |
-| `src-tauri/tauri.conf.json` | `version`（安装包版本） | `1.6.15` |
-| `src-tauri/Cargo.toml` / `Cargo.lock` | `kaoyan-desk` 包版本 | `1.6.15` |
-| `index.html` | `APP_VERSION`（设置页显示） | `1.6.15` |
-| `README.md` | `版本记录` 最新条目 | `V1.6.15` |
+| `package.json` | `version` | `1.6.17` |
+| `package-lock.json` | 根包 `version` | `1.6.17` |
+| `src-tauri/tauri.conf.json` | `version`（安装包版本） | `1.6.17` |
+| `src-tauri/Cargo.toml` / `Cargo.lock` | `kaoyan-desk` 包版本 | `1.6.17` |
+| `index.html` | `APP_VERSION`（设置页显示） | `1.6.17` |
+| `README.md` | `版本记录` 最新条目 | `V1.6.17` |
 
 ## 与数据结构版本的区别
 
@@ -21,4 +21,4 @@
 1. 同步修改上表 6 处版本号（含 `Cargo.lock` 中 `kaoyan-desk` 包版本，避免 `--locked` 构建失败）。
 2. 在 `README.md` 的「版本记录」增加一条，并在 `docs/` 写明本版改动。
 3. 运行 `node scripts/generate-zsb-demo.mjs` 重新生成演示测试数据（若课程树、题型或校验规则有变化）。
-4. 重新构建 Windows 安装包；产物文件名会带新版本号（如 `Kaoyan Desk_1.6.15_x64-setup.exe`）。
+4. 重新构建 Windows 安装包；产物文件名会带新版本号（如 `Kaoyan Desk_1.6.17_x64-setup.exe`）。

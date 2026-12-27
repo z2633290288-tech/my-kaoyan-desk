@@ -4,12 +4,15 @@ use serde_json::Value;
 use std::{path::Path, sync::Mutex};
 use tauri::{Manager, State};
 
+mod lan;
+
 struct Store(Mutex<Connection>);
 type Reply<T> = Result<T, String>;
 
-const DOC_COLLECTIONS: [&str; 21] = [
+const DOC_COLLECTIONS: [&str; 23] = [
     "progress", "customKp", "mistakes", "exams", "sessions", "materials", "schools", "todos",
     "meta", "mentor", "questions", "quiz", "qWrong", "cards", "cardReviewLogs", "studyPlans", "studyGoals", "examConfigs", "knowledgeTrees", "knowledgeVersions", "electronicLessons",
+    "weakSnapshots", "planAdjustments",
 ];
 const MAX_ID_CHARS: usize = 128;
 const MAX_RECORD_ITEM_BYTES: usize = 2 * 1024 * 1024;
@@ -342,9 +345,24 @@ pub fn run() {
             let dir = app.path().app_data_dir()?;
             std::fs::create_dir_all(&dir)?;
             app.manage(Store(Mutex::new(open_db(&dir.join("study.sqlite3"))?)));
+            app.manage(lan::LanState::new());
             Ok(())
         })
-        .invoke_handler(tauri::generate_handler![write_item,delete_item,import_items,list_items,read_photo,clear_photos,export_file])
+        .invoke_handler(tauri::generate_handler![
+            write_item,
+            delete_item,
+            import_items,
+            list_items,
+            read_photo,
+            clear_photos,
+            export_file,
+            lan::lan_start,
+            lan::lan_stop,
+            lan::lan_host_poll,
+            lan::lan_host_reply,
+            lan::lan_discover,
+            lan::lan_post
+        ])
         .run(tauri::generate_context!())
         .expect("Unable to launch Kaoyan Desk");
 }
