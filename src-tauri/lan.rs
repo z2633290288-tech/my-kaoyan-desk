@@ -48,6 +48,7 @@ pub struct LanState {
     current_port: Arc<AtomicU16>,
     pending: Arc<Mutex<Option<LanPending>>>,
     grants: Arc<Mutex<HashMap<String, LanGrant>>>,
+    wake: Arc<AtomicBool>,
     udp_started: Mutex<bool>,
     server: Mutex<Option<LanServer>>,
 }
@@ -59,6 +60,7 @@ impl LanState {
             current_port: Arc::new(AtomicU16::new(0)),
             pending: Arc::new(Mutex::new(None)),
             grants: Arc::new(Mutex::new(HashMap::new())),
+            wake: Arc::new(AtomicBool::new(false)),
             udp_started: Mutex::new(false),
             server: Mutex::new(None),
         }
@@ -71,6 +73,7 @@ struct Shared {
     identity: Arc<Mutex<(String, String)>>,
     pending: Arc<Mutex<Option<LanPending>>>,
     grants: Arc<Mutex<HashMap<String, LanGrant>>>,
+    wake: Arc<AtomicBool>,
 }
 
 fn random_token() -> String {
@@ -198,7 +201,7 @@ fn err_json(stream: &mut TcpStream, status: u16, msg: &str) {
 }
 
 fn lan_path_ok(path: &str) -> bool {
-    matches!(path, "/sync" | "/photos" | "/fetch_photos")
+    matches!(path, "/sync" | "/photos" | "/fetch_photos" | "/nudge")
 }
 
 fn http_post_impl(
@@ -593,7 +596,11 @@ fn handle_connection(mut stream: TcpStream, shared: Shared) {
         ("POST", "/sync") => handle_sync(&mut stream, &shared, body),
         ("POST", "/fetch_photos") => handle_fetch_photos(&mut stream, &shared, body),
         ("POST", "/photos") => handle_upload_photos(&mut stream, &shared, body),
-        (_, "/sync") | (_, "/fetch_photos") | (_, "/photos") => {
+        ("POST", "/nudge") => {
+            shared.wake.store(true, Ordering::SeqCst);
+            let _ = write_json(&mut stream, 200, &json!({ "ok": true }));
+        }
+        (_, "/sync") | (_, "/fetch_photos") | (_, "/photos") | (_, "/nudge") => {
             err_json(&mut stream, 405, "请求方式不对")
         }
         _ => err_json(&mut stream, 404, "接口不存在"),
@@ -668,6 +675,7 @@ fn spawn_server(app: AppHandle, state: &LanState) -> Result<u16, String> {
         identity: state.identity.clone(),
         pending: state.pending.clone(),
         grants: state.grants.clone(),
+        wake: state.wake.clone(),
     };
     state.current_port.store(port, Ordering::SeqCst);
     let running_thread = running.clone();
@@ -825,6 +833,7 @@ pub fn lan_stop(state: State<'_, LanState>) -> Reply<()> {
     if let Ok(mut grants) = state.grants.lock() {
         grants.clear();
     }
+    state.wake.store(false, Ordering::SeqCst);
     let mut guard = state.server.lock().map_err(|_| "局域网服务状态异常")?;
     if let Some(server) = guard.take() {
         server.running.store(false, Ordering::SeqCst);
@@ -888,6 +897,33 @@ pub async fn lan_post(ip: String, port: u16, path: String, body: String) -> Repl
         .map_err(|e| e.to_string())?
 }
 
+#[tauri::command]
+pub fn lan_wake_take(state: State<'_, LanState>) -> bool {
+    state.wake.swap(false, Ordering::SeqCst)
+}
+
+fn list_photo_ids(db: &Connection) -> Reply<Vec<String>> {
+    let mut stmt = db
+        .prepare("SELECT id FROM items WHERE bucket='photos'")
+        .map_err(|e| e.to_string())?;
+    let rows = stmt
+        .query_map([], |row| row.get::<_, String>(0))
+        .map_err(|e| e.to_string())?;
+    let mut out = Vec::new();
+    for id in rows.flatten() {
+        if id != "theme-bg" && valid_record_id(&id) {
+            out.push(id);
+        }
+    }
+    Ok(out)
+}
+
+#[tauri::command]
+pub fn lan_photo_ids(state: State<'_, Store>) -> Reply<Vec<String>> {
+    let db = state.0.lock().map_err(|_| "Database busy")?;
+    list_photo_ids(&db)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -900,7 +936,7 @@ mod tests {
         let head = String::from_utf8_lossy(&raw[..head_end]).to_string();
         assert_eq!(header_value(&head, "content-length"), Some("5"));
         assert_eq!(header_value(&head, "host"), Some("127.0.0.1"));
-        assert!(lan_path_ok("/sync") && lan_path_ok("/photos") && lan_path_ok("/fetch_photos"));
+        assert!(lan_path_ok("/sync") && lan_path_ok("/photos") && lan_path_ok("/fetch_photos") && lan_path_ok("/nudge"));
         assert!(!lan_path_ok("/other"));
         let _ = Cursor::new(raw);
     }
@@ -968,6 +1004,25 @@ mod tests {
                 && p.get("port").and_then(Value::as_u64) == Some(52123)
         });
         assert!(found, "discovered: {raw}");
+    }
+
+    #[test]
+    fn lists_photo_ids_without_theme_background() {
+        let path = std::env::temp_dir().join(format!(
+            "kaoyan-lan-photo-ids-{}.sqlite",
+            std::process::id()
+        ));
+        let db = crate::open_db(&path).unwrap();
+        let png = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAusB9Wl2nQAAAABJRU5ErkJggg==";
+        for id in ["p1", "p2", "theme-bg"] {
+            store(&db, "photos", id, &json!({"id": id, "data": png}).to_string()).unwrap();
+        }
+        let mut ids = list_photo_ids(&db).unwrap();
+        ids.sort();
+        assert_eq!(ids, vec!["p1".to_string(), "p2".to_string()]);
+        assert!(valid_record_id("p1"));
+        drop(db);
+        std::fs::remove_file(path).unwrap();
     }
 
     #[test]

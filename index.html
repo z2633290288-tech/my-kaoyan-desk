@@ -726,7 +726,7 @@ const MAX_IMPORT_CHARS = 256 * 1024 * 1024;
 const MAX_RECORD_CHARS = 1024 * 1024;
 const MAX_IMPORT_RECORDS = 50000;
 const MAX_IMPORT_PHOTOS = 5000;
-const APP_VERSION = "1.6.17";
+const APP_VERSION = "1.6.18";
 const DATA_SCHEMA_VERSION = 17;
 const SAFE_RECORD_ID = /^[^\u0000-\u001F\u007F\\<>"'&]{1,128}$/u;
 const FORBIDDEN_KEYS = new Set(["__proto__", "prototype", "constructor", "then"]);
@@ -5643,7 +5643,7 @@ function vSetup() {
     '<hr style="border:0;border-top:1px dashed var(--line);width:100%"><div class="row"><button class="btn" data-act="storageReport">检查存储占用</button><button class="btn danger" data-act="askClear">清除全部数据</button></div>' +
     (ui.confirm === "clear" ? '<div class="note-banner"><b class="warn">确定清除全部数据？</b> 这一步无法撤销，建议先导出备份。<div class="row" style="margin-top:8px"><button class="btn danger" data-act="doClear">确定清除</button><button class="btn" data-act="cancelConfirm">取消</button></div></div>' : "") +
     '<div id="exportBox"></div></div></div>' + lanCardHTML() + syncCardHTML() +
-  '<div class="card"><div class="card-head"><h2>在手机和 iPad 上使用</h2></div><ol class="small" style="margin:0;padding-left:1.2em;display:grid;gap:6px"><li>用手机打开这个页面的链接。iPhone / iPad 建议用 Safari，安卓用 Chrome。</li><li>以后放到自己的网址后，可以点“分享 → 添加到主屏幕”，像 App 一样打开。</li><li>在上面的“多端同步”里登录同一个账号，各台设备的数据会自动合并。安卓 / Windows 安装版还可以用上方的“局域网互传（同一 Wi-Fi）”：两台设备配对一次就能直接互传，不需要账号和网络。</li><li>没设置同步时，每台设备的数据是分开的，可以用导出 / 导入搬过去。</li></ol></div>' +
+  '<div class="card"><div class="card-head"><h2>在手机和 iPad 上使用</h2></div><ol class="small" style="margin:0;padding-left:1.2em;display:grid;gap:6px"><li>用手机打开这个页面的链接。iPhone / iPad 建议用 Safari，安卓用 Chrome。</li><li>以后放到自己的网址后，可以点“分享 → 添加到主屏幕”，像 App 一样打开。</li><li>在上面的“多端同步”里登录同一个账号，各台设备的数据会自动合并。安卓 / Windows 安装版还可以用上方的“局域网互传（同一 Wi-Fi）”：配对一次后，两台都打开应用并连同一 Wi-Fi 会自动同步，不需要账号和网络，也不用每次进设置页。</li><li>没设置同步时，每台设备的数据是分开的，可以用导出 / 导入搬过去。</li></ol></div>' +
   '<div class="card"><div class="card-head"><h2>AI 辅助（预留）</h2><span class="small muted">默认关闭</span></div><p class="small muted" style="margin:0">当前版本不调用外部 AI 服务，也不会上传学习记录、错题、笔记或图片。后续接入时必须由用户显式同意并单独配置；本机分析、复习和统计功能不依赖 AI。</p></div>';
 }
 
@@ -6029,21 +6029,26 @@ function scrubLegacySyncSecrets() {
 const LAN = (() => {
   const canNative = () => !!(window.__TAURI__ && window.__TAURI__.core && typeof window.__TAURI__.core.invoke === "function");
   const call = (cmd, args) => window.__TAURI__.core.invoke(cmd, args || {});
+  const AUTO_FALLBACK_MS = 20000;
+  const DIRTY_DELAY_MS = 2500;
   let active = false, starting = false, busy = false, scanning = false, accepting = false;
-  let pollTimer = null, scanTimer = null;
+  let manual = false, paused = false;
+  let pollTimer = null, scanTimer = null, autoTimer = null;
   let peers = [], lastErr = "";
   let pending = null, pendingSheet = false;
   let statusText = "";
-  let hooked = false;
+  let hooked = false, lifecycleHooked = false, writeHooked = false;
+  let dirtySince = 0, lastAutoCheck = 0, lastNudgeAt = 0, forceAuto = true, autoChecking = false, nudging = false;
 
   function defaultName() { const ua = navigator.userAgent || ""; if (/Mobile/i.test(ua)) return "手机"; if (/Android|iPad|Tablet/i.test(ua)) return "平板"; return "电脑"; }
   function readCfg() {
     let c = DB.get("meta", "lanCfg");
-    if (!c) c = { id: "lanCfg", deviceId: "lan-" + uid(), deviceName: defaultName(), paired: [], conflicts: [] };
+    if (!c) c = { id: "lanCfg", deviceId: "lan-" + uid(), deviceName: defaultName(), paired: [], conflicts: [], autoSync: true };
     if (typeof c.deviceId !== "string" || !c.deviceId) c.deviceId = "lan-" + uid();
     if (typeof c.deviceName !== "string" || !c.deviceName.trim()) c.deviceName = defaultName();
     if (!Array.isArray(c.paired)) c.paired = [];
     if (!Array.isArray(c.conflicts)) c.conflicts = [];
+    if (typeof c.autoSync !== "boolean") c.autoSync = true;
     return c;
   }
   function saveCfg(patch) { const next = { ...readCfg(), ...patch, id: "lanCfg" }; DB.put("meta", next); return next; }
@@ -6059,14 +6064,32 @@ const LAN = (() => {
     for (const col of DB.cols) docs[col] = DB.rawAll(col).filter(o => backupAllowed(col, o));
     return docs;
   }
-  async function snapshot() {
-    const photos = await DB.photoAll();
-    const photoIds = [], seen = new Set();
-    for (const p of photos) {
-      if (!p || p.id === "theme-bg" || seen.has(p.id) || !isSafeRecordId(p.id)) continue;
-      seen.add(p.id); photoIds.push(p.id);
+  async function photoIdList() {
+    const ids = await call("lan_photo_ids", {});
+    const out = [], seen = new Set();
+    for (const id of Array.isArray(ids) ? ids : []) {
+      if (typeof id !== "string" || id === "theme-bg" || seen.has(id) || !isSafeRecordId(id)) continue;
+      seen.add(id); out.push(id);
     }
-    return { docs: snapshotDocs(), photoIds };
+    return out;
+  }
+  async function snapshot() { return { docs: snapshotDocs(), photoIds: await photoIdList() }; }
+  function autoConfigured() { const c = readCfg(); return c.autoSync !== false && c.paired.length > 0; }
+  function wantAuto() { return canNative() && autoConfigured() && !paused && !document.hidden; }
+  function canAutoRender() {
+    if (ui.sheet) return false;
+    const ae = document.activeElement;
+    if (ae && (/^(INPUT|TEXTAREA|SELECT)$/.test(ae.tagName) || ae.isContentEditable)) return false;
+    return true;
+  }
+  function markDirty() { if (!canNative()) return; dirtySince = Date.now(); }
+  function hookWrites() {
+    if (writeHooked || !canNative()) return;
+    writeHooked = true;
+    const put0 = DB.put, del0 = DB.del, photoPut0 = DB.photoPut;
+    DB.put = function (col, obj) { const r = put0.apply(this, arguments); try { if (backupAllowed(col, obj)) markDirty(); } catch (e) {} return r; };
+    DB.del = function (col) { const r = del0.apply(this, arguments); try { markDirty(); } catch (e) {} return r; };
+    if (typeof photoPut0 === "function") DB.photoPut = function () { const r = photoPut0.apply(this, arguments); try { markDirty(); } catch (e) {} return r; };
   }
   function upsertPair(info) {
     const c = readCfg(); const list = c.paired.slice();
@@ -6127,14 +6150,21 @@ const LAN = (() => {
     if (!canNative()) return "仅安装版（安卓 / Windows）可用；浏览器网页版不能局域网互传。";
     if (busy) return statusText || "正在同步…";
     if (accepting) return "正在合并并回复对方…";
-    if (!active) return "点「查找附近设备」开始：两台设备都要打开本页面并连同一个 Wi-Fi。";
-    return statusText || "正在查找附近设备…首次同步需要在对方设备点「允许」，之后会自动记住配对。";
+    const c = readCfg();
+    if (active) {
+      if (statusText) return statusText;
+      if (c.autoSync !== false && c.paired.length) return "自动同步已开启：两台设备都打开应用并连同一 Wi-Fi 时会自动合并，不用进设置页；也可以点对方的「同步」立即合并。";
+      return "正在查找附近设备…首次同步需要在对方设备点「允许」，之后会自动记住配对。";
+    }
+    if (c.autoSync !== false && c.paired.length) return paused ? "已停止查找和自动同步：点「重新查找」或下次打开应用后恢复。" : "自动同步已开启，切回或打开应用后会自动连接已配对设备。";
+    if (c.paired.length) return "自动同步已关闭：两台都点「查找附近设备」后可手动同步。";
+    return "点「查找附近设备」开始：两台设备都要打开本页面并连同一个 Wi-Fi；配对一次后以后会自动同步。";
   }
   function lanListHTML() {
     const c = readCfg();
     const pairedIds = new Set(c.paired.map(p => p.id));
     let html = '<div class="small muted" style="margin:4px 0 2px">' + esc(statusLine()) + "</div>";
-    if (active && lastErr) html += '<div class="small warn" style="margin:0 0 4px">' + esc(lastErr) + "</div>";
+    if (lastErr) html += '<div class="small warn" style="margin:0 0 4px">' + esc(lastErr) + "</div>";
     if (active) {
       if (peers.length) {
         html += peers.map(p => {
@@ -6142,12 +6172,12 @@ const LAN = (() => {
           return '<div class="li"><div class="grow"><div class="t">' + esc(p.name || "未命名设备") + ' <span class="pill ' + (paired ? "s3" : "s1") + '">' + (paired ? "已配对" : "未配对") + '</span></div><div class="small muted">' + esc(p.ip) + ":" + esc(String(p.port)) + '</div></div><button class="btn pri sm" data-act="lanSync" data-id="' + esc(p.id) + '"' + (busy || accepting ? " disabled" : "") + ">" + (busy ? "同步中…" : "同步") + "</button></div>";
         }).join("");
       } else {
-        html += '<div class="empty small">' + (scanning ? "正在搜索附近设备…" : "暂时没有发现附近设备。确认两台设备连同一个 Wi-Fi，且都停留在本页。") + "</div>";
+        html += '<div class="empty small">' + (scanning ? "正在搜索附近设备…" : "暂时没有发现附近设备。确认两台设备连同一个 Wi-Fi，且都已打开应用。") + "</div>";
       }
     }
     const offline = c.paired.filter(p => !active || !peers.some(x => x.id === p.id));
     if (offline.length) {
-      html += '<div class="small muted" style="margin-top:8px">已配对设备</div>' + offline.map(p => '<div class="li"><div class="grow"><div class="t">' + esc(p.name || "设备") + ' <span class="small muted">' + (active ? "未发现" : "未在查找") + '</span></div><div class="small muted">上次同步：' + esc(p.lastSyncAt ? new Date(p.lastSyncAt).toLocaleString("zh-CN", { hour12: false }) : "从未") + '</div></div><button class="btn sm" data-act="lanForget" data-id="' + esc(p.id) + '">忘记配对</button></div>').join("");
+      html += '<div class="small muted" style="margin-top:8px">已配对设备</div>' + offline.map(p => '<div class="li"><div class="grow"><div class="t">' + esc(p.name || "设备") + ' <span class="small muted">' + (active ? "未发现" : "未在线") + '</span></div><div class="small muted">上次同步：' + esc(p.lastSyncAt ? new Date(p.lastSyncAt).toLocaleString("zh-CN", { hour12: false }) : "从未") + '</div></div><button class="btn sm" data-act="lanForget" data-id="' + esc(p.id) + '">忘记配对</button></div>').join("");
     }
     if (c.conflicts.length) html += '<div class="row" style="margin-top:8px"><button class="btn sm" data-act="lanConflicts">查看冲突记录（' + c.conflicts.length + '）</button><button class="btn sm" data-act="lanConflictsClear">清除冲突记录</button></div>';
     return html;
@@ -6180,36 +6210,63 @@ const LAN = (() => {
       if (active) { peers = []; lastErr = "搜索失败：" + lanError(e, "请检查 Wi-Fi 是否已连接"); refresh(); }
     } finally { scanning = false; }
   }
-  async function start() {
-    if (!canNative()) { toast("局域网互传只支持安装版（安卓 / Windows）"); return; }
-    if (active) { await scan(); return; }
-    if (starting) return;
-    const name = takeName(true); if (!name) return;
-    starting = true; lastErr = ""; refresh();
+  function clearTimers() {
+    if (pollTimer) { clearInterval(pollTimer); pollTimer = null; }
+    if (scanTimer) { clearInterval(scanTimer); scanTimer = null; }
+    if (autoTimer) { clearInterval(autoTimer); autoTimer = null; }
+  }
+  async function startEngine(opts) {
+    if (!canNative()) return false;
+    if (active) return true;
+    if (starting) return false;
+    starting = true;
     try {
       const c = saveCfg({});
       await call("lan_start", { id: c.deviceId, name: c.deviceName });
-      active = true;
+      active = true; lastErr = ""; hookWrites();
       if (!pollTimer) pollTimer = setInterval(hostTick, 550);
       if (!scanTimer) scanTimer = setInterval(() => { if (active) scan(); }, 2800);
-      if (!hooked) { hooked = true; document.addEventListener("visibilitychange", () => { if (document.hidden && active) stop(); }); }
+      if (!autoTimer) autoTimer = setInterval(autoTick, 1500);
       refresh();
-      await scan();
+      scan();
+      return true;
     } catch (e) {
       active = false; lastErr = "无法开始查找：" + lanError(e, "请检查 Wi-Fi 与系统权限");
-      toast(lastErr);
+      if (opts && opts.loud) toast(lastErr);
       refresh();
+      return false;
     } finally { starting = false; }
   }
-  function stop() {
-    const wasActive = active; active = false; peers = []; lastErr = ""; statusText = "";
-    if (pollTimer) { clearInterval(pollTimer); pollTimer = null; }
-    if (scanTimer) { clearInterval(scanTimer); scanTimer = null; }
+  function stopEngine() {
+    const was = active;
+    active = false; peers = []; lastErr = ""; statusText = ""; dirtySince = 0;
+    clearTimers();
     const hadPending = !!pending; pending = null;
     const hadSheet = pendingSheet; pendingSheet = false;
-    if (canNative() && wasActive) call("lan_stop", {}).catch(() => {});
+    if (was && canNative()) call("lan_stop", {}).catch(() => {});
     if (hadSheet && ui.sheet) closeSheet();
-    if (wasActive || hadPending) refresh();
+    if (was || hadPending) refresh();
+  }
+  function ensureEngine() {
+    if (!canNative()) return;
+    if (document.hidden) { if (active) stopEngine(); return; }
+    if (manual || wantAuto()) { if (!active && !starting) startEngine({ loud: false }); }
+    else if (active) stopEngine();
+  }
+  async function start() {
+    if (!canNative()) { toast("局域网互传只支持安装版（安卓 / Windows）"); return; }
+    const name = takeName(true); if (!name) return;
+    paused = false; manual = true; lastErr = ""; forceAuto = true;
+    if (!active) { const ok = await startEngine({ loud: true }); if (!ok) return; }
+    refresh();
+    await scan();
+  }
+  function stopByUser() { paused = true; manual = false; stopEngine(); }
+  function setAuto(on) {
+    saveCfg({ autoSync: !!on });
+    paused = false; forceAuto = true; lastAutoCheck = 0;
+    ensureEngine();
+    refresh();
   }
   async function saveName() {
     const name = takeName(true); if (!name) return;
@@ -6237,6 +6294,7 @@ const LAN = (() => {
     accepting = true;
     const dev = req.device || {};
     const name = String(dev.name || (pair && pair.name) || "附近设备").slice(0, 24);
+    const firstPair = !pair;
     let res = null;
     try {
       res = mergeDocs(req.docs, pair);
@@ -6247,20 +6305,22 @@ const LAN = (() => {
       addConflicts(res.newConflicts);
       statusText = "正在准备回传数据…"; refresh();
       await call("lan_host_reply", { reqId: req.requestId, decision: JSON.stringify({ allow: true, docs: snap.docs, photoIds: snap.photoIds, secret }) });
-      toast("已与「" + name + "」同步" + (res.pulled ? "：收到 " + res.pulled + " 条记录" : "") + (res.conflicts ? "；发现 " + res.conflicts + " 条冲突，较早版本已保留" : ""));
+      lastAutoCheck = Date.now(); dirtySince = 0; forceAuto = false;
+      if (firstPair) toast("已与「" + name + "」配对并同步" + (res.pulled ? "：收到 " + res.pulled + " 条记录" : "") + (res.conflicts ? "；发现 " + res.conflicts + " 条冲突" : "") + "。以后两台都打开应用会自动同步");
+      else if (res.pulled || res.conflicts) toast("已与「" + name + "」同步" + (res.pulled ? "：收到 " + res.pulled + " 条记录" : "") + (res.conflicts ? "；" + res.conflicts + " 条冲突已保留" : ""));
       if (res.pulled) { try { applyTheme(); await loadHeroPhoto(); } catch (e) {} }
     } catch (e) {
       const msg = lanError(e, "未知错误");
       try { await call("lan_host_reply", { reqId: req.requestId, decision: JSON.stringify({ allow: false, error: "对方处理同步时出错：" + msg }) }); } catch (e2) {}
-      toast("同步失败：" + msg);
+      if (firstPair) toast("同步失败：" + msg); else lastErr = "自动同步失败：" + msg;
     } finally {
       accepting = false; pending = null; statusText = "";
       if (pendingSheet) { pendingSheet = false; if (ui.sheet) closeSheet(); }
-      if (res && (res.pulled || res.conflicts)) render(); else refresh();
+      if (res && (res.pulled || res.conflicts)) { if (!firstPair && !canAutoRender()) refresh(); else render(); }
+      else refresh();
     }
   }
   async function hostTick() {
-    if (ui.view !== "setup") { if (active) stop(); return; }
     if (!active || pending || accepting) return;
     let raw = null;
     try { raw = await call("lan_host_poll", {}); } catch (e) { return; }
@@ -6275,9 +6335,10 @@ const LAN = (() => {
     const name = esc(String(req.device.name || "附近设备").slice(0, 24));
     openSheet(sheetHead("局域网同步请求") + '<p class="small" style="margin:0 0 8px">「<b>' + name + '</b>」请求与这台设备同步学习记录和照片。</p><p class="small muted" style="margin:0">确认这是你自己的设备。允许后会互相合并较新的记录并记住这次配对；以后同一设备再同步不再询问。</p><div class="row" style="margin-top:12px"><button class="btn pri" data-act="lanAllow" style="flex:1">允许同步</button><button class="btn" data-act="lanDeny" style="flex:1">拒绝</button></div>');
   }
-  async function syncPeer(peer) {
+  async function syncPeer(peer, opts) {
+    const auto = !!(opts && opts.auto);
     if (busy || accepting) return;
-    if (!active) { await start(); if (!active) return; }
+    if (!active) return;
     if (!peer || peer.id === readCfg().deviceId) return;
     busy = true; lastErr = ""; statusText = "正在连接「" + (peer.name || "设备") + "」…"; refresh();
     let changed = false;
@@ -6339,31 +6400,93 @@ const LAN = (() => {
       }
       await flushBatch();
       statusText = "";
+      dirtySince = 0; lastAutoCheck = Date.now(); forceAuto = false; lastErr = "";
       const parts = [];
       if (res.pulled) parts.push("收到 " + res.pulled + " 条记录");
       if (gotPhotos) parts.push("照片 " + gotPhotos + " 张");
       if (sentPhotos) parts.push("发出照片 " + sentPhotos + " 张");
-      toast("与「" + remoteName + "」同步完成" + (parts.length ? "：" + parts.join("、") : "") + (res.conflicts ? "；" + res.conflicts + " 条冲突已保留" : ""));
+      if (res.conflicts) parts.push(res.conflicts + " 条冲突已保留");
+      if (auto) { if (parts.length) toast("已自动同步：与「" + remoteName + "」" + parts.join("、")); }
+      else toast("与「" + remoteName + "」同步完成" + (parts.length ? "：" + parts.join("、") : ""));
       if (changed) { try { applyTheme(); await loadHeroPhoto(); } catch (e) {} }
     } catch (e) {
       statusText = "";
-      toast(lanError(e, "同步失败") + (changed ? "（已合并部分记录，请再同步一次补齐）" : ""));
+      const msg = lanError(e, "同步失败");
+      if (auto) lastErr = "自动同步失败：" + msg;
+      else toast(msg + (changed ? "（已合并部分记录，请再同步一次补齐）" : ""));
     } finally {
       busy = false; statusText = "";
-      if (active) { if (changed) render(); else refresh(); }
+      if (active) { if (changed) { if (auto && !canAutoRender()) refresh(); else render(); } else refresh(); }
     }
   }
-  function forgetPair(id) { saveCfg({ paired: readCfg().paired.filter(p => p.id !== id) }); }
+  function maybeNudge() {
+    if (nudging || busy || accepting || !dirtySince) return;
+    if (Date.now() - dirtySince < DIRTY_DELAY_MS) return;
+    const c = readCfg();
+    if (c.autoSync === false || !c.paired.length) return;
+    const now = Date.now();
+    if (now - lastNudgeAt < 3000) return;
+    const targets = peers.filter(p => c.paired.some(x => x.id === p.id) && c.deviceId > p.id);
+    if (!targets.length) return;
+    lastNudgeAt = now; nudging = true;
+    Promise.all(targets.map(p => call("lan_post", { ip: p.ip, port: p.port, path: "/nudge", body: "{}" }).catch(() => {}))).finally(() => { nudging = false; });
+  }
+  async function autoMaybeSync() {
+    if (autoChecking || busy || accepting || pending || starting) return;
+    const c = readCfg();
+    if (c.autoSync === false || !c.paired.length) return;
+    if (!active || document.hidden) return;
+    autoChecking = true;
+    try {
+      let woken = false;
+      try { woken = await call("lan_wake_take", {}); } catch (e) {}
+      if (woken) forceAuto = true;
+      const now = Date.now();
+      const sinceAttempt = now - lastAutoCheck;
+      const dirtyDue = dirtySince && now - dirtySince >= DIRTY_DELAY_MS && sinceAttempt >= 3000;
+      const periodicDue = sinceAttempt >= AUTO_FALLBACK_MS;
+      if (!(forceAuto || dirtyDue || periodicDue)) return;
+      const candidates = peers.filter(p => c.paired.some(x => x.id === p.id && x.secret) && c.deviceId < p.id);
+      if (!candidates.length) return;
+      lastAutoCheck = now; forceAuto = false;
+      await syncPeer(candidates[0], { auto: true });
+    } finally { autoChecking = false; }
+  }
+  function autoTick() {
+    if (!active) return;
+    if (document.hidden) { stopEngine(); return; }
+    if (manual && ui.view !== "setup") manual = false;
+    if (!manual && !wantAuto()) { stopEngine(); return; }
+    maybeNudge();
+    autoMaybeSync();
+  }
+  function forgetPair(id) { saveCfg({ paired: readCfg().paired.filter(p => p.id !== id) }); ensureEngine(); refresh(); }
   function clearConflicts() { saveCfg({ conflicts: [] }); }
+  function boot() {
+    if (!canNative()) return;
+    hookWrites();
+    if (!lifecycleHooked) {
+      lifecycleHooked = true;
+      document.addEventListener("visibilitychange", () => {
+        if (document.hidden) { if (active) stopEngine(); }
+        else { forceAuto = true; lastAutoCheck = 0; ensureEngine(); }
+      });
+      window.addEventListener("online", () => { forceAuto = true; lastAutoCheck = 0; ensureEngine(); });
+      window.addEventListener("offline", () => { peers = []; refresh(); });
+    }
+    if (!document.hidden) { forceAuto = true; ensureEngine(); }
+  }
   window.__lanSheetClose = () => { if (pending) denyPending("对方取消了同步请求"); };
-  return { start, stop, saveName, refresh, syncPeer, takePending, acceptPending, denyPending, forgetPair, clearConflicts, cfg: () => readCfg(), listHTML: lanListHTML, peers: () => peers.slice(), conflicts: () => readCfg().conflicts, active: () => active };
+  return { boot, start, stopByUser, setAuto, saveName, refresh, syncPeer, takePending, acceptPending, denyPending, forgetPair, clearConflicts, cfg: () => readCfg(), listHTML: lanListHTML, peers: () => peers.slice(), conflicts: () => readCfg().conflicts, active: () => active };
 })();
+
 function lanCardHTML() {
   const c = LAN.cfg();
   const nativeOk = !!(window.__TAURI__ && window.__TAURI__.core && typeof window.__TAURI__.core.invoke === "function");
   return '<div class="card" id="lanCard"><div class="card-head"><h2>局域网互传（同一 Wi-Fi）</h2><span class="small muted">不用账号 · 不经过服务器</span></div><div class="form">' +
-    '<p class="small muted" style="margin:0">手机和平板连同一个 Wi-Fi（或手机热点），两台都打开本页面，点「查找附近设备」后选择对方。首次同步需要在对方设备点「允许」，之后自动记住配对，不用再输入密码或重新确认。只同步学习记录和照片，不传同步配置和配对信息；同一 Wi-Fi 下为明文传输，建议只在家庭网络或个人热点使用。</p>' +
+    '<p class="small muted" style="margin:0">手机和平板连同一个 Wi-Fi（或手机热点）。第一次配对：两台都点「查找附近设备」并选对方，在对方设备点一次「允许」。配对后开启自动同步：只要两台都打开应用并连同一个 Wi-Fi，就会自动合并记录和照片，不用再进设置页或点查找；也可以随时点对方的「同步」立即合并。只同步学习记录和照片，不传同步配置和配对信息；同一 Wi-Fi 下为明文传输，建议只在家庭网络或个人热点使用。</p>' +
     '<label class="f"><span>本机名称（对方会看到）</span><input id="lanName" maxlength="24" value="' + esc(c.deviceName || "") + '" placeholder="例如 我的手机"></label>' +
+    '<label class="row small" style="gap:8px;align-items:center;margin:2px 0"><input type="checkbox" id="lanAuto" data-act="lanAuto"' + (c.autoSync !== false ? " checked" : "") + (nativeOk ? "" : " disabled") + '> 自动同步（两台都打开应用并连同一 Wi-Fi 时自动合并，不用进设置页）</label>' +
     '<div class="row"><button class="btn pri" data-act="lanScan"' + (nativeOk ? "" : " disabled") + ">" + (LAN.active() ? "重新查找" : "查找附近设备") + '</button><button class="btn" id="lanStopBtn" data-act="lanStop" style="' + (LAN.active() ? "" : "display:none") + '">停止查找</button><button class="btn" data-act="lanNameSave">保存名称</button></div>' +
     '<div id="lanList">' + LAN.listHTML() + '</div>' +
     (/Android/i.test(navigator.userAgent || "") ? '<p class="small muted" style="margin:0">安卓 17 及以上首次打开时，系统可能询问「本地网络」权限，请选择允许；若之前拒绝，可在系统设置里为本应用开启。</p>' : "") +
@@ -6794,7 +6917,8 @@ document.addEventListener("click", async e => {
     case "syncConflictsClear": SYNC.clearConflicts(); closeSheet(); toast("已清除冲突记录"); render(); break;
     case "syncOff": SYNC.clearCred(); DB.put("meta", { id: "syncCfg" }); DB.put("meta", { id: "syncState" }); toast("已退出同步，本机数据保留"); render(); break;
     case "lanScan": await LAN.start(); break;
-    case "lanStop": LAN.stop(); toast("已停止查找附近设备"); break;
+    case "lanStop": LAN.stopByUser(); toast("已停止查找和自动同步；重新点查找或下次打开应用后恢复"); break;
+    case "lanAuto": LAN.setAuto(!!el.checked); render(); if (el.checked) toast("已开启自动同步：两台都打开应用并连同一 Wi-Fi 时会自动合并"); else toast("已关闭自动同步，可手动点查找后同步"); break;
     case "lanNameSave": await LAN.saveName(); break;
     case "lanSync": { const p = LAN.peers().find(x => x.id === id); if (!p) { toast("设备不在附近了，请重新查找"); break; } await LAN.syncPeer(p); break; }
     case "lanAllow": { const req = LAN.takePending(); if (req) await LAN.acceptPending(req); break; }
@@ -7184,6 +7308,7 @@ document.addEventListener("visibilitychange", () => { if (!document.hidden && !u
   try { if (navigator.storage && navigator.storage.persist) navigator.storage.persist(); } catch (e) {}
   let h = location.hash.slice(1); h = ALIAS[h] || h; const homeFallback = VIEW_KEYS.includes(S().homeView) ? S().homeView : "home"; ui.view = VIEW_KEYS.includes(h) || h === "more" ? h : homeFallback;
   render(); showQuote(); SYNC.start();
+  try { LAN.boot(); } catch (e) {}
   if (legacySyncScrubbed) toast("已清除旧版本明文保存的同步密码，请重新输入");
   if (dataMigrated) toast("数据已升级到版本 " + DATA_SCHEMA_VERSION + "，原有记录保留");
   try { const auto = autoRun(); if (auto.created) { render(); toast("已自动生成 " + auto.created + " 条待复习任务"); } } catch (e) {}
