@@ -361,7 +361,9 @@ pub fn run() {
             lan::lan_host_poll,
             lan::lan_host_reply,
             lan::lan_discover,
-            lan::lan_post
+            lan::lan_post,
+            lan::lan_wake_take,
+            lan::lan_photo_ids
         ])
         .run(tauri::generate_context!())
         .expect("Unable to launch Kaoyan Desk");

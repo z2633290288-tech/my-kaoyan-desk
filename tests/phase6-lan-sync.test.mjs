@@ -40,7 +40,7 @@ function withTimeout(promise, ms, message) {
 
 async function makeEndpoint(label) {
   const context = await browser.newContext();
-  const ep = { label, context, page: null, errors: [], basePort: portSeq++, ip: `192.168.1.${10 + endpoints.length}`, active: false, id: "", name: "", pending: null, grants: new Map() };
+  const ep = { label, context, page: null, errors: [], basePort: portSeq++, ip: `192.168.1.${10 + endpoints.length}`, active: false, id: "", name: "", pending: null, grants: new Map(), wake: false };
   endpoints.push(ep);
   await context.exposeBinding("__lanBus", async (_source, cmd, args) => {
     try { return await handleLan(ep, cmd, args || {}); }
@@ -74,7 +74,7 @@ async function handleLan(ep, cmd, args) {
       ep.active = true; ep.id = args.id; ep.name = args.name; ep.port = ep.basePort;
       return ep.port;
     case "lan_stop": {
-      ep.active = false; ep.grants.clear();
+      ep.active = false; ep.grants.clear(); ep.wake = false;
       if (ep.pending) {
         const p = ep.pending; ep.pending = null;
         p.resolve(JSON.stringify({ allow: false, error: "对方已停止查找设备" }));
@@ -98,6 +98,8 @@ async function handleLan(ep, cmd, args) {
       p.resolve(args.decision);
       return null;
     }
+    case "lan_wake_take": { const woken = ep.wake; ep.wake = false; return woken; }
+    case "lan_photo_ids": return await ep.page.evaluate(() => [...window.__store.keys()].filter(k => k.startsWith("photos|")).map(k => k.slice(7)).filter(id => id !== "theme-bg"));
     case "lan_post": return await lanPost(ep, args.ip, args.port, args.path, args.body);
     default: throw new Error("unexpected lan command " + cmd);
   }
@@ -122,6 +124,10 @@ async function lanPost(from, ip, port, path, body) {
     const token = "tok" + (++tokenSeq);
     target.grants.set(token, { up: new Set([...clientIds].filter(x => !hostIds.has(x))), down: new Set([...hostIds].filter(x => !clientIds.has(x))) });
     return JSON.stringify({ ok: true, docs: dec.docs, photoIds: dec.photoIds, secret: dec.secret, token, device: { id: target.id, name: target.name } });
+  }
+  if (path === "/nudge") {
+    target.wake = true;
+    return JSON.stringify({ ok: true });
   }
   if (path === "/fetch_photos") {
     const req = JSON.parse(body);
@@ -181,6 +187,7 @@ await openApp(tablet);
 
 await phone.page.evaluate(async () => {
   const d = today();
+  DB.put("meta", { id: "lanCfg", deviceId: "lan-a-phone", deviceName: "测试手机", paired: [], conflicts: [], autoSync: false });
   DB.put("todos", { id: "todo-phone", subj: "math", title: "手机端任务", date: d, done: false, createdAt: 1 });
   DB.put("todos", { id: "todo-shared", subj: "math", title: "共享旧值", date: d, done: false, createdAt: 1 });
   DB.put("mistakes", { id: "m-phone", subj: "math", kpId: "math:泰勒公式", title: "手机错题", imp: 1, redo: 2, mastered: false, stage: 0, nextReview: d, log: [], photoId: "ph-phone", createdAt: 1 });
@@ -189,6 +196,7 @@ await phone.page.evaluate(async () => {
 });
 await tablet.page.evaluate(async () => {
   const d = today();
+  DB.put("meta", { id: "lanCfg", deviceId: "lan-b-tablet", deviceName: "测试平板", paired: [], conflicts: [], autoSync: false });
   DB.put("todos", { id: "todo-tablet", subj: "math", title: "平板端任务", date: d, done: false, createdAt: 1 });
   DB.put("todos", { id: "todo-shared", subj: "math", title: "共享旧值", date: d, done: false, createdAt: 1 });
   const del = { id: "todo-deleted", subj: "math", title: "待删除任务", date: d, done: false, createdAt: 1 };
@@ -350,19 +358,59 @@ await phone.page.waitForTimeout(120);
 // 忘记配对后回到未配对状态
 await tablet.page.click('[data-act="lanStop"]');
 await tablet.page.waitForTimeout(150);
-const tabletStopped = await tablet.page.evaluate(() => ({ sheet: !!ui.sheet, list: (document.querySelector("#lanList")?.textContent || "") }));
+const tabletStopped = await tablet.page.evaluate(() => ({ sheet: !!ui.sheet, active: LAN.active(), list: (document.querySelector("#lanList")?.textContent || "") }));
 assert.equal(tabletStopped.sheet, false);
-assert.ok(tabletStopped.list.includes("未在查找"));
+assert.equal(tabletStopped.active, false);
+assert.ok(tabletStopped.list.includes("未在线"));
 await phone.page.click('[data-act="lanStop"]');
 await phone.page.waitForTimeout(150);
 
-// 离开设置页时自动停止查找
+// 未开启自动同步时：离开设置页会停止查找
 await phone.page.evaluate(() => { document.querySelector('[data-act="lanScan"]').click(); });
-await phone.page.waitForTimeout(300);
-assert.equal(await phone.page.evaluate(() => LAN.active()), true);
+await phone.page.waitForFunction(() => LAN.active(), null, { timeout: 4000 });
 await phone.page.evaluate(() => go("home"));
+await phone.page.waitForFunction(() => !LAN.active(), null, { timeout: 5000 });
+
+// 开启自动同步：两台都打开应用、连同一 Wi-Fi 即自动合并，不必停留在设置页
+await phone.page.evaluate(() => go("setup"));
+await tablet.page.evaluate(() => go("setup"));
+await phone.page.waitForSelector("#lanAuto");
+await tablet.page.waitForSelector("#lanAuto");
+assert.equal(await phone.page.evaluate(() => document.querySelector("#lanAuto").checked), false);
+await phone.page.click("#lanAuto");
+await tablet.page.click("#lanAuto");
+await phone.page.waitForFunction(() => LAN.active() && LAN.cfg().autoSync === true, null, { timeout: 5000 });
+await tablet.page.waitForFunction(() => LAN.active() && LAN.cfg().autoSync === true, null, { timeout: 5000 });
+await phone.page.evaluate(() => go("home"));
+await tablet.page.evaluate(() => go("home"));
 await phone.page.waitForTimeout(800);
-assert.equal(await phone.page.evaluate(() => LAN.active()), false);
+assert.equal(await phone.page.evaluate(() => LAN.active()), true);
+assert.equal(await tablet.page.evaluate(() => LAN.active()), true);
+
+// 非发起方（平板）新增记录 -> 自动通知发起方同步
+await tablet.page.evaluate(() => DB.put("todos", { id: "todo-auto-tablet", subj: "math", title: "平板自动同步任务", date: today(), done: false, createdAt: Date.now() }));
+await tablet.page.evaluate(() => DB.flush());
+await phone.page.waitForFunction(() => DB.rawAll("todos").some(x => x.id === "todo-auto-tablet"), null, { timeout: 15000 });
+assert.equal(await tablet.page.evaluate(() => !!ui.sheet), false);
+assert.equal(await phone.page.evaluate(() => !!ui.sheet), false);
+
+// 发起方（手机）新增记录 -> 自动合并到平板
+await tablet.page.waitForTimeout(300);
+await phone.page.evaluate(() => DB.put("todos", { id: "todo-auto-phone", subj: "math", title: "手机自动同步任务", date: today(), done: false, createdAt: Date.now() }));
+await phone.page.evaluate(() => DB.flush());
+await tablet.page.waitForFunction(() => DB.rawAll("todos").some(x => x.id === "todo-auto-phone"), null, { timeout: 12000 });
+assert.equal(await phone.page.evaluate(() => !!ui.sheet), false);
+assert.equal(await tablet.page.evaluate(() => !!ui.sheet), false);
+
+// 关闭自动同步后停止后台查找
+await phone.page.evaluate(() => go("setup"));
+await tablet.page.evaluate(() => go("setup"));
+await phone.page.waitForSelector("#lanAuto");
+await tablet.page.waitForSelector("#lanAuto");
+await phone.page.click("#lanAuto");
+await phone.page.waitForFunction(() => !LAN.active() && LAN.cfg().autoSync === false, null, { timeout: 6000 });
+await tablet.page.click("#lanAuto");
+await tablet.page.waitForFunction(() => !LAN.active() && LAN.cfg().autoSync === false, null, { timeout: 6000 });
 
 assert.deepEqual(phone.errors, []);
 assert.deepEqual(tablet.errors, []);
@@ -387,6 +435,7 @@ assert.deepEqual(tablet.errors, []);
       listText: document.querySelector("#lanList")?.textContent || "",
       disabled: btn ? btn.disabled : null,
       active: LAN.active(),
+      autoDefault: LAN.cfg().autoSync,
       backupAllowed: backupAllowed("meta", { id: "lanCfg" }),
       syncable: isSyncableRecord("meta", { id: "lanCfg" })
     };
@@ -394,6 +443,7 @@ assert.deepEqual(tablet.errors, []);
   assert.equal(web.hasCard, true);
   assert.equal(web.disabled, true);
   assert.equal(web.active, false);
+  assert.equal(web.autoDefault, true);
   assert.match(web.listText, /仅安装版/);
   assert.equal(web.backupAllowed, false);
   assert.equal(web.syncable, false);
