@@ -56,6 +56,7 @@ async function openPage(viewport) {
       completion: taskCompletion(d, d),
       tomorrowInToday: todayTodos().some(x => x.id === "task-tomorrow"),
       tomorrowInWeek: planTodos(weekStart()).some(x => x.id === "task-tomorrow"),
+      tomorrowSameWeek: weekStart(addDays(d, 1)) === weekStart(d),
       filterLabel: typeof ui.taskFilter
     };
   });
@@ -65,7 +66,7 @@ async function openPage(viewport) {
   assert.equal(initial.plannedToday, 80);
   assert.deepEqual(initial.completion, { total: 3, done: 1, rate: 33 });
   assert.equal(initial.tomorrowInToday, false);
-  assert.equal(initial.tomorrowInWeek, true);
+  assert.equal(initial.tomorrowInWeek, initial.tomorrowSameWeek);
   assert.equal(initial.filterLabel, "object");
 
   await page.evaluate(() => sheetTask({ ...DB.get("todos", "task-today") }));

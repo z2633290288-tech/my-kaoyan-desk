@@ -43,7 +43,7 @@ $BT/apksigner.bat sign \
   --ks ../数据隔离修复_2026-12-26/android-signing/kaoyan-desk.jks \
   --ks-key-alias kaoyan-desk \
   --ks-pass pass:kaoyan-desk-2026 --key-pass pass:kaoyan-desk-2026 \
-  --out ../数据隔离修复_2026-12-26/Kaoyan-Desk-Android-arm64-v1.6.16.apk ../android-aligned.apk
+  --out ../局域网互传_2026-12-27/Kaoyan-Desk-Android-arm64-v1.6.17.apk ../android-aligned.apk
 ```
 
 > Tauri CLI 内部会同时启动 Gradle 与本地 IPC 供 `rustBuild*` 调用；不要直接单独跑 `gradlew assemble*Release`，否则会报 `failed to connect to the Tauri CLI`。
@@ -53,3 +53,4 @@ $BT/apksigner.bat sign \
 - **备份/报告导出**：Android 上的 `export_file`（原桌面 `rfd` 弹窗）暂不可用，点击导出会提示失败；备份仍保存在本机 SQLite，换机/升级前请先使用网页版导出，或等待后续用 Android 文件保存/分享能力补齐。
 - 只有 arm64 APK，未构建 `armeabi-v7a` / `x86_64`；未上架 Google Play（自签名安装包，需允许「安装未知来源应用」）。
 - 真机上的文件选择器（拍照/相册）与键盘避让需在安装后复测；网页版这两项已由用户真机自测通过。
+- **局域网互传**：只在同一 Wi-Fi / 手机热点下可用，两端都要打开应用并停留在设置页；Android 17（API 37）及以上首次启动会询问「本地网络」权限（`ACCESS_LOCAL_NETWORK`），需允许；Android 16 及以下不弹窗。数据为局域网明文直传。

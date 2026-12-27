@@ -91,9 +91,10 @@ node tests/phase5-kb-course.test.mjs
 - `phase5-electronic-content-validation.test.mjs`：课程解释/公式/符号/例题/练习结构、diagramKey、课程与知识点 ID/章节匹配、无效导入保护、缺失默认内容补充和异常数据友好提示。
 - `phase5-kb-course.test.mjs`：电子技术基础课程直接使用知识库（专升本 cs）8 章 31 个知识点；章节/知识点/模块归属、知识库进度双向同步、课堂讲义/笔记/收藏、备份恢复校验、旧版 9 章 74 点课程树迁移和旧讲义清理。
 - `phase6-mode-isolation.test.mjs`：考研与专升本数据隔离（同为 math/cs 的记录分别统计与保存、相同 ID 进度/资料/快照互不覆盖、知识树/目标/笔记/计划独立、刷新与切模式保持、备份恢复两模式隔离、旧版无模式标记数据升级）。
+- `phase6-lan-sync.test.mjs`：局域网互传（两台模拟安装版设备）——设备发现、首次拒绝不合并、首次允许后双向合并记录与软删除、照片互相补齐、考研/专升本记录同时传输且保持隔离、记住配对后自动通过、冲突保留与查看、离开设置页自动停止、网页版禁用提示，以及 `lanCfg` 不进入备份与云同步。
 - `phase6-data-safety.test.mjs`：数据安全/迁移总回归（真实 `test-data/zsb-demo-*.json` 导入与关键页面、过期旧 74 点题/结构错误/危险 ID/非法图片备份拒绝且原数据不变、旧版无模式备份归入当前模式并随模式隔离、迁移幂等、真实导出后新设备再导入、主要页面 390px 无溢出、隐藏知识体系链接回首页、清除全部数据保留隔离标记）。
-- Rust 后端参数校验和 SQLite 读写测试在 `src-tauri/main.rs` 的 `#[cfg(test)]` 模块中；`verify.yml` 会安装 Linux Tauri 依赖并运行 `cargo test --locked --manifest-path src-tauri/Cargo.toml`。
+- Rust 后端参数校验、SQLite 读写和局域网传输层测试在 `src-tauri/lib.rs`、`src-tauri/lan.rs` 的 `#[cfg(test)]` 模块中；`verify.yml` 会安装 Linux Tauri 依赖并运行 `cargo test --locked --manifest-path src-tauri/Cargo.toml`。
 
 这两个 Playwright 测试会启动本机临时 HTTP 服务，不会修改项目数据文件；桌面桥接测试会先生成被 `.gitignore` 忽略的 `src-tauri/web/`。
 
-GitHub Actions 的 `verify.yml` 会安装 `playwright` 包并使用系统 Chrome（`PLAYWRIGHT_CHANNEL=chrome`）运行全部四十套测试，避免在 CI 中额外下载 Chromium。
+GitHub Actions 的 `verify.yml` 会安装 `playwright` 包并使用系统 Chrome（`PLAYWRIGHT_CHANNEL=chrome`）运行全部四十一套测试，避免在 CI 中额外下载 Chromium。
