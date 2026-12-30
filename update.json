@@ -1,16 +1,15 @@
 {
   "app": "kaoyan-desk",
-  "version": "1.6.27",
-  "releasedAt": "2026-12-30T14:49:52.644Z",
+  "version": "1.6.28",
+  "releasedAt": "2026-12-30T15:17:52.080Z",
   "notes": [
-    "设置页新增「应用更新」：启动或切回应用时自动检查新版本（每 6 小时最多一次），也可以手动检查",
-    "发现新版本时页面顶部会出现提示条，点开可查看更新说明、发布时间与安装包大小",
-    "安卓安装版：一键下载安装包并按 SHA-256 校验，下载完成后自动调起系统安装，覆盖安装不会清掉学习记录",
-    "网页版：在更新弹层里点「刷新页面」即可用上新版本；不想要自动检查可在设置里随时关闭"
+    "修复主题卡片封面白底白字：安装版里被 CSP 拦截的行内样式已全部恢复（主题卡片渐变封面、行内隐藏/宽度/间距等）",
+    "原因：Tauri 打包时会往 CSP 的 style-src 追加 nonce 和哈希，使 'unsafe-inline' 失效，导致所有行内 style 被拦截；现已关闭 style-src 改写",
+    "首页封面、更新进度条等用到行内样式的地方也一并恢复正常"
   ],
   "android": {
-    "url": "https://z2633290288-tech.github.io/my-kaoyan-desk/download/kaoyan-desk-arm64-1.6.27.apk",
+    "url": "https://z2633290288-tech.github.io/my-kaoyan-desk/download/kaoyan-desk-arm64-1.6.28.apk",
     "size": 10328662,
-    "sha256": "cd1f06fc0feb258724cbdeed2f7b6b2a857f13c91f59dc37c0b359f3423143f3"
+    "sha256": "d2e54bd2aa02d0d9b87082f8ec064067f0c16785dd28c9f7ebbf826c74e584f1"
   }
 }

@@ -1,12 +1,12 @@
 {
   "productName": "Kaoyan Desk",
-  "version": "1.6.27",
+  "version": "1.6.28",
   "identifier": "io.github.kaoyan-desk.study",
   "build": { "frontendDist": "web", "beforeBuildCommand": "node src-tauri/prepare.mjs" },
   "app": {
     "withGlobalTauri": true,
     "windows": [{ "title": "考研工作台 · 11408", "width": 1180, "height": 790, "minWidth": 760, "minHeight": 540, "center": true }],
-    "security": { "csp": "default-src 'self'; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline'; connect-src 'self' ipc: http://ipc.localhost https: wss:; frame-src 'self' blob: data:; object-src 'none'; base-uri 'none'; font-src 'self' data:" }
+    "security": { "csp": "default-src 'self'; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline'; connect-src 'self' ipc: http://ipc.localhost https: wss:; frame-src 'self' blob: data:; object-src 'none'; base-uri 'none'; font-src 'self' data:", "dangerousDisableAssetCspModification": ["style-src"] }
   },
   "bundle": {
     "active": true,
