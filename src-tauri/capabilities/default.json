@@ -1,6 +1,6 @@
 {
   "identifier": "default",
-  "description": "应用内更新与屏幕时间：允许安卓端通过 updater 插件下载并调起安装新版本安装包，通过 usage 插件读取各 App 前台运行时长",
+  "description": "应用内更新、屏幕时间与原生震动：允许安卓端通过 updater 插件下载并调起安装新版本安装包，通过 usage 插件读取各 App 前台运行时长，通过 haptics 插件触发系统震动",
   "windows": ["main"],
-  "permissions": ["updater:default", "usage:default"]
+  "permissions": ["updater:default", "usage:default", "haptics:default"]
 }

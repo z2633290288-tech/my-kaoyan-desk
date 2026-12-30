@@ -378,13 +378,36 @@ mod usage {
     }
 }
 
+#[cfg(target_os = "android")]
+mod haptics {
+    use tauri::{
+        plugin::{Builder, TauriPlugin},
+        Runtime,
+    };
+
+    // 原生震动：把 Kotlin 的 HapticsPlugin 注册为 "haptics" 插件，
+    // 前端通过 plugin:haptics|vibrate / cancel 调用（权限见 capabilities/default.json）。
+    pub fn init<R: Runtime>() -> TauriPlugin<R> {
+        Builder::new("haptics")
+            .setup(|_app, api| {
+                let _handle =
+                    api.register_android_plugin("io.github.kaoyan_desk.study", "HapticsPlugin")?;
+                Ok(())
+            })
+            .build()
+    }
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     #[allow(unused_mut)]
     let mut builder = tauri::Builder::default();
     #[cfg(target_os = "android")]
     {
-        builder = builder.plugin(updater::init()).plugin(usage::init());
+        builder = builder
+            .plugin(updater::init())
+            .plugin(usage::init())
+            .plugin(haptics::init());
     }
     builder
         .setup(|app| {

@@ -1,20 +1,20 @@
 {
   "app": "kaoyan-desk",
-  "version": "1.6.31",
-  "releasedAt": "2026-12-30T16:38:26.267Z",
+  "version": "1.6.32",
+  "releasedAt": "2026-12-30T16:52:38.797Z",
   "notes": [
-    "「更多 → 屏幕时间」新增 App 前台运行时间：按天查看各 App 使用时长排行与近一周趋势",
-    "首次使用会引导开启系统「使用情况访问」权限，授权后返回自动读取",
-    "数据只在手机本地读取，不会上传"
+    "番茄钟到点提醒改用安卓原生震动：专注到点强震 3 下、休息结束柔和震动 2 轮，到点更容易察觉",
+    "停止提醒时同时停止震动；轻触反馈也改走原生震动",
+    "网页版仍使用浏览器震动，原生不可用时自动回退"
   ],
   "android": {
-    "url": "https://gcore.jsdelivr.net/gh/z2633290288-tech/my-kaoyan-desk@main/download/kaoyan-desk-arm64-1.6.31.apk",
+    "url": "https://gcore.jsdelivr.net/gh/z2633290288-tech/my-kaoyan-desk@main/download/kaoyan-desk-arm64-1.6.32.apk",
     "mirrors": [
-      "https://fastly.jsdelivr.net/gh/z2633290288-tech/my-kaoyan-desk@main/download/kaoyan-desk-arm64-1.6.31.apk",
-      "https://cdn.jsdelivr.net/gh/z2633290288-tech/my-kaoyan-desk@main/download/kaoyan-desk-arm64-1.6.31.apk",
-      "https://z2633290288-tech.github.io/my-kaoyan-desk/download/kaoyan-desk-arm64-1.6.31.apk"
+      "https://fastly.jsdelivr.net/gh/z2633290288-tech/my-kaoyan-desk@main/download/kaoyan-desk-arm64-1.6.32.apk",
+      "https://cdn.jsdelivr.net/gh/z2633290288-tech/my-kaoyan-desk@main/download/kaoyan-desk-arm64-1.6.32.apk",
+      "https://z2633290288-tech.github.io/my-kaoyan-desk/download/kaoyan-desk-arm64-1.6.32.apk"
     ],
-    "size": 8030806,
-    "sha256": "fc2481d6f5515df1def7c3227d4fbcc1cbef9c2ea9343edc58c52d21581a031a"
+    "size": 8034902,
+    "sha256": "cbeef65b88f724192eb463614ebae00462ba1099725c62380f292dfe5e8efe51"
   }
 }
