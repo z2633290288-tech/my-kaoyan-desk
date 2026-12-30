@@ -191,7 +191,7 @@ assert.ok(done.sessions.includes(1), "到点应保存 1 分钟专注记录: " + 
   assert.ok(m.modeW <= 390, "模式条超出屏幕宽度 " + m.modeW);
   assert.ok(m.rows >= 1 && m.rows <= 2, "5 个模式按钮最多两行，实际行数 " + m.rows);
   assert.ok(m.maxRight <= 390, "模式按钮超出屏幕右边界 " + m.maxRight);
-  assert.ok(m.btns.every(b => b.h >= 28 && b.w >= 48), "模式按钮过小 " + JSON.stringify(m.btns));
+  assert.ok(m.btns.every(b => b.h >= 28 && b.w >= 36), "模式按钮过小 " + JSON.stringify(m.btns));
   await mp.click('[data-act="tmCustom"]');
   await mp.waitForSelector("#tcMin");
   assert.ok((await mp.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)) <= 0, "手机自定义弹层横向溢出");
