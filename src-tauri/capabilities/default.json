@@ -1,0 +1,6 @@
+{
+  "identifier": "default",
+  "description": "应用内更新：允许安卓端通过 updater 插件下载并调起安装新版本安装包",
+  "windows": ["main"],
+  "permissions": ["updater:default"]
+}
