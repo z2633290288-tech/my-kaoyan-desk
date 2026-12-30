@@ -32,32 +32,27 @@ await page.waitForTimeout(350);
 await page.evaluate(() => { const q = document.querySelector(".quote"); if (q) q.click(); });
 await page.waitForTimeout(400);
 
-// 1) 考研模式：高数按考频表补全，4–5 星标为高频；线代与概率保持原样
+// 1) 考研模式：高数/线代/概率知识库保持教材导入前的原有大纲（考频表不是考研的）
 const kaoyan = await page.evaluate(async () => {
   saveS({ mode: "kaoyan" }); applyMode("kaoyan"); await DB.flush();
   const math = KB.math;
   return {
     chapters: math.map(c => [c.name, c.kps.length]),
-    hf: math.slice(0, 9).flatMap(c => c.kps.filter(k => k.hf).map(k => k.name)),
+    kpFirst: math[0].kps.map(k => k.name),
     dup: math.flatMap(c => c.kps.map(k => k.id)).length - new Set(math.flatMap(c => c.kps.map(k => k.id))).size,
     hasLinear: math.some(c => c.name === "矩阵"), hasProb: math.some(c => c.name === "随机事件与概率"),
   };
 });
 assert.deepEqual(kaoyan.chapters.slice(0, 9), [
-  ["函数、极限、连续", 8], ["一元函数微分学", 14], ["一元函数积分学", 10], ["常微分方程", 9], ["多元函数微分学", 8],
-  ["重积分", 6], ["曲线与曲面积分", 7], ["无穷级数", 6], ["向量代数与空间解析几何", 7],
+  ["函数、极限、连续", 5], ["一元函数微分学", 10], ["一元函数积分学", 6], ["常微分方程", 5], ["多元函数微分学", 6],
+  ["重积分", 3], ["曲线与曲面积分", 6], ["无穷级数", 4], ["向量代数与空间解析几何", 3],
 ]);
 assert.equal(kaoyan.chapters.length, 21);
 assert.equal(kaoyan.dup, 0);
 assert.equal(kaoyan.hasLinear, true);
 assert.equal(kaoyan.hasProb, true);
-assert.equal(kaoyan.hf.length, 23);
-for (const name of ["函数的奇偶性", "函数（或数列）极限", "函数的连续性", "各类函数的导数", "导数的几何意义", "洛必达法则", "泰勒公式", "函数的单调性与极值", "曲线的凹凸性与拐点", "原函数、不定积分及导数的关系", "不定积分的计算", "定积分的概念及性质", "积分上限的函数及其导数", "定积分的计算", "反常积分", "可分离变量的微分方程", "二阶常系数齐次线性微分方程", "初等函数的偏导数与全微分", "高阶偏导数", "二重积分的计算", "第二类曲面积分与高斯公式", "常数项级数的概念和基本性质", "级数敛散性的判定"]) {
-  assert.ok(kaoyan.hf.includes(name), "缺少高频考点：" + name);
-}
-for (const name of ["求函数的定义域", "导数的定义", "微分中值定理", "二重积分的性质", "对弧长的曲线积分", "向量的概念"]) {
-  assert.ok(!kaoyan.hf.includes(name), "不应标为高频：" + name);
-}
+assert.ok(kaoyan.kpFirst.includes("函数的性质") && kaoyan.kpFirst.includes("极限的计算"));
+assert.ok(!kaoyan.chapters.some(c => c[0] === "第一章 函数与极限"), "专升本考频表不应出现在考研模式");
 
 // 2) 专升本模式：电子技术基础按教材 17 章 78 个知识点重建
 const zsb = await page.evaluate(async () => {
@@ -68,7 +63,12 @@ const zsb = await page.evaluate(async () => {
   const qs = allQuestions().filter(q => q.subj === "cs" && q.module);
   const moduleRangesOk = EC_MODULES.every(([k]) => (EC_MODULE_RANGES[k] || []).every(ch => cs.some(c => c.name === ch)));
   const questionsInRange = qs.every(q => { const info = csKpInfo(q.kpId); const range = EC_MODULE_RANGES[q.module] || []; return info && range.includes(info.chapter) && info.chapter === q.chapter && info.kp === q.kp; });
+  const zms = KB.math;
   return {
+    zmathChapters: zms.map(c => [c.name, c.kps.length]),
+    zmathHf: zms.flatMap(c => c.kps.filter(k => k.hf).map(k => k.name)),
+    zmathDup: zms.flatMap(c => c.kps.map(k => k.id)).length - new Set(zms.flatMap(c => c.kps.map(k => k.id))).size,
+    zmathParts: [...new Set(zms.map(c => c.part))],
     csCount: cs.length,
     chapters: cs.map(c => [c.name, c.part, c.kps.length]),
     dupCh: cs.length - new Set(cs.map(c => c.name)).size,
@@ -86,6 +86,19 @@ const zsb = await page.evaluate(async () => {
     droppedEc1: qs.some(q => q.id.startsWith("eq-ec1-")),
   };
 });
+assert.deepEqual(zsb.zmathChapters, [
+  ["第一章 函数与极限", 8], ["第二章 导数与微分", 5], ["第三章 微分中值定理与导数的应用", 6], ["第四章 不定积分", 2], ["第五章 定积分", 4], ["第六章 定积分的应用", 2], ["第七章 微分方程", 7], ["第八章 向量代数与空间解析几何", 6], ["第九章 多元函数微分法及其应用", 7], ["第十章 重积分", 4], ["第十一章 曲线积分与曲面积分", 2], ["第十二章 无穷级数", 5],
+]);
+assert.equal(zsb.zmathChapters.reduce((n, c) => n + c[1], 0), 58);
+assert.equal(zsb.zmathDup, 0);
+assert.deepEqual(zsb.zmathParts, ["高等数学"]);
+assert.equal(zsb.zmathHf.length, 21);
+for (const name of ["函数的奇偶性", "函数（或数列）极限", "函数的连续性", "各类函数的导数", "导数的几何意义", "洛必达法则", "函数的单调性与极值", "曲线的凹凸性与拐点", "原函数、不定积分及导数的关系", "不定积分的计算", "定积分的概念及性质", "积分上限的函数及其导数", "定积分的计算", "反常积分", "可分离变量的微分方程", "二阶常系数齐次线性微分方程", "初等函数的偏导数与全微分", "高阶偏导数", "二重积分的计算", "常数项级数的概念和基本性质", "级数敛散性的判定"]) {
+  assert.ok(zsb.zmathHf.includes(name), "专升本高数缺少高频考点：" + name);
+}
+for (const name of ["求函数的定义域", "导数的定义", "微分中值定理", "二重积分的性质", "对弧长的曲线积分", "向量的概念"]) {
+  assert.ok(!zsb.zmathHf.includes(name), "专升本高数不应标为高频：" + name);
+}
 assert.equal(zsb.csCount, 17);
 assert.equal(zsb.dupCh, 0);
 assert.equal(zsb.dupKp, 0);

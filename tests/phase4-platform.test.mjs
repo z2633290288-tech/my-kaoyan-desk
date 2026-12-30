@@ -217,7 +217,7 @@ async function openPage() {
       mode: S().mode, appMode: APP_MODE, title: document.title,
       subj: { math: SUBJ.math.name, eng: SUBJ.eng.name, pol: SUBJ.pol.name, cs: SUBJ.cs.name, full: SUBJ.cs.full },
       hasDiode: KB.cs.some(c => c.kps.some(k => k.name === "二极管")),
-      mathHasDerivative: KB.math.some(c => c.name === "导数应用"),
+      mathHasDerivative: KB.math.some(c => c.name === "第二章 导数与微分"),
       mathHasLinearAlgebra: KB.math.some(c => c.name === "线性代数"),
       hasMaterial: MATERIALS.some(m => m[0] === "cs" && m[2].includes("电子技术")),
       examDate: S().examDate, major: S().major,
