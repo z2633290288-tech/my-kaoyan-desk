@@ -1784,7 +1784,7 @@ dependencies = [
 
 [[package]]
 name = "kaoyan-desk"
-version = "1.6.23"
+version = "1.6.24"
 dependencies = [
  "base64 0.22.1",
  "rfd",

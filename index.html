@@ -720,6 +720,32 @@ html.dark .sheet{background:#242631}
 .flip-face .flip-body{font-size:1.05rem;line-height:1.55;white-space:pre-wrap}
 .flip-face .flip-tip{font-size:.75rem;color:var(--muted);margin-top:10px}
 @media (prefers-reduced-motion:reduce){.flip-inner{transition:none}}
+/* v1.6.24 专升本 2028 总规划 */
+.stations.bp-stages{grid-template-columns:repeat(3,minmax(0,1fr))}
+.bp-stage ul{margin:2px 0 0;padding-left:1.05em;display:grid;gap:3px;font-size:.86rem;line-height:1.48}
+.bp-stage.now ul{color:rgba(255,255,255,.94)}
+.bp-stage .bp-focus{font-weight:650}
+.bp-week .li{padding:9px 2px;border-bottom:1px dashed rgba(42,36,48,.18);gap:10px}
+.bp-week .li:last-child{border-bottom:0}
+.bp-week .chip{flex:none;justify-content:center;min-width:74px;background:var(--bs);color:var(--ink)}
+.bp-methods{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.bp-method{border:1.5px dashed var(--ink);border-radius:12px;background:#fffdf6;padding:10px 12px;min-width:0}
+.bp-method h3{font-size:.98rem;margin:0 0 6px;display:flex;justify-content:space-between;gap:8px;align-items:baseline}
+.bp-method h3 small{font-size:.75rem;color:var(--muted);font-family:var(--f-num);font-weight:600}
+.bp-method ul{margin:0;padding-left:1.1em;display:grid;gap:4px;font-size:.88rem;line-height:1.5}
+.bp-check{list-style:none;display:grid;gap:8px;margin:0;padding:0}
+.bp-check li{display:flex;gap:8px;align-items:flex-start;font-size:.9rem;line-height:1.5}
+.bp-check .n{flex:none;width:20px;height:20px;border-radius:50%;background:var(--b);color:#fff;font-weight:700;font-size:.76rem;display:flex;align-items:center;justify-content:center;margin-top:1px}
+.bp-mats{display:grid;gap:6px;font-size:.88rem;line-height:1.5;margin:0;padding:0;list-style:none}
+.bp-mats li{padding-left:1.15em;position:relative}
+.bp-mats li::before{content:"✓";position:absolute;left:0;color:var(--b);font-weight:700}
+.bp-scores{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}
+.bp-score{border:1.5px solid var(--ink);border-radius:12px;background:var(--card);padding:10px 12px;min-width:0}
+.bp-score .k{font-size:.8rem;color:var(--muted)}
+.bp-score .v{font-family:var(--f-disp);font-size:1.7rem;font-weight:900;line-height:1.15;color:var(--b)}
+.bp-score .v small{font-family:var(--f-body);font-size:.76rem;color:var(--muted);font-weight:500;margin-left:2px}
+.bp-score .d{font-size:.76rem;color:var(--muted)}
+@media (max-width:860px){.stations.bp-stages{grid-template-columns:minmax(0,1fr)}.bp-methods{grid-template-columns:minmax(0,1fr)}.bp-scores{grid-template-columns:repeat(2,minmax(0,1fr))}}
 </style>
 
 <div class="backdrop" id="backdrop"><div class="ph"></div></div>
@@ -741,7 +767,7 @@ const MAX_IMPORT_CHARS = 256 * 1024 * 1024;
 const MAX_RECORD_CHARS = 1024 * 1024;
 const MAX_IMPORT_RECORDS = 50000;
 const MAX_IMPORT_PHOTOS = 5000;
-const APP_VERSION = "1.6.23";
+const APP_VERSION = "1.6.24";
 const DATA_SCHEMA_VERSION = 17;
 const SAFE_RECORD_ID = /^[^\u0000-\u001F\u007F\\<>"'&]{1,128}$/u;
 const FORBIDDEN_KEYS = new Set(["__proto__", "prototype", "constructor", "then"]);
@@ -5446,9 +5472,154 @@ function sheetStudyPlan(p) {
     '<label class="f"><span>每日学习目标 / 备注</span><textarea id="spGoal" rows="4" placeholder="例如：完成极限基础题 10 道；不懂的标记出来">' + esc(p.goal || "") + '</textarea></label>' +
     '<button class="btn pri" data-act="studyPlanSave" data-id="' + esc(p.id || "") + '">保存计划</button></div>');
 }
+/* ====================== 专升本 2028 总规划（V1.6.24） ====================== */
+const ZSB_PLAN = {
+  examDate: "2028-03-25", examEnd: "2028-03-26", start: "2026-12-30",
+  total: 425, full: 500,
+  subjects: [
+    { id: "pol", name: "政治理论", target: 80, full: 100 },
+    { id: "eng", name: "英语", target: 80, full: 100 },
+    { id: "math", name: "高等数学", target: 85, full: 100 },
+    { id: "cs", name: "电子技术基础", target: 180, full: 200 },
+  ],
+  stages: [
+    { key: "base", name: "基础", from: "2026-12-30", to: "2027-06-30", focus: "打地基 · 通课本",
+      points: ["高数：上、下册一轮，通课本", "电子：数电 1–6 章一轮；模电第 1 章跟上", "英语：词汇（1500 核心 + 1100 扩展）；新概念二 1–48 课精读", "政治：≤10 小时，只了解题型，不背"] },
+    { key: "strong", name: "强化", from: "2027-07-01", to: "2027-12-31", focus: "上强度 · 刷题二轮",
+      points: ["电子：模电 0–9 章一轮；电子两本二轮", "高数：二轮，只做真题和错题", "英语：真题分题型", "政治：9 月正式启动，背「框架 + 关键词」；10 月起刷选择题"] },
+    { key: "sprint", name: "冲刺", from: "2028-01-01", to: "2028-03-25", focus: "套卷限时 · 查漏补缺",
+      points: ["四科：套卷限时、错题重做", "政治：时政 + 背诵，12 月后每天 1 小时", "英语：写作模板成型", "高数 / 电子：公式手写、计算步骤不丢分"] },
+  ],
+  weekly: [
+    { tag: "每天早", mins: 45, subj: "eng", text: "英语：单词 + 阅读（雷打不动）" },
+    { tag: "周一 / 三 / 五", mins: 120, subj: "cs", text: "电子技术基础（数电 → 模电）" },
+    { tag: "周二 / 四", mins: 120, subj: "math", text: "高等数学（课本 / 例题）" },
+    { tag: "周六", mins: 210, subj: "cs", text: "电子计算专项 150 分 + 英语真题 60 分" },
+    { tag: "周日", mins: 120, subj: "math", text: "错题重做 + 周测 + 排下周任务" },
+  ],
+  weeklyMinutes: 1245,
+  methods: [
+    { subj: "cs", name: "电子技术基础", target: "180 / 200", points: ["数电先学，模电跟上，两本不并行硬啃", "两本各刷约 30 道计算题，周六专项消化", "公式必须能手写：Pom、η、rbe、特性方程"] },
+    { subj: "math", name: "高等数学", target: "85 / 100", points: ["一轮通课本；二轮只做真题和错题", "计算题写完整步骤，不跳步", "错题一周、一月、考前各做一遍"] },
+    { subj: "eng", name: "英语", target: "80 / 100", points: ["词汇按「1500 核心四会 + 1100 扩展」走，每天 40 分钟", "新概念二 1–48 课精读，只练语法和长难句", "阅读错题写清错因（词 / 句 / 逻辑）"] },
+    { subj: "pol", name: "政治理论", target: "80 / 100", points: ["2027 年 9 月前不背；启动后背「框架 + 关键词」", "10 月起刷选择题，错题回框架定位", "12 月后每天 1 小时背诵，冲刺抓时政"] },
+  ],
+  materials: [
+    "<b>教材</b>：数电、模电、高数上下册 考纲精简版 + 高亮星级重点版",
+    "<b>电子</b>：考纲重点手册（9 页，含一页纸必背）",
+    "<b>英语</b>：3000→4000 词汇计划；1500 核心 + 1100 扩展 TXT（可导入 App）",
+    "<b>大纲</b>：四科汇总版 + 政治、英语单科版",
+    "<b>分数</b>：425 分作战表（失分账、检查点、周表）",
+    "<b>工具</b>：番茄 ToDo（45/10/30/4 · 学霸模式 · 白名单）",
+  ],
+  kickoff: [
+    "摸底：一套英语 + 一套高数真题，记下起点分",
+    "建清单：番茄 ToDo 建好四科清单与参数（45/10/30/4）",
+    "开跑：高数第 1 章 · 数电第 1 章 · 英语词汇第 1 周",
+    "新概念二按每周 4 课推进（1–48 课约 12 周）",
+  ],
+  goals: [
+    { id: "zsbplan-goal-diagnose", title: "摸底：英语 + 高数各做一套真题，记下起点分", date: "2027-01-03", note: "12 月启动 ①：起点分记下来，之后每月对比" },
+    { id: "zsbplan-goal-setup", title: "番茄 ToDo 建好四科清单与参数（45/10/30/4 · 学霸模式 · 白名单）", date: "2027-01-03", note: "12 月启动 ②" },
+    { id: "zsbplan-goal-start", title: "开跑：高数第 1 章 · 数电第 1 章 · 英语词汇第 1 周", date: "2027-01-03", note: "12 月启动 ③④：新概念二按每周 4 课推进" },
+    { id: "zsbplan-goal-base", title: "基础阶段收官：高数上下册一轮 + 数电 1–6 章 + 模电第 1 章 + 新概念二 1–48 课", date: "2027-06-30", note: "基础阶段 2026.12–2027.6" },
+    { id: "zsbplan-goal-pol", title: "政治正式启动：背「框架 + 关键词」，10 月起刷选择题", date: "2027-09-01", note: "2027 年 9 月前不背政治" },
+    { id: "zsbplan-goal-strong", title: "强化阶段收官：模电 0–9 章一轮 + 电子两本二轮 + 高数二轮 + 英语真题分题型", date: "2027-12-31", note: "强化阶段 2027.7–2027.12；12 月后政治每天 1 小时" },
+    { id: "zsbplan-goal-sprint", title: "冲刺阶段：四科套卷限时 + 错题重做 + 政治时政背诵 + 写作模板", date: "2028-03-25", note: "冲刺阶段 2028.1–2028.3 · 统考 2028-03-25/26（预计）" },
+  ],
+  plans: [
+    { id: "zsbplan-eng-am", subj: "eng", chapter: "早读：英语单词 + 阅读", minutes: 45, repeat: "daily", weekday: 0, goal: "每天早 45 分钟：单词 + 阅读（雷打不动）" },
+    { id: "zsbplan-elec-mon", subj: "cs", chapter: "电子技术基础 · 晚间 2 小时", minutes: 120, repeat: "weekly", weekday: 1, goal: "数电先学、模电跟上；公式动手写一遍" },
+    { id: "zsbplan-math-tue", subj: "math", chapter: "高等数学 · 晚间 2 小时", minutes: 120, repeat: "weekly", weekday: 2, goal: "一轮通课本；计算题写完整步骤" },
+    { id: "zsbplan-elec-wed", subj: "cs", chapter: "电子技术基础 · 晚间 2 小时", minutes: 120, repeat: "weekly", weekday: 3, goal: "数电先学、模电跟上；公式动手写一遍" },
+    { id: "zsbplan-math-thu", subj: "math", chapter: "高等数学 · 晚间 2 小时", minutes: 120, repeat: "weekly", weekday: 4, goal: "一轮通课本；计算题写完整步骤" },
+    { id: "zsbplan-elec-fri", subj: "cs", chapter: "电子技术基础 · 晚间 2 小时", minutes: 120, repeat: "weekly", weekday: 5, goal: "数电先学、模电跟上；公式动手写一遍" },
+    { id: "zsbplan-sat-elec", subj: "cs", chapter: "电子计算专项", minutes: 150, repeat: "weekly", weekday: 6, goal: "两本各刷约 30 道计算题，周六专项消化" },
+    { id: "zsbplan-sat-eng", subj: "eng", chapter: "英语真题", minutes: 60, repeat: "weekly", weekday: 6, goal: "真题分题型训练；阅读错题写清错因" },
+    { id: "zsbplan-sun-review", subj: "math", chapter: "周日复盘：错题重做 + 周测 + 排下周任务", minutes: 120, repeat: "weekly", weekday: 0, goal: "错题重做 → 周测 → 排下周任务" },
+  ],
+  goalsCfg: { dailyMinutes: 165, weeklyMinutes: 1245, subjectMinutes: { math: 35, eng: 55, pol: 0, cs: 75 }, dailyQuestions: 0, dailyCards: 0 },
+};
+function zsbPlanStage() { const t = today(); return ZSB_PLAN.stages.find(x => t <= x.to) || ZSB_PLAN.stages[ZSB_PLAN.stages.length - 1]; }
+function zsbPlanStatus() {
+  const P = ZSB_PLAN, goals = goalItems(), gc = studyGoalCfg(), s = S(), cfg = examConfig("zsb");
+  const plans = P.plans.filter(p => DB.get("studyPlans", p.id)).length;
+  const gWritten = P.goals.filter(g => goals.some(x => x.id === g.id)).length;
+  const gDone = P.goals.filter(g => goals.some(x => x.id === g.id && x.done)).length;
+  const exam = (s.mode || "kaoyan") === "zsb" && s.examDate === P.examDate && cfg.examDate === P.examDate && P.subjects.every(x => { const y = (cfg.subjects || []).find(z => z.id === x.id); return y && +y.target === x.target; });
+  const goalCfg = gc.dailyMinutes === P.goalsCfg.dailyMinutes && gc.weeklyMinutes === P.goalsCfg.weeklyMinutes;
+  return { plans, goals: gWritten, goalsDone: gDone, exam, goalCfg, done: plans === P.plans.length && gWritten === P.goals.length && exam && goalCfg };
+}
+function vZsbBlueprint() {
+  const P = ZSB_PLAN, t = today(), st = zsbPlanStatus(), cur = zsbPlanStage(), isZsb = modeIsZsb();
+  const left = Math.max(0, daysBetween(t, P.examDate));
+  const span = p => p.from.slice(2).replace(/-/g, ".") + " – " + p.to.slice(2).replace(/-/g, ".");
+  const scores = P.subjects.map(x => '<div class="bp-score"><div class="k">' + esc(x.name) + '</div><div class="v">' + x.target + '<small>/ ' + x.full + '</small></div><div class="d">最多丢 ' + (x.full - x.target) + ' 分</div></div>').join("");
+  const stages = '<div class="stations bp-stages">' + P.stages.map((p, i) => {
+    const cls = p.key === cur.key ? " now" : (p.to < t ? " past" : "");
+    const tip = p.key === cur.key ? '<span class="chip acc" style="align-self:flex-start">进行中 · 还剩 ' + Math.max(0, daysBetween(t, p.to)) + ' 天</span>' : "";
+    return '<div class="station bp-stage' + cls + '"><span class="no">' + (i + 1) + '</span><b>' + esc(p.name) + '</b><span class="small num muted">' + span(p) + ' · 共 ' + (daysBetween(p.from, p.to) + 1) + ' 天</span><span class="small bp-focus">' + esc(p.focus) + '</span><ul>' + p.points.map(x => "<li>" + esc(x) + "</li>").join("") + '</ul>' + tip + '</div>';
+  }).join("") + "</div>";
+  const week = P.weekly.map(w => '<div class="li"><span class="chip c-' + w.subj + '">' + esc(w.tag) + '</span><div class="grow"><b>' + esc(w.text) + '</b></div><span class="small num muted" style="flex:none">' + fmtMin(w.mins) + '</span></div>').join("");
+  const methods = P.methods.map(m => '<div class="bp-method"><h3><span class="c-' + m.subj + '">' + esc(m.name) + '</span><small>' + esc(m.target) + '</small></h3><ul>' + m.points.map(x => "<li>" + esc(x) + "</li>").join("") + "</ul></div>").join("");
+  const mats = P.materials.map(x => "<li>" + x + "</li>").join("");
+  const kick = P.kickoff.map((x, i) => '<li><span class="n">' + (i + 1) + '</span><span>' + esc(x) + '</span></li>').join("");
+  const statusTxt = st.done
+    ? "已写入本机专升本数据：考试日期 " + P.examDate + " · 目标 " + P.total + " 分（" + P.subjects.map(x => x.name + " " + x.target).join(" · ") + "）· " + st.plans + " 条每周计划 · 阶段目标 " + st.goalsDone + " / " + P.goals.length + " 已完成。阶段目标可在「目标与阶段」页打勾。"
+    : "还没有完整写入（已写入计划 " + st.plans + " / " + P.plans.length + " · 阶段目标 " + st.goals + " / " + P.goals.length + (st.exam ? " · 考试与目标分已写" : " · 考试与目标分未写") + "）。点右上角「" + (st.plans || st.goals ? "同步到我的计划" : "写入我的计划") + "」会自动生成：" + P.plans.length + " 条每周计划、" + P.goals.length + " 个阶段目标、学习目标 " + P.goalsCfg.dailyMinutes + " 分/天 · " + P.weeklyMinutes + " 分/周，并把考试日期设为 2028-03-25、四科目标 80 / 80 / 85 / 180。";
+  return '<div class="page-head"><div><div class="eyebrow">BLUEPRINT · 2028 总规划</div><h1>专升本 2028 总规划</h1><p class="muted small">四科目标 425 / 500 · 基础 → 强化 → 冲刺 三阶段 · 每周固定作息。写入后会自动生成阶段目标、每日计划（每周重复）和学习目标。</p></div><button class="btn ' + (st.done ? "" : "pri") + '" data-act="zsbPlanApply">' + (st.done ? "已写入 · 重新同步" : st.plans || st.goals ? "同步到我的计划" : "写入我的计划") + '</button></div>' +
+    (isZsb ? "" : '<div class="note-banner">当前是「考研 11408」模式。这份总规划属于广东专升本，请先到 设置 → 考试与目标 切换为「广东普通专升本」，再回来写入。</div>') +
+    '<div class="note-banner small">' + esc(statusTxt) + '</div>' +
+    '<div class="kpis"><div class="kpi"><div class="k">距统考 · ' + P.examDate + '（预计）</div><div class="v num">' + left + '<small>天</small></div></div><div class="kpi"><div class="k">目标总分</div><div class="v num">' + P.total + '<small>/ ' + P.full + '</small></div></div><div class="kpi"><div class="k">每周投入</div><div class="v num">' + (P.weeklyMinutes / 60).toFixed(2) + '<small>小时</small></div></div><div class="kpi"><div class="k">当前阶段</div><div class="v" style="font-size:1.5rem">' + esc(cur.name) + ' <small>还剩 ' + Math.max(0, daysBetween(t, cur.to)) + ' 天</small></div></div></div>' +
+    '<div class="card"><div class="card-head"><h2>四科目标与失分线</h2><span class="small muted">每科守住失分线，不偏科</span></div><div class="bp-scores">' + scores + '</div></div>' +
+    '<div class="card"><div class="card-head"><h2>三阶段路线 · 15 个月</h2><span class="small muted">基础 2026.12–2027.6 · 强化 2027.7–2027.12 · 冲刺 2028.1–2028.3</span></div>' + stages + '</div>' +
+    '<div class="card"><div class="card-head"><h2>每周作息 · 固定动作</h2><span class="small muted">每周约 ' + (P.weeklyMinutes / 60).toFixed(2) + ' 小时（' + P.weeklyMinutes + ' 分钟）</span></div><div class="bp-week">' + week + '</div></div>' +
+    '<div class="card"><div class="card-head"><h2>四科怎么做</h2><span class="small muted">每科只做对的事</span></div><div class="bp-methods">' + methods + '</div></div>' +
+    '<div class="grid g2"><div class="card"><div class="card-head"><h2>已备资料</h2><span class="small muted">6 类，到齐</span></div><ul class="bp-mats">' + mats + '</ul></div>' +
+    '<div class="card"><div class="card-head"><h2>现在（2026.12）就启动 · 4 件事</h2><span class="small muted">写入后前 3 件会进入阶段目标</span></div><ul class="bp-check">' + kick + '</ul></div></div>';
+}
+function sheetZsbPlanApply() {
+  if (!modeIsZsb()) { toast("请先到 设置 → 考试与目标 切换为「广东普通专升本」"); return; }
+  const P = ZSB_PLAN, st = zsbPlanStatus();
+  openSheet(sheetHead("写入 2028 总规划") +
+    '<div class="small">将写入当前「广东普通专升本」模式：</div>' +
+    '<ul class="small" style="margin:8px 0;padding-left:1.2em;display:grid;gap:4px">' +
+    '<li>考试日期 <b>' + P.examDate + '</b>；四科目标 <b>政治理论 80 · 英语 80 · 高等数学 85 · 电子技术基础 180</b>（总分 425）</li>' +
+    '<li>每日计划：<b>' + P.plans.length + ' 条每周重复计划</b>（每天早上英语 45 分；周一三五电子 2 小时；周二四高数 2 小时；周六电子计算 150 分 + 英语真题 60 分；周日复盘 120 分）</li>' +
+    '<li>阶段目标：<b>' + P.goals.length + ' 个</b>（现在启动的 3 项 + 基础 / 政治启动 / 强化 / 冲刺节点）</li>' +
+    '<li>学习目标：<b>165 分 / 天 · 1245 分 / 周</b>（英语 55 · 高数 35 · 电子 75 · 政治 0 分每天；刷题 / 卡片目标暂关闭）</li>' +
+    '</ul>' +
+    '<div class="note-banner small" style="margin:8px 0">不会删除你已有的自定义计划或阶段目标；本规划生成的条目（当前已写入 ' + st.plans + ' / ' + P.plans.length + ' 条计划、' + st.goals + ' / ' + P.goals.length + ' 个阶段目标）会按最新内容更新，已完成的阶段目标保持完成。写入后「每日计划」和「今日任务」立即生效。</div>' +
+    '<div class="row"><button class="btn pri grow" data-act="zsbPlanConfirm">确认写入</button><button class="btn" data-act="close">取消</button></div>');
+}
+function applyZsbPlan() {
+  if (!modeIsZsb()) { toast("请先切换到广东专升本模式"); return null; }
+  const P = ZSB_PLAN, s = S(), now = Date.now(), cfg = examConfig("zsb");
+  const subjects = (cfg.subjects || []).map(x => { const m = P.subjects.find(p => p.id === x.id); return m ? { ...x, full: x.full || m.full, target: m.target } : x; });
+  for (const m of P.subjects) if (!subjects.some(x => x.id === m.id)) subjects.push({ id: m.id, name: m.name, full: m.full, target: m.target });
+  saveExamConfig("zsb", { ...cfg, examDate: P.examDate, targetYear: +P.examDate.slice(0, 4), subjects });
+  const targets = { ...(s.targets || {}) }; P.subjects.forEach(x => { targets[x.id] = x.target; });
+  saveS({ ...s, mode: "zsb", examDate: P.examDate, targets, dailyGoalMin: P.goalsCfg.dailyMinutes, startDate: s.startDate || P.start, major: s.major || cfg.targetMajor || MODE_CFG.zsb.major });
+  DB.put("studyGoals", { ...studyGoalCfg(), ...P.goalsCfg, id: "goalCfg", updatedAt: now });
+  const items = goalItems().slice();
+  for (const g of P.goals) {
+    const i = items.findIndex(x => x.id === g.id);
+    if (i >= 0) items[i] = { ...items[i], title: g.title, date: g.date, note: g.note || "" };
+    else items.push({ id: g.id, title: g.title, date: g.date, note: g.note || "", done: false, createdAt: now });
+  }
+  saveGoalItems(items);
+  for (const p of P.plans) {
+    const old = DB.get("studyPlans", p.id);
+    DB.put("studyPlans", { ...(old || {}), id: p.id, date: P.start, subj: p.subj, chapter: p.chapter, kp: "", minutes: p.minutes, goal: p.goal || "", repeat: p.repeat, weekday: p.weekday, source: "zsb-plan", createdAt: (old && old.createdAt) || now, updatedAt: now });
+  }
+  const created = generatePlanTasks(today());
+  render();
+  toast("已写入 " + P.plans.length + " 条每周计划 + " + P.goals.length + " 个阶段目标；目标 425 分" + (created ? "，已生成今日任务" : ""));
+  return { plans: P.plans.length, goals: P.goals.length, created };
+}
 function vPlan() {
-  const tab = ui.planTab || "week";
-  return '<div class="seg plan-tabs">' + [["today", "今日任务"], ["week", "本周安排"], ["daily", "每日计划"], ["phase", "阶段与查漏"], ["smart", "智能调整"], ["overall", "四科综合"], ["calendar", "学习日历"], ["goals", "学习目标"], ["stats", "统计分析"]].map(([k, n]) => '<button class="' + (tab === k ? "on" : "") + '" data-act="planTab" data-t="' + k + '">' + n + "</button>").join("") + "</div>" + (tab === "today" ? vToday() : tab === "week" ? '<div class="page-head"><div><h1>本周安排</h1></div></div>' + vWeek() : tab === "phase" ? vPhase() : tab === "daily" ? vDailyPlans() : tab === "smart" ? vSmartPlan() : tab === "overall" ? vOverallAnalysis() : tab === "calendar" ? vPlanCalendar() : tab === "goals" ? vStudyGoals() : vPlanStats());
+  const tab = ui.planTab || (modeIsZsb() ? "blueprint" : "week");
+  return '<div class="seg plan-tabs">' + [["blueprint", "2028 总规划"], ["today", "今日任务"], ["week", "本周安排"], ["daily", "每日计划"], ["phase", "阶段与查漏"], ["smart", "智能调整"], ["overall", "四科综合"], ["calendar", "学习日历"], ["goals", "学习目标"], ["stats", "统计分析"]].map(([k, n]) => '<button class="' + (tab === k ? "on" : "") + '" data-act="planTab" data-t="' + k + '">' + n + "</button>").join("") + "</div>" + (tab === "blueprint" ? vZsbBlueprint() : tab === "today" ? vToday() : tab === "week" ? '<div class="page-head"><div><h1>本周安排</h1></div></div>' + vWeek() : tab === "phase" ? vPhase() : tab === "daily" ? vDailyPlans() : tab === "smart" ? vSmartPlan() : tab === "overall" ? vOverallAnalysis() : tab === "calendar" ? vPlanCalendar() : tab === "goals" ? vStudyGoals() : vPlanStats());
 }
 function smartStudyStats(days) {
   const t = today(), from = addDays(t, -(days - 1)), bySubj = {}, lastDate = {}, daily = {};
@@ -7226,6 +7397,8 @@ document.addEventListener("click", async e => {
     }
     case "studyPlanDel": { const p = DB.get("studyPlans", id); if (!p) break; DB.del("studyPlans", id); render(); toastUndo("已删除每日计划", () => { DB.put("studyPlans", p); render(); }); break; }
     case "planTab": ui.planTab = el.dataset.t; render(); break;
+    case "zsbPlanApply": sheetZsbPlanApply(); break;
+    case "zsbPlanConfirm": { const r = applyZsbPlan(); if (r) { closeSheet(); render(); } break; }
     case "mistakesTab": ui.mistakesTab = el.dataset.v || "photo"; render(); break;
     case "overallPeriod": ui.overallPeriod = el.dataset.v || "30"; render(); break;
     case "overallSubjectDetail": ui.overallDetailSubj = el.dataset.subj || ""; render(); break;
