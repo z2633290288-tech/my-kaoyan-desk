@@ -773,10 +773,31 @@ main.focusmode .rest-quick .pillbtn:active{background:rgba(255,255,255,.24)}
   .ex-subj{grid-template-columns:minmax(0,1fr) minmax(0,1fr) auto;grid-template-areas:"name name del" "full target ratio";gap:10px 8px}
   .ex-subj .ex-ratio{line-height:44px;font-size:.8rem;text-align:right}
 }
+/* v1.6.27 自动更新 */
+.update-bar{display:flex;align-items:center;justify-content:center;gap:8px 14px;flex-wrap:wrap;padding:8px max(16px,env(safe-area-inset-right,0px)) 8px max(16px,env(safe-area-inset-left,0px));background:var(--b);color:#fff;font-size:.86rem;line-height:1.35;text-align:center}
+.update-bar:empty{display:none}
+.update-bar .ub-txt b{font-weight:800}
+.update-bar .ub-sub{opacity:.78;font-size:.78rem;margin-left:8px}
+.update-bar .ub-ops{display:inline-flex;align-items:center;gap:8px}
+.update-bar .ub-btn{border:0;border-radius:999px;padding:5px 14px;background:#fff;color:var(--b);font-weight:800;font-size:.8rem}
+.update-bar .ub-x{border:0;background:rgba(255,255,255,.2);color:#fff;width:24px;height:24px;border-radius:50%;line-height:1;font-size:.95rem;padding:0}
+body.zen .update-bar{display:none}
+.upd-line{display:flex;flex-wrap:wrap;align-items:center;gap:6px}
+.upd-st{display:inline-flex;align-items:center;gap:6px;font-size:.9rem;font-weight:650;flex-wrap:wrap}
+.upd-st.has{color:var(--b)}
+.upd-st.err{color:var(--st2)}
+.upd-st.ok{color:var(--st3)}
+.upd-dot{width:8px;height:8px;border-radius:50%;background:var(--b);display:inline-block;animation:upd-pulse 1s ease-in-out infinite}
+@keyframes upd-pulse{0%,100%{opacity:.35}50%{opacity:1}}
+.upd-notes{margin:0;padding-left:1.2em;display:grid;gap:5px;font-size:.9rem;line-height:1.5}
+.upd-note{font-size:.86rem;line-height:1.55;color:var(--muted);background:var(--bs);border-radius:12px;padding:10px 12px}
+.upd-note.err{color:var(--st2)}
+.upd-prog{display:grid;gap:6px}
 </style>
 
 <div class="backdrop" id="backdrop"><div class="ph"></div></div>
 <header class="topnav" id="topnav"></header>
+<div id="updateBar"></div>
 <main id="main"></main>
 <nav class="tabbar" id="tabbar" aria-label="底部导航"></nav>
 <div id="sheet"></div>
@@ -794,7 +815,7 @@ const MAX_IMPORT_CHARS = 256 * 1024 * 1024;
 const MAX_RECORD_CHARS = 1024 * 1024;
 const MAX_IMPORT_RECORDS = 50000;
 const MAX_IMPORT_PHOTOS = 5000;
-const APP_VERSION = "1.6.26";
+const APP_VERSION = "1.6.27";
 const DATA_SCHEMA_VERSION = 17;
 const SAFE_RECORD_ID = /^[^\u0000-\u001F\u007F\\<>"'&]{1,128}$/u;
 const FORBIDDEN_KEYS = new Set(["__proto__", "prototype", "constructor", "then"]);
@@ -6364,6 +6385,7 @@ function vSetup() {
   const s = S(), mode = APP_MODE, cfg = examConfig(mode), total = examConfigTotal(cfg);
   const inp = (id, label, value, attrs) => '<label class="f"><span>' + label + '</span><input type="text" id="' + id + '" value="' + esc(value || "") + '"' + (attrs || "") + '></label>';
   return '<div class="page-head"><div><div class="eyebrow">SETTINGS · 设置</div><h1>设置与备份</h1><p class="muted small">请按实际情况设置考试日期和目标分。 · <a href="LICENSE" target="_blank" rel="noopener">MIT 许可</a> · <a href="THIRD_PARTY_NOTICES.txt" target="_blank" rel="noopener">第三方声明</a></p><div class="small muted">应用版本 ' + APP_VERSION + ' · 数据版本 ' + DATA_SCHEMA_VERSION + '</div></div></div>' +
+  UPD.cardHTML() +
   '<div class="card"><div class="card-head"><h2>主题</h2><span class="small muted">上岸或韩山师范学院风格，全站配色跟着变</span></div>' + themeGrid() + "</div>" +
   homeCfgCard() +
   autoCardHTML() +
@@ -7254,6 +7276,222 @@ function sheetLanConflicts() {
   openSheet(sheetHead("局域网同步冲突记录") + '<p class="small muted" style="margin:0">两台设备在最近一次同步后都修改了同一条记录时，会保留修改时间较新的版本，并把另一个版本保存在这里，不会静默丢失。</p>' + html + '<button class="btn" data-act="close" style="width:100%">关闭</button>');
 }
 
+/* ====================== 自动更新（V1.6.27） ====================== */
+// 更新源：网页版读取同目录的 update.json（GitHub Pages 发布时一起更新）；
+// 安卓安装版读取 GitHub Pages 上的同一份 update.json，由原生插件下载安装包、校验 SHA-256 后调起系统安装。
+const UPDATE_FEED_URL = "https://z2633290288-tech.github.io/my-kaoyan-desk/update.json";
+const UPDATE_INTERVAL_MS = 6 * 60 * 60 * 1000;
+
+const UPD = (() => {
+  const KEY = "kaoyan.update.v1";
+  let st = { auto: true, lastCheckAt: 0, lastTryAt: 0, latest: null, dismissed: "", lastError: "" };
+  try { const raw = localStorage.getItem(KEY); if (raw) { const o = JSON.parse(raw); if (o && typeof o === "object") st = { ...st, ...o }; } } catch (e) {}
+  if (typeof st.auto !== "boolean") st.auto = true;
+  if (!st.latest || typeof st.latest !== "object" || typeof st.latest.version !== "string") st.latest = null;
+  let checking = false;
+  let rt = { phase: "idle", loaded: 0, total: 0, error: "" };
+  let poll = null;
+
+  const isNative = () => !!(window.__TAURI__ && window.__TAURI__.core && typeof window.__TAURI__.core.invoke === "function");
+  const isAndroid = () => isNative() && /Android/i.test(navigator.userAgent || "");
+  const clean = s => esc(String(s == null ? "" : s));
+  function save() { try { localStorage.setItem(KEY, JSON.stringify({ auto: st.auto, lastCheckAt: st.lastCheckAt, lastTryAt: st.lastTryAt, latest: st.latest, dismissed: st.dismissed, lastError: st.lastError })); } catch (e) {} }
+  function feedUrl() {
+    if (isNative()) return UPDATE_FEED_URL;
+    try { return new URL("update.json", location.href.split("#")[0]).href; } catch (e) { return "update.json"; }
+  }
+  function cmpVer(a, b) {
+    const pa = String(a == null ? "0" : a).replace(/^v/i, "").split(/[.\-+]/).map(x => parseInt(x, 10) || 0);
+    const pb = String(b == null ? "0" : b).replace(/^v/i, "").split(/[.\-+]/).map(x => parseInt(x, 10) || 0);
+    for (let i = 0; i < Math.max(pa.length, pb.length); i++) { const d = (pa[i] || 0) - (pb[i] || 0); if (d) return d > 0 ? 1 : -1; }
+    return 0;
+  }
+  function parseFeed(data) {
+    if (!data || typeof data !== "object" || Array.isArray(data)) return null;
+    if (data.app && data.app !== "kaoyan-desk") return null;
+    const version = String(data.version || "").trim().replace(/^v/i, "");
+    if (!/^\d+\.\d+\.\d+$/.test(version)) return null;
+    const notes = Array.isArray(data.notes) ? data.notes.filter(x => typeof x === "string" && x.trim()).slice(0, 24).map(x => x.trim().slice(0, 400)) : [];
+    const a = data.android && typeof data.android === "object" ? data.android : null;
+    let android = null;
+    if (a && typeof a.url === "string" && /^https:\/\//i.test(a.url)) android = { url: a.url, size: Math.max(0, +a.size || 0), sha256: /^[0-9a-f]{64}$/i.test(String(a.sha256 || "")) ? String(a.sha256).toLowerCase() : "" };
+    return { version, releasedAt: typeof data.releasedAt === "string" ? data.releasedAt.slice(0, 40) : "", notes, android };
+  }
+  function available() { const l = st.latest; return l && cmpVer(l.version, APP_VERSION) > 0 ? l : null; }
+  function sizeText(n) { n = +n || 0; if (!n) return ""; return n >= 1048576 ? (n / 1048576).toFixed(1) + " MB" : Math.max(1, Math.round(n / 1024)) + " KB"; }
+  function timeText(ts) { if (!ts) return ""; const d = new Date(ts), now = new Date(); const hm = pad(d.getHours()) + ":" + pad(d.getMinutes()); return d.toDateString() === now.toDateString() ? "今天 " + hm : (d.getMonth() + 1) + "月" + d.getDate() + "日 " + hm; }
+  function errText(e) { if (!e) return "未知错误"; if (typeof e === "string") return e; return String(e.message || e.error || e) || "未知错误"; }
+
+  async function check(manual) {
+    if (checking) return false;
+    checking = true; st.lastError = ""; refresh();
+    let found = false;
+    try {
+      const target = feedUrl();
+      const url = target + (target.indexOf("?") >= 0 ? "&" : "?") + "t=" + Date.now();
+      const ctl = typeof AbortController === "function" ? new AbortController() : null;
+      const timer = ctl ? setTimeout(() => { try { ctl.abort(); } catch (e) {} }, 10000) : null;
+      let res;
+      try { res = await fetch(url, { cache: "no-store", signal: ctl ? ctl.signal : undefined }); }
+      finally { if (timer) clearTimeout(timer); }
+      if (!res || !res.ok) throw new Error("HTTP " + (res ? res.status : "?"));
+      const info = parseFeed(await res.json());
+      if (!info) throw new Error("更新信息格式不正确");
+      st.latest = info; st.lastCheckAt = Date.now(); found = cmpVer(info.version, APP_VERSION) > 0;
+      if (manual) toast(found ? "发现新版本 v" + info.version : "已是最新版本");
+    } catch (e) {
+      st.lastError = (e && e.name === "AbortError") ? "请求超时" : errText(e);
+      if (manual) toast("检查更新失败：" + st.lastError);
+    } finally {
+      checking = false; st.lastTryAt = Date.now(); save(); refresh();
+    }
+    return found;
+  }
+  function maybeAuto(force) {
+    if (!st.auto) return;
+    const last = Math.max(st.lastTryAt || 0, st.lastCheckAt || 0);
+    if (!force && Date.now() - last < UPDATE_INTERVAL_MS) return;
+    if (navigator.onLine === false) return;
+    check(false);
+  }
+
+  function bannerHTML() {
+    const info = available(); if (!info || st.dismissed === info.version || ui.view === "focus") return "";
+    return '<div class="update-bar" role="status"><span class="ub-txt"><b>发现新版本 v' + clean(info.version) + '</b><span class="ub-sub">当前 v' + clean(APP_VERSION) + "</span></span>" +
+      '<span class="ub-ops"><button class="ub-btn" data-act="updateOpen">查看更新</button><button class="ub-x" data-act="updateDismiss" aria-label="稍后提醒">×</button></span></div>';
+  }
+  function cardStatus() {
+    const info = available();
+    if (checking) return '<span class="upd-st"><i class="upd-dot"></i>正在检查更新…</span>';
+    if (info) return '<span class="upd-st has">发现新版本 <b class="num">v' + clean(info.version) + "</b>" + (info.releasedAt ? " · 发布于 " + clean(info.releasedAt.slice(0, 10)) : "") + "</span>";
+    if (st.lastError) return '<span class="upd-st err">检查失败：' + clean(st.lastError) + "</span>";
+    return '<span class="upd-st ok">已是最新版本</span>' + (st.lastCheckAt ? '<span class="small muted"> · 上次检查 ' + clean(timeText(st.lastCheckAt)) + "</span>" : "");
+  }
+  function cardHTML() {
+    const info = available();
+    const lastLine = st.lastCheckAt ? "上次检查 " + timeText(st.lastCheckAt) : "尚未检查";
+    const how = !isNative() ? "网页版：刷新页面即可用上新版本。" : (isAndroid() ? "安装版：下载新安装包并调起系统安装，覆盖安装不会清掉本机学习记录。" : "桌面版：请到项目发布页下载新版安装包。");
+    return '<div class="card" id="updateCard"><div class="card-head"><h2>应用更新</h2><span class="small muted">当前版本 <span class="num">v' + clean(APP_VERSION) + "</span></span></div>" +
+      '<div class="form"><div class="upd-line">' + cardStatus() + "</div>" +
+      '<div class="row" style="flex-wrap:wrap;gap:8px"><button class="btn" data-act="updateCheck"' + (checking ? " disabled" : "") + ">" + (checking ? "检查中…" : "检查更新") + "</button>" +
+      (info ? '<button class="btn pri" data-act="updateOpen">查看并更新 →</button>' : "") + "</div>" +
+      '<label class="row small" style="gap:8px;align-items:center;margin:2px 0"><input type="checkbox" id="updateAuto" data-act="updateAuto"' + (st.auto ? " checked" : "") + "> 自动检查更新（启动或切回应用时，每 6 小时最多一次）</label>" +
+      '<p class="small muted" style="margin:0">' + clean(how) + "　·　" + clean(lastLine) + "</p></div></div>";
+  }
+  function metaChips(info) {
+    const chips = ['<span class="chip acc">新版本 v' + clean(info.version) + "</span>", '<span class="chip">当前 v' + clean(APP_VERSION) + "</span>"];
+    if (info.releasedAt) chips.push('<span class="chip">' + clean(info.releasedAt.slice(0, 10)) + "</span>");
+    if (info.android && info.android.size) chips.push('<span class="chip">安装包 ' + clean(sizeText(info.android.size)) + "</span>");
+    return '<div class="chips">' + chips.join("") + "</div>";
+  }
+  function actionHTML() {
+    const info = available(); if (!info) return '<p class="small muted" style="margin:0">当前已是最新版本，无需更新。</p><button class="btn" data-act="updateCheck">重新检查</button>';
+    if (!isNative()) return '<p class="small muted" style="margin:0">网页版只需刷新页面即可用上新版本，本机学习记录不受影响。</p><button class="btn pri" data-act="updateReload" style="width:100%">刷新页面，使用新版本</button>';
+    if (!isAndroid()) return '<p class="small muted" style="margin:0">桌面版请到项目发布页下载新版安装包后覆盖安装。</p>';
+    const a = info.android;
+    if (!a || !a.url) return '<p class="upd-note err">更新信息里没有安卓安装包地址，请稍后再试。</p><button class="btn" data-act="updateCheck">重新检查</button>';
+    const p = rt.phase;
+    if (p === "downloading") {
+      const total = rt.total || a.size || 0; const pct = total ? Math.min(100, Math.round(rt.loaded / total * 100)) : 0;
+      return '<div class="upd-prog"><div class="bar"><i style="width:' + (total ? pct : 35) + "%;background:var(--b)" + (total ? "" : ";animation:upd-pulse 1.2s ease-in-out infinite") + '"></i></div>' +
+        '<div class="small muted">' + (total ? "正在下载 " + clean(sizeText(rt.loaded)) + " / " + clean(sizeText(total)) + " · " + pct + "%" : "正在下载 " + clean(sizeText(rt.loaded)) + "…") + "</div></div>";
+    }
+    if (p === "done") return '<div class="upd-note">安装包已下载完成。</div><button class="btn pri" data-act="updateInstall" style="width:100%">立即安装</button>';
+    if (p === "need_permission") return '<div class="upd-note">系统需要允许本应用安装未知来源的应用。点下方按钮去系统设置打开开关，然后返回本页面，会自动继续安装。</div><button class="btn pri" data-act="updateInstall" style="width:100%">去设置允许安装</button>';
+    if (p === "installing") return '<div class="upd-note">已调起系统安装程序：按提示点「安装」→「更新」即可覆盖安装。安装完成后重新打开应用，就是新版本了；学习记录保存在本机，不会丢失。</div><button class="btn" data-act="updateClose" style="width:100%">知道了</button>';
+    if (p === "error") return '<div class="upd-note err">更新失败：' + clean(rt.error || "未知错误") + '</div><button class="btn pri" data-act="updateDownload" style="width:100%">重试下载</button>';
+    return '<p class="small muted" style="margin:0">下载完成后会调起系统安装，按提示覆盖安装即可；安装包约 ' + clean(sizeText(a.size) || "10 MB") + "，学习记录保留在本机。</p>" +
+      '<button class="btn pri" data-act="updateDownload" style="width:100%">下载并安装 v' + clean(info.version) + "</button>" +
+      '<p class="small muted" style="margin:0;text-align:center">如果下载失败，可稍后重试；也可以把新安装包传到手机后手动安装。</p>';
+  }
+  function sheetHTML() {
+    const info = available();
+    if (!info) return sheetHead("应用更新") + '<p class="small muted" style="margin:0">当前版本 v' + clean(APP_VERSION) + "，已是最新版本。</p>" + '<button class="btn" data-act="updateCheck">重新检查</button>';
+    return sheetHead("发现新版本 v" + clean(info.version)) + metaChips(info) +
+      (info.notes.length ? '<ul class="upd-notes">' + info.notes.map(n => "<li>" + clean(n) + "</li>").join("") + "</ul>" : '<p class="small muted" style="margin:0">本次更新没有附带说明。</p>') +
+      '<div id="updAction">' + actionHTML() + "</div>";
+  }
+  function paintBanner() { const b = $("#updateBar"); if (b) b.innerHTML = bannerHTML(); }
+  function refresh() {
+    try { paintBanner(); } catch (e) {}
+    try { const c = $("#updateCard"); if (c) c.outerHTML = cardHTML(); } catch (e) {}
+    try { const a = $("#updAction"); if (a) a.innerHTML = actionHTML(); } catch (e) {}
+  }
+  function setRt(patch) {
+    const before = JSON.stringify(rt);
+    rt = { ...rt, ...patch };
+    if (JSON.stringify(rt) !== before) { try { const a = $("#updAction"); if (a) a.innerHTML = actionHTML(); } catch (e) {} }
+  }
+
+  async function call(cmd, args) {
+    if (!isNative()) throw new Error("当前环境不支持应用内更新");
+    return window.__TAURI__.core.invoke("plugin:updater|" + cmd, args || {});
+  }
+  function stopPoll() { if (poll) { clearInterval(poll); poll = null; } }
+  function startPoll() {
+    if (poll) return;
+    poll = setInterval(async () => {
+      try { const r = await call("status", {}); applyStatus(r); }
+      catch (e) { stopPoll(); setRt({ phase: "error", error: "读取下载进度失败：" + errText(e) }); }
+    }, 450);
+  }
+  function applyStatus(r) {
+    if (!r || typeof r !== "object") return;
+    if (r.state === "downloading") { setRt({ phase: "downloading", loaded: +r.loaded || 0, total: +r.total || 0, error: "" }); if (!poll) startPoll(); return; }
+    if (r.state === "done") {
+      stopPoll();
+      if (rt.phase === "installing") return;
+      if (rt.phase === "need_permission") { if (r.canInstall) installNow(); return; }
+      setRt({ phase: "done", error: "" });
+      if ($("#updAction")) installNow();
+      return;
+    }
+    if (r.state === "error") { stopPoll(); setRt({ phase: "error", error: r.error || "下载失败" }); return; }
+    if (rt.phase === "downloading") { stopPoll(); setRt({ phase: "idle" }); }
+  }
+  async function startDownload() {
+    const info = available(); if (!info || !info.android || !isAndroid() || rt.phase === "downloading") return;
+    stopPoll();
+    setRt({ phase: "downloading", loaded: 0, total: info.android.size || 0, error: "" });
+    try {
+      const r = await call("download", { url: info.android.url, version: info.version, sha256: info.android.sha256 || "" });
+      applyStatus(r);
+      if (r && r.state === "downloading") startPoll();
+    } catch (e) { stopPoll(); setRt({ phase: "error", error: "无法开始下载：" + errText(e) }); }
+  }
+  async function installNow() {
+    if (!isAndroid()) return;
+    try {
+      const r = await call("install", {});
+      if (r && r.state === "need_permission") { stopPoll(); setRt({ phase: "need_permission" }); }
+      else if (r && r.state === "installing") { stopPoll(); setRt({ phase: "installing" }); }
+      else if (r) applyStatus(r);
+    } catch (e) { stopPoll(); setRt({ phase: "error", error: "无法调起安装：" + errText(e) }); }
+  }
+  function open() {
+    openSheet(sheetHTML());
+    if (isAndroid()) {
+      call("status", {}).then(r => { if (r && r.state && r.state !== "idle") applyStatus(r); else if (rt.phase === "downloading" && !poll) startPoll(); }).catch(() => {});
+      if (rt.phase === "downloading") startPoll();
+    }
+  }
+  async function onVisible() {
+    if (isAndroid() && rt.phase === "need_permission" && $("#updAction")) {
+      try { const r = await call("status", {}); if (r && r.canInstall) { installNow(); return; } } catch (e) {}
+    }
+    maybeAuto(false);
+  }
+  function dismiss() { const info = available(); if (info) st.dismissed = info.version; save(); refresh(); }
+  function setAuto(on) { st.auto = !!on; save(); if (st.auto) maybeAuto(true); }
+  async function reloadPage() {
+    try { if ("serviceWorker" in navigator) { const reg = await navigator.serviceWorker.getRegistration(); if (reg) { try { await reg.update(); } catch (e) {} } } } catch (e) {}
+    try { if (typeof caches !== "undefined" && caches && caches.keys) { const keys = await caches.keys(); await Promise.all(keys.filter(k => k.indexOf("study-desk:") === 0).map(k => caches.delete(k))); } } catch (e) {}
+    location.reload();
+  }
+  function boot() { paintBanner(); maybeAuto(false); }
+  return { boot, check, maybeAuto, onVisible, open, dismiss, setAuto, startDownload, installNow, reloadPage, refresh, paintBanner, available, cmpVer, feedUrl, isNative, isAndroid, sizeText, cardHTML, sheetHTML, bannerHTML, state: () => ({ ...st }), runtime: () => ({ ...rt }) };
+})();
+
 /* ====================== 示例数据 ====================== */
 function loadDemo() {
   const pick = (s, n, st) => allKps(s).slice(0, n).forEach((k, i) => setStatus(k.id, typeof st === "function" ? st(i) : st));
@@ -7370,6 +7608,7 @@ function render() {
   if (ui.view === "today") fillPhotos();
   syncWake();
   if (["progress", "kb"].includes(ui.view) && !ui.sheet && !DB.get("meta", "bulkSeen") && !DB.all("progress").some(p => p.status)) { DB.put("meta", { id: "bulkSeen" }); setTimeout(() => sheetBulk(ui.view === "kb" ? ui.kbSubj : "math"), 350); }
+  try { UPD.paintBanner(); } catch (e) {}
 }
 function chKps(s, ch) { return allKps(s).filter(k => k.chapter === ch); }
 function bulkSet(s, ch, st) {
@@ -7401,6 +7640,13 @@ document.addEventListener("click", async e => {
   switch (a) {
     case "go": closeSheet(); go(el.dataset.v); break;
     case "close": closeSheet(); render(); break;
+    case "updateOpen": UPD.open(); break;
+    case "updateDismiss": UPD.dismiss(); break;
+    case "updateCheck": UPD.check(true); break;
+    case "updateReload": UPD.reloadPage(); break;
+    case "updateDownload": UPD.startDownload(); break;
+    case "updateInstall": UPD.installNow(); break;
+    case "updateClose": closeSheet(); render(); break;
     case "cycle": cycle(id); render(); break;
     case "kbSubj": ui.kbSubj = el.dataset.s; render(); break;
     case "kbFilter": ui.kbFilter = el.dataset.f; render(); break;
@@ -7997,6 +8243,7 @@ document.addEventListener("input", e => {
   if (e.target.id && e.target.id.startsWith("ex") && !e.target.id.startsWith("exam")) examDraftSave();
 });
 document.addEventListener("change", e => {
+  if (e.target.id === "updateAuto") { UPD.setAuto(e.target.checked); return; }
   if (e.target.id === "ecLessonChapter") { const c = knowledgeTree("cs").chapters.find(x => x.id === e.target.value); if (c && c.kps[0]) sheetElectronicLesson(c.kps[0].id); }
   if (e.target.id === "mfReason") { ui.mf.reason = e.target.value; render(); }
   if (e.target.id === "mfChapter") { ui.mf.chapter = e.target.value; ui.mf.kp = "all"; render(); }
@@ -8062,6 +8309,8 @@ document.addEventListener("focusin", e => {
 document.addEventListener("keydown", e => { if (e.key === "Escape" && ui.sheet) { closeSheet(); render(); } if (e.key === "Enter" && e.target.id === "todoText") { const b = document.querySelector('[data-act="todoAdd"]'); if (b) b.click(); } if ((e.key === "Enter" || e.key === " ") && e.target.closest && e.target.closest('[data-act="cardFlip"]')) { e.preventDefault(); const flip = e.target.closest('[data-act="cardFlip"]'); flip.click(); } });
 setInterval(tick, 1000);
 document.addEventListener("visibilitychange", () => { if (!document.hidden && !ui.sheet) render(); else syncWake(); });
+document.addEventListener("visibilitychange", () => { if (!document.hidden) { try { UPD.onVisible(); } catch (e) {} } });
+window.addEventListener("online", () => { try { UPD.maybeAuto(false); } catch (e) {} });
 
 /* ====================== 启动 ====================== */
 (async () => {
@@ -8086,6 +8335,7 @@ document.addEventListener("visibilitychange", () => { if (!document.hidden && !u
   try { if (navigator.storage && navigator.storage.persist) navigator.storage.persist(); } catch (e) {}
   let h = location.hash.slice(1); h = ALIAS[h] || h; const homeFallback = VIEW_KEYS.includes(S().homeView) ? S().homeView : "home"; ui.view = VIEW_KEYS.includes(h) || h === "more" ? h : homeFallback;
   render(); showQuote(); SYNC.start();
+  setTimeout(() => { try { UPD.boot(); } catch (e) {} }, 1800);
   try { LAN.boot(); } catch (e) {}
   if (legacySyncScrubbed) toast("已清除旧版本明文保存的同步密码，请重新输入");
   if (dataMigrated) toast("数据已升级到版本 " + DATA_SCHEMA_VERSION + "，原有记录保留");

@@ -180,6 +180,9 @@ jobs:
       - name: Phase 6 mobile UI repair tests
         env: { PLAYWRIGHT_CHANNEL: chrome }
         run: node tests/phase6-mobile-ui-repair.test.mjs
+      - name: Phase 6 auto update tests
+        env: { PLAYWRIGHT_CHANNEL: chrome }
+        run: node tests/phase6-auto-update.test.mjs
   rust:
     runs-on: ubuntu-latest
     timeout-minutes: 30

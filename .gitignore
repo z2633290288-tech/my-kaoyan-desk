@@ -23,6 +23,8 @@ node_modules/
 
 !package.json
 !package-lock.json
+!update.json
+!src-tauri/capabilities/*.json
 !test-data/*.json
 !docs/images/
 !docs/images/*.png

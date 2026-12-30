@@ -338,9 +338,35 @@ async fn export_file(_name: String, _content: String) -> Reply<bool> {
     Err("Android 版暂不支持直接保存导出文件".into())
 }
 
+#[cfg(target_os = "android")]
+mod updater {
+    use tauri::{
+        plugin::{Builder, TauriPlugin},
+        Runtime,
+    };
+
+    // 应用内更新：把 Kotlin 的 UpdaterPlugin 注册为 "updater" 插件，
+    // 前端通过 plugin:updater|download / status / install 调用（权限见 capabilities/default.json）。
+    pub fn init<R: Runtime>() -> TauriPlugin<R> {
+        Builder::new("updater")
+            .setup(|_app, api| {
+                let _handle =
+                    api.register_android_plugin("io.github.kaoyan_desk.study", "UpdaterPlugin")?;
+                Ok(())
+            })
+            .build()
+    }
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
-    tauri::Builder::default()
+    #[allow(unused_mut)]
+    let mut builder = tauri::Builder::default();
+    #[cfg(target_os = "android")]
+    {
+        builder = builder.plugin(updater::init());
+    }
+    builder
         .setup(|app| {
             let dir = app.path().app_data_dir()?;
             std::fs::create_dir_all(&dir)?;
