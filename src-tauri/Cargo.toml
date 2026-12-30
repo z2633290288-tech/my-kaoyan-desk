@@ -1,6 +1,6 @@
 [package]
 name = "kaoyan-desk"
-version = "1.6.28"
+version = "1.6.29"
 edition = "2021"
 license = "MIT"
 authors = ["Kaoyan Desk contributors"]
@@ -32,3 +32,6 @@ custom-protocol = ["tauri/custom-protocol"]
 
 [profile.release]
 strip = true
+lto = true
+codegen-units = 1
+opt-level = "z"

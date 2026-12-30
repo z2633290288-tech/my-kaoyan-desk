@@ -1,7 +1,7 @@
 // 生成自动更新清单 update.json，并把安卓安装包放进 download/ 目录（随 GitHub Pages 一起发布）。
 // 用法：node scripts/update-feed.mjs --apk <安装包路径> --notes <每行一条更新说明的文本文件>
-// 说明：APK 复制为 download/kaoyan-desk-arm64-<version>.apk（带版本号，避免 Pages CDN 缓存旧包），
-//       旧版本 APK 会从 download/ 清理；update.json 写入版本号、发布时间、更新说明、安装包地址/大小/SHA-256。
+// 说明：APK 复制为 download/kaoyan-desk-arm64-<version>.apk（带版本号，避免 Pages CDN / jsDelivr 缓存旧包），
+//       旧版本 APK 会从 download/ 清理；update.json 写入版本号、发布时间、更新说明、安装包地址（url + mirrors 多线路）/大小/SHA-256。
 import { createHash } from "node:crypto";
 import { copyFileSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
@@ -26,12 +26,22 @@ const src = resolve(apk);
 if (src !== dest) copyFileSync(src, dest);
 const buf = readFileSync(dest);
 const sha256 = createHash("sha256").update(buf).digest("hex");
+// 安装包下载线路：主线路用 jsDelivr（gcore 节点，国内通常比 GitHub Pages 快），
+// 其余 jsDelivr 节点备用，最后是 GitHub Pages 兜底；应用端会先测速再挑最快的一条。
+// 文件名带版本号，新版本是新路径，不会被 jsDelivr 缓存成旧包。
+const ghPath = `z2633290288-tech/my-kaoyan-desk@main/download/${name}`;
+const mirrors = [
+  `https://gcore.jsdelivr.net/gh/${ghPath}`,
+  `https://fastly.jsdelivr.net/gh/${ghPath}`,
+  `https://cdn.jsdelivr.net/gh/${ghPath}`,
+  `https://z2633290288-tech.github.io/my-kaoyan-desk/download/${name}`,
+];
 const feed = {
   app: "kaoyan-desk",
   version,
   releasedAt: new Date().toISOString(),
   notes,
-  android: { url: `https://z2633290288-tech.github.io/my-kaoyan-desk/download/${name}`, size: buf.length, sha256 },
+  android: { url: mirrors[0], mirrors: mirrors.slice(1), size: buf.length, sha256 },
 };
 writeFileSync(resolve(root, "update.json"), JSON.stringify(feed, null, 2) + "\n");
 console.log(`update.json: v${version} · ${buf.length} B · ${sha256}`);
