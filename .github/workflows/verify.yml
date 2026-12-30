@@ -168,6 +168,9 @@ jobs:
       - name: Phase 6 focus custom duration tests
         env: { PLAYWRIGHT_CHANNEL: chrome }
         run: node tests/phase6-focus-custom.test.mjs
+      - name: Phase 6 KB textbook tests
+        env: { PLAYWRIGHT_CHANNEL: chrome }
+        run: node tests/phase6-kb-textbook.test.mjs
   rust:
     runs-on: ubuntu-latest
     timeout-minutes: 30

@@ -87,6 +87,7 @@ assert.equal(saved.sub, "准备开始");
 assert.match(saved.toast, /自定义 37 分钟/);
 
 // 刷新后保留自定义时长与显示
+await page.evaluate(() => DB.flush());
 await page.reload();
 await page.waitForFunction(() => document.querySelector("#main")?.innerHTML.length > 50, null, { timeout: 15000 });
 await page.waitForTimeout(350);

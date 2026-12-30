@@ -39,7 +39,7 @@ await page.waitForTimeout(300);
 
 await page.evaluate(() => { ui.qbankTab = "epractice"; render(); });
 await page.locator("#epMode").selectOption("kp");
-await page.locator("#epKp").selectOption("cs-ch-3-kp-3");
+await page.locator("#epKp").selectOption("cs-ch-3-kp-4");
 await page.locator("#epCount").fill("1");
 await page.locator('[data-act="epStart"]').click();
 await page.waitForTimeout(150);
@@ -61,8 +61,8 @@ const streak = await page.evaluate(() => { const w = DB.get("qWrong", "eq-ec2-3"
 assert.deepEqual(streak, { wrongCount: 1, correctStreak: 2, correctCount: 2, canMaster: true, history: 3, marked: false });
 
 await page.evaluate(async () => {
-  markWrong(questionById("eq-ec1-1"), "A", "test");
-  markWrong(questionById("eq-ec1-1"), "A", "test");
+  markWrong(questionById("eq-ec2-1"), "正确", "test");
+  markWrong(questionById("eq-ec2-1"), "正确", "test");
   qWrongAddManual(questionById("eq-ec4-1"));
   await DB.flush();
 });
@@ -71,16 +71,16 @@ const modes = await page.evaluate(() => ({
   repeat: selectElectronicPracticeQuestions("wrongRepeat", {}).map(q => q.id),
   marked: selectElectronicPracticeQuestions("wrongMarked", {}).map(q => q.id),
   weak: selectElectronicPracticeQuestions("weak", {}).map(q => q.id),
-  filterCount: (() => { const old = { ...ui }; ui.qwSubj = "cs"; ui.qwKp = "cs-ch-3-kp-3"; ui.qwWrongCount = "all"; ui.qwFilter = "all"; const n = qWrongFiltered().map(x => x.id); Object.assign(ui, old); return n; })(),
+  filterCount: (() => { const old = { ...ui }; ui.qwSubj = "cs"; ui.qwKp = "cs-ch-3-kp-4"; ui.qwWrongCount = "all"; ui.qwFilter = "all"; const n = qWrongFiltered().map(x => x.id); Object.assign(ui, old); return n; })(),
   repeatFilter: (() => { const old = { ...ui }; ui.qwSubj = "cs"; ui.qwKp = "all"; ui.qwWrongCount = "2"; ui.qwFilter = "all"; const n = qWrongFiltered().map(x => x.id); Object.assign(ui, old); return n; })(),
   sorted: qWrongRecords().every((w, i, a) => i === 0 || (a[i - 1].lastWrongAt || 0) >= (w.lastWrongAt || 0)),
 }));
-assert.ok(modes.wrong.includes("eq-ec2-3") && modes.wrong.includes("eq-ec1-1") && modes.wrong.includes("eq-ec4-1"));
-assert.deepEqual(modes.repeat, ["eq-ec1-1"]);
+assert.ok(modes.wrong.includes("eq-ec2-3") && modes.wrong.includes("eq-ec2-1") && modes.wrong.includes("eq-ec4-1"));
+assert.deepEqual(modes.repeat, ["eq-ec2-1"]);
 assert.deepEqual(modes.marked, ["eq-ec4-1"]);
 assert.ok(modes.weak.includes("eq-ec2-3"));
 assert.deepEqual(modes.filterCount, ["eq-ec2-3"]);
-assert.deepEqual(modes.repeatFilter, ["eq-ec1-1"]);
+assert.deepEqual(modes.repeatFilter, ["eq-ec2-1"]);
 assert.equal(modes.sorted, true);
 
 await page.evaluate(() => { ui.qbankTab = "wrong"; ui.qwSubj = "cs"; render(); });

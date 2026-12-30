@@ -741,7 +741,7 @@ const MAX_IMPORT_CHARS = 256 * 1024 * 1024;
 const MAX_RECORD_CHARS = 1024 * 1024;
 const MAX_IMPORT_RECORDS = 50000;
 const MAX_IMPORT_PHOTOS = 5000;
-const APP_VERSION = "1.6.20";
+const APP_VERSION = "1.6.21";
 const DATA_SCHEMA_VERSION = 17;
 const SAFE_RECORD_ID = /^[^\u0000-\u001F\u007F\\<>"'&]{1,128}$/u;
 const FORBIDDEN_KEYS = new Set(["__proto__", "prototype", "constructor", "then"]);
@@ -1632,14 +1632,332 @@ const DEFAULT_ELECTRONIC_LESSONS = [
     practice: { question: "模 8 计数器输入时钟 8 kHz，输出频率是多少？", answer: "输出频率为 8 kHz/8=1 kHz。", analysis: "模 N 计数器每 N 个输入脉冲循环一次，所以输出完成一次循环的频率是输入频率的 1/N。" },
   },
 ];
+const ELECTRONIC_NEW_LESSONS = {
+  "cs-ch-1-kp-2": {
+    title: "放大电路模型",
+    explanation: "放大电路的作用是把微弱输入信号放大到负载需要的幅度，同时保持波形不失真。常用电压放大模型表示：输入端用输入电阻 Ri 表示对信号源的负载效应，输出端用受控电压源 Avo·ui 串联输出电阻 Ro 表示带负载能力。信号源有内阻时，Ri 越大，输入端分到的电压越大；Ro 越小，带负载后输出电压下降越少。放大的本质是用直流电源的能量，受输入信号控制转换成输出信号的能量。",
+    formula: "ui = us·Ri/(Rs+Ri)；uo = Avo·ui·RL/(Ro+RL)",
+    symbols: ["Ri：输入电阻", "Ro：输出电阻", "Avo：开路电压放大倍数", "Rs：信号源内阻", "RL：负载电阻"],
+    example: { question: "信号源 us=10 mV、Rs=1 kΩ，放大器 Ri=9 kΩ、Avo=100、Ro=100 Ω，接 RL=900 Ω，求 uo。", steps: ["输入端分压：ui=10×9/(1+9)=9 mV", "开路输出电压：Avo·ui=100×9 mV=0.9 V", "输出端再分压：uo=0.9×900/(100+900)=0.81 V"], answer: "约 0.81 V" },
+    practice: { question: "若把上述放大器换成 Ri 更小，ui 会变大还是变小？", answer: "变小。", analysis: "ui=us·Ri/(Rs+Ri)，Ri 越小，信号源内阻上分压越多，输入电压越小。" },
+  },
+  "cs-ch-1-kp-3": {
+    title: "放大电路的主要性能指标",
+    explanation: "主要指标有电压放大倍数 Au（输出与输入电压之比）、输入电阻 Ri、输出电阻 Ro、通频带 BW 和非线性失真等。Au 表示放大能力；Ri 越大对信号源索取电流越小；Ro 越小带负载能力越强；通频带指放大倍数下降到中频值的 0.707 倍之间对应的频率范围；最大不失真输出幅度反映动态范围。",
+    formula: "Au = uo/ui；BW = fH − fL；上限截止频率处 |Au| = 0.707|AuM|",
+    symbols: ["Au：电压放大倍数", "Ri：输入电阻", "Ro：输出电阻", "BW：通频带", "fL/fH：下限/上限截止频率"],
+    example: { question: "某放大器中频 Au=100，当频率升高到 1 MHz 时 |Au| 降为 70.7，求上限截止频率。", steps: ["70.7=100×0.707，正好是 0.707 倍", "按定义该频率即上限截止频率", "所以 fH=1 MHz"], answer: "fH = 1 MHz" },
+    practice: { question: "电压放大倍数 100 对应多少分贝？", answer: "40 dB。", analysis: "Au(dB)=20lg100=20×2=40 dB。" },
+  },
+  "cs-ch-4-kp-1": {
+    title: "金属-氧化物-半导体场效应三极管",
+    explanation: "MOSFET 有源极 S、栅极 G、漏极 D 和衬底 B。以 N 沟道增强型为例：栅源电压 uGS 小于开启电压 UGS(th) 时没有导电沟道，iD=0；uGS 大于开启电压后形成反型层沟道，uGS 越大沟道越厚，iD 越大。MOSFET 是电压控制电流器件，栅极几乎不取电流，输入电阻极高。漏源电压较小时工作在可变电阻区，uDS 增大到 uGS−UGS(th) 后进入恒流区（饱和区），放大电路通常工作在恒流区。",
+    formula: "恒流区（N 沟道增强型）近似：iD = (K/2)(uGS − UGS(th))²",
+    symbols: ["uGS：栅源电压", "uDS：漏源电压", "UGS(th)：开启电压", "iD：漏极电流", "K：导电因子"],
+    example: { question: "N 沟道增强型 MOSFET 的 UGS(th)=2 V，uGS=4 V，uDS=8 V，判断工作区域。", steps: ["uGS−UGS(th)=4−2=2 V>0，已形成沟道", "uDS=8 V > uGS−UGS(th)=2 V", "满足恒流区条件，器件工作在恒流区"], answer: "恒流区（饱和区）" },
+    practice: { question: "若 uGS 降到 1.5 V，器件处于什么状态？", answer: "截止区，iD≈0。", analysis: "uGS 小于开启电压 2 V，没有导电沟道，漏极电流近似为零。" },
+  },
+  "cs-ch-4-kp-2": {
+    title: "MOSFET 基本共源极放大电路",
+    explanation: "共源极放大电路以源极为输入与输出的公共端，栅极输入、漏极输出。直流偏置使 MOSFET 工作在恒流区，常用分压式偏置：栅极由电阻分压提供固定 uGS，源极接电阻 RS 稳定工作点，漏极接 RD 把电流变化转换为电压变化。交流输入电压叠加在静态电压上，经跨导放大在 RD 上得到反相放大的输出电压。",
+    formula: "UGSQ = UG − IDQ·RS；IDQ ≈ (K/2)(UGSQ − UGS(th))²；UDSQ = VDD − IDQ(RD+RS)",
+    symbols: ["VDD：电源电压", "RD：漏极电阻", "RS：源极电阻", "UG：栅极分压电压", "gm：跨导"],
+    example: { question: "分压偏置 N 沟道 MOSFET：VDD=12 V，RD=3 kΩ，RS=1 kΩ，UG=4 V，UGS(th)=2 V，K=2 mA/V²，求 IDQ。", steps: ["UGSQ=4−IDQ×1", "代入 IDQ=(K/2)(UGSQ−2)²，试取 IDQ=1 mA：左边 1，UGSQ=3 V，右边 1×(3−2)²=1，成立", "所以 IDQ≈1 mA"], answer: "IDQ ≈ 1 mA" },
+    practice: { question: "该电路 UDSQ 是多少？", answer: "UDSQ=12−1×(3+1)=8 V。", analysis: "漏源电压等于电源电压减去 RD 与 RS 上的总压降。" },
+  },
+  "cs-ch-4-kp-3": {
+    title: "图解分析法",
+    explanation: "图解分析法在输出特性曲线族上作图求解。先在输出特性曲线上画出直流负载线，由电源 VDD 和 RD+RS 决定两个截距；负载线与 uGS=UGSQ 那条特性曲线的交点就是静态工作点 Q（IDQ、UDSQ）。进行动态分析时，再在 Q 点附近画交流负载线，斜率由交流等效负载决定；输入信号变化时沿特性曲线找到对应的输出波形，可以直观看出是否进入截止区或可变电阻区而产生失真。",
+    formula: "直流负载线：uDS = VDD − iD(RD+RS)；交流负载线斜率：−1/(RD∥RL)",
+    symbols: ["直流负载线：由直流回路决定", "交流负载线：过 Q 点，斜率由交流负载决定", "Q 点：静态工作点", "截止失真/饱和失真"],
+    example: { question: "VDD=12 V，RD+RS=4 kΩ，求直流负载线的两个截距。", steps: ["令 iD=0，uDS=12 V，交横轴于 (12 V, 0)", "令 uDS=0，iD=12/4=3 mA，交纵轴于 (0, 3 mA)", "连接两点即得直流负载线"], answer: "横轴截距 12 V，纵轴截距 3 mA" },
+    practice: { question: "静态工作点 Q 偏低接近截止区时，输入负半周会出现什么失真？", answer: "截止失真。", analysis: "Q 点过低，输入负半周使 iD 减小时管子提前截止，输出顶部被削平，称为截止失真。" },
+  },
+  "cs-ch-4-kp-4": {
+    title: "小信号模型分析法",
+    explanation: "当输入信号很小、管子工作在恒流区 Q 点附近时，可以把 MOSFET 线性化：栅源之间用开路表示（输入电阻极大），漏源之间用受控电流源 gm·ugs 表示，并并联输出电阻 rds。gm 等于恒流区转移特性在 Q 点处的斜率，与 IDQ 的平方根成正比。把小信号模型代入交流通路，即可计算电压放大倍数、输入电阻和输出电阻。",
+    formula: "gm = 2√(K·IDQ)（恒流区近似）；共源极：Au = −gm(RD∥RL∥rds)；Ri ≈ ∞；Ro ≈ RD∥rds",
+    symbols: ["gm：跨导", "ugs：栅源小信号电压", "rds：输出电阻", "Au：电压放大倍数"],
+    example: { question: "gm=2 mA/V，RD=5 kΩ，RL=10 kΩ，rds 忽略，求共源极电压放大倍数。", steps: ["交流负载 RD∥RL=5×10/15≈3.33 kΩ", "Au=−gm(RD∥RL)=−2×3.33≈−6.7", "负号表示输出与输入反相"], answer: "Au ≈ −6.7" },
+    practice: { question: "若 IDQ 增大到原来的 4 倍，gm 变为原来的几倍？", answer: "2 倍。", analysis: "gm 与 √IDQ 成正比，IDQ 变 4 倍，gm 变为 √4=2 倍。" },
+  },
+  "cs-ch-4-kp-5": {
+    title: "共漏极和共栅极放大电路",
+    explanation: "共漏极电路（源极输出器）漏极接电源为交流地，栅极输入、源极输出，电压放大倍数接近 1 且同相，输入电阻高、输出电阻低，常用作缓冲级和阻抗变换。共栅极电路栅极为交流地，源极输入、漏极输出，电压放大倍数较高且同相，输入电阻低，高频性能好，常用于高频或电流输入场合。",
+    formula: "共漏：Au ≈ gm(RS∥RL)/(1+gm(RS∥RL)) ≈ 1，Ro ≈ 1/gm；共栅：Au ≈ gm(RD∥RL)，Ri ≈ 1/gm",
+    symbols: ["共漏：源极输出器，Ri 高、Ro 低", "共栅：源极输入，Ri 低、高频好", "RS：源极电阻", "RD：漏极电阻"],
+    example: { question: "共漏电路 gm=2 mA/V，RS∥RL=2 kΩ，求 Au 和 Ro。", steps: ["gm(RS∥RL)=2×2=4", "Au=4/(1+4)=0.8", "Ro≈1/gm=1/(2 mA/V)=500 Ω"], answer: "Au=0.8，Ro≈500 Ω" },
+    practice: { question: "共漏极电路输入电阻高的原因是什么？", answer: "输入信号加在栅极，MOSFET 栅极几乎不取电流。", analysis: "栅源之间绝缘，低频小信号下栅极输入电阻可视为无穷大，所以 Ri 很高。" },
+  },
+  "cs-ch-4-kp-6": {
+    title: "结型场效应管及其放大电路",
+    explanation: "结型场效应管（JFET）由栅极和沟道之间的 PN 结控制沟道导电能力，分为 N 沟道和 P 沟道。栅源电压反偏时耗尽层变宽，沟道变窄，漏极电流减小；uGS 越负，iD 越小，直到夹断电压 UGS(off) 时 iD≈0。JFET 也是电压控制电流器件，输入电阻很高（栅源反偏），但比 MOSFET 略低。其共源、共漏、共栅放大电路的分析方法与 MOSFET 相同。",
+    formula: "iD = IDSS(1 − uGS/UGS(off))²（恒流区）；gm = (2IDSS/|UGS(off)|)(1 − uGS/UGS(off))",
+    symbols: ["IDSS：饱和漏极电流（uGS=0 时）", "UGS(off)：夹断电压", "uGS：栅源电压（N 沟道为负）"],
+    example: { question: "N 沟道 JFET 的 IDSS=8 mA，UGS(off)=−4 V，uGS=−2 V，求 iD。", steps: ["uGS/UGS(off)=(−2)/(−4)=0.5", "1−0.5=0.5", "iD=8×0.5²=2 mA"], answer: "iD = 2 mA" },
+    practice: { question: "uGS 从 −2 V 变到 −3 V，iD 变大还是变小？", answer: "变小。", analysis: "N 沟道 JFET 的 uGS 越负沟道越窄，iD=IDSS(1−uGS/UGS(off))² 随 uGS 变负而减小。" },
+  },
+  "cs-ch-5-kp-7": {
+    title: "光电三极管",
+    explanation: "光电三极管的基区受光照射产生电子—空穴对，形成基极光电流，再经三极管电流放大，输出比光电二极管大得多的光电流。它通常有两个引脚（集电极和发射极），基极由光照等效注入，无光照时截止、有光照时导通，集电极电流随光照强度增大而增大。常用于光电开关、光控继电器和光耦合器；灵敏度高，但响应速度比光电二极管慢。",
+    formula: "IC ≈ (1+β)Ip，Ip 为光生电流，与照度近似成正比",
+    symbols: ["Ip：光生电流", "β：电流放大系数", "光照增强 → IC 增大", "无光照：截止"],
+    example: { question: "光电三极管 β=100，某照度下光生电流 Ip=5 μA，求集电极电流。", steps: ["光生电流作为基极电流被电流放大", "IC≈(1+β)Ip≈100×5 μA=0.5 mA", "光照增强时 IC 随之增大"], answer: "IC ≈ 0.5 mA" },
+    practice: { question: "光电三极管与光电二极管相比，灵敏度和响应速度哪个更高？", answer: "灵敏度更高，响应速度较慢。", analysis: "光电三极管内部有电流放大，输出光电流大、灵敏度高，但结电容和存储效应使其响应速度比光电二极管慢。" },
+  },
+  "cs-ch-6-kp-1": {
+    title: "放大电路的频率响应",
+    explanation: "实际放大电路含有耦合电容、旁路电容和管子极间电容，不同频率下阻抗不同，放大倍数随频率变化。中频区 Au 基本不变；频率降低时耦合、旁路电容容抗增大，放大倍数下降，对应下限截止频率 fL；频率升高时极间电容和分布电容起分流作用，放大倍数下降，对应上限截止频率 fH。fL 与 fH 之间是通频带，放大倍数下降到中频值的 0.707 倍。",
+    formula: "|Au(f)| = |AuM|/√(1+(f/fH)²)（高频段单极点近似）；BW = fH − fL",
+    symbols: ["AuM：中频电压放大倍数", "fH：上限截止频率", "fL：下限截止频率", "BW：通频带"],
+    example: { question: "某放大器中频 Au=100，fH=500 kHz，fL=20 Hz，求通频带。", steps: ["BW=fH−fL≈500 kHz−0.02 kHz", "≈500 kHz", "在 fH 处 |Au| 降为中频的 0.707 倍即约 70.7"], answer: "通频带约 500 kHz" },
+    practice: { question: "放大电路频率升高时放大倍数下降的主要原因是什么？", answer: "管子极间电容和分布电容的容抗减小，对信号分流。", analysis: "高频时这些电容近似短路，使有效信号被旁路，增益下降。" },
+  },
+  "cs-ch-6-kp-2": {
+    title: "共源和共射放大电路的低频响应",
+    explanation: "低频时，耦合电容和源极（发射极）旁路电容的容抗不能忽略，它们与回路电阻构成高通环节，使放大倍数下降并产生相移。耦合电容 C 越大、回路等效电阻越小，低频截止频率越低；旁路电容所在回路等效电阻较小，常是决定下限截止频率的主要因素。低频响应分析就是把每个电容所在回路等效为 RC 高通环节，求各自的转折频率，取最高的作为 fL。",
+    formula: "耦合电容转折频率 fL1 ≈ 1/(2π(Rs+Ri)C)；旁路电容 fL2 ≈ 1/(2π Re C)（Re 为电容两端等效电阻）",
+    symbols: ["C：耦合/旁路电容", "Ri：输入电阻", "Rs：信号源内阻", "fL：下限截止频率"],
+    example: { question: "耦合电容 C=1 μF，回路等效电阻 R=10 kΩ，求下限截止频率。", steps: ["fL=1/(2πRC)", "RC=10×10³×1×10⁻⁶=0.01 s", "fL=1/(2π×0.01)≈15.9 Hz"], answer: "约 15.9 Hz" },
+    practice: { question: "想把下限截止频率降低，应增大还是减小耦合电容？", answer: "增大耦合电容。", analysis: "fL 与 C 成反比，C 越大转折频率越低，低频响应越好。" },
+  },
+  "cs-ch-6-kp-3": {
+    title: "共源和共射放大电路的高频响应",
+    explanation: "高频时，耦合电容可视为短路，起决定作用的是管子极间电容（如 MOS 管 Cgs、Cgd 和 BJT 的 Cbe、Cbc）与信号源内阻、负载电阻构成的低通环节。密勒效应把跨接在输入输出之间的电容等效到输入端，放大倍数越大等效输入电容越大，上限截止频率越低。共源、共射电路反相放大，密勒效应明显，fH 相对较低；共基、共栅电路无密勒倍增，高频性能好。",
+    formula: "密勒等效输入电容 Cin ≈ Cgd(1+|Au|)；fH ≈ 1/(2πR'C')",
+    symbols: ["Cgs、Cgd：MOS 管栅源/栅漏电容", "Cbe、Cbc：BJT 极间电容", "密勒效应：跨接电容等效放大", "fH：上限截止频率"],
+    example: { question: "共射电路 Au=−100，Cbc=2 pF，估算密勒等效输入电容。", steps: ["密勒乘数 1+|Au|=101", "Cin≈Cbc(1+|Au|)=2 pF×101≈202 pF", "该等效电容与输入回路电阻形成低通，限制上限频率"], answer: "约 202 pF" },
+    practice: { question: "要展宽放大电路的上限截止频率，可选用哪种组态？", answer: "共基极或共栅极组态。", analysis: "共基、共栅电路输入输出之间跨接电容不产生密勒倍增，上限频率较高。" },
+  },
+  "cs-ch-6-kp-4": {
+    title: "多级放大电路的频率响应",
+    explanation: "多级放大电路总电压放大倍数是各级放大倍数相乘，对数形式（dB）相加。若各级上限截止频率相同，总的上限截止频率低于单级，可用 fH≈fH1/√(2^(1/n)−1) 估算（n 为级数）；下限截止频率则高于单级。若各级时间常数相差很大，总的上限截止频率近似等于最低的那一级上限截止频率。因此多级放大电路增益提高，但通频带变窄。",
+    formula: "Au总 = Au1·Au2…；fH ≈ fH1/√(2^(1/n)−1)；级数越多通频带越窄",
+    symbols: ["n：级数", "fH：总上限截止频率", "fH1：单级上限截止频率", "增益提高、带宽变窄"],
+    example: { question: "两级相同共射放大器，每级 fH=1 MHz，求总上限截止频率。", steps: ["n=2", "√(2^(1/2)−1)=√(1.414−1)=√0.414≈0.643", "fH≈1 MHz×0.643≈643 kHz"], answer: "约 643 kHz" },
+    practice: { question: "多级放大电路为什么通频带比单级窄？", answer: "各级高频衰减相乘叠加，总增益在高频段下降更快。", analysis: "幅频特性相乘（dB 相加），使总增益提前降到 0.707 倍中频值。" },
+  },
+  "cs-ch-7-kp-1": {
+    title: "直流偏置技术",
+    explanation: "模拟集成电路中各级直接耦合，需要稳定且合适的直流偏置电流。常用电流镜（镜像电流源）由基准电流通过匹配的晶体管复制到各级，具有输出电流稳定、输出电阻高的特点；也可用比例电流源、微电流源和威尔逊电流源等改进。偏置电路利用对称匹配和发射极（源极）电阻的负反馈稳定工作点，减少电源电压和温度变化的影响。",
+    formula: "基本电流镜：Iout ≈ Iref（两管匹配且 UBE 相同）；带发射极电阻：Iout ≈ Iref·R1/R2（近似）",
+    symbols: ["Iref：基准电流", "Iout：镜像输出电流", "电流镜：复制基准电流", "输出电阻高：恒流特性好"],
+    example: { question: "基本电流镜两管匹配，基准电流 Iref=100 μA，求输出电流。", steps: ["两管 UBE 相同、参数匹配", "镜像关系 Iout≈Iref", "所以 Iout≈100 μA"], answer: "约 100 μA" },
+    practice: { question: "电流镜输出管工作在恒流区，其输出电阻大还是小？", answer: "大。", analysis: "恒流源输出电阻越大，负载变化时输出电流越稳定，更接近理想电流源。" },
+  },
+  "cs-ch-7-kp-2": {
+    title: "差分式放大电路",
+    explanation: "差分放大电路由两个对称的放大管组成，输入信号分别加在两管基极（或栅极），输出取两管集电极（或漏极）之间的差值。它放大差模信号、抑制共模信号，共模抑制比 KCMR=|Aud/Auc| 衡量抑制零点漂移的能力。长尾电阻 Re（或恒流源）对共模信号有强负反馈，使共模增益很小；电路参数越对称、恒流源输出电阻越大，KCMR 越高。",
+    formula: "Aud ≈ −βRc/rbe（双端输出近似）；KCMR = |Aud/Auc|",
+    symbols: ["差模信号：两输入大小相等、极性相反", "共模信号：两输入大小相等、极性相同", "KCMR：共模抑制比", "Re/恒流源：抑制共模"],
+    example: { question: "差放 Aud=100，Auc=0.5，求共模抑制比。", steps: ["KCMR=|Aud/Auc|", "=100/0.5=200", "折合分贝 20lg200≈46 dB"], answer: "KCMR=200（约 46 dB）" },
+    practice: { question: "差分放大电路为什么能抑制零点漂移？", answer: "两管温度漂移基本相同，属共模信号，双端输出时互相抵消。", analysis: "对称结构使漂移表现为共模，共模增益很小，差值输出中漂移被抑制。" },
+  },
+  "cs-ch-7-kp-3": {
+    title: "变跨导式模拟乘法器",
+    explanation: "模拟乘法器输出与两输入电压乘积成正比。变跨导式乘法器利用差分对管的跨导与偏置电流成正比：一路输入电压通过电压—电流转换控制差分对尾电流，从而改变跨导 gm；另一路输入电压加在差分对输入端，输出电流变化量正比于两者乘积，再经负载或运放转换为输出电压。它常用于调制、解调、混频、平方和除法运算。",
+    formula: "uo = K·ux·uy（K 为乘法器比例系数）；差分对 gm ∝ 尾电流 I0",
+    symbols: ["ux、uy：两路输入电压", "K：乘法器增益系数", "gm：差分对跨导，受偏置电流控制"],
+    example: { question: "乘法器系数 K=0.1 V⁻¹，ux=2 V，uy=0.5 V，求输出电压。", steps: ["uo=K·ux·uy", "=0.1×2×0.5", "=0.1 V"], answer: "0.1 V" },
+    practice: { question: "变跨导乘法器中，一路输入如何控制跨导？", answer: "通过改变差分对的尾电流（偏置电流）来线性改变 gm。", analysis: "差分对 gm 与尾电流成正比，用一路输入经 V-I 转换控制尾电流即可实现相乘。" },
+  },
+  "cs-ch-7-kp-4": {
+    title: "放大电路中的干扰",
+    explanation: "放大电路中的干扰主要有电源纹波和工频干扰、寄生耦合引起的高频自激、地线阻抗造成的共地干扰以及电磁辐射干扰。抑制方法：电源加滤波和去耦电容、合理单点接地、输入线与输出线远离；前级加屏蔽；采用差分输入提高共模抑制能力；在合适位置加补偿电容防止自激；布线尽量短，减小寄生电容和电感耦合。",
+    formula: "共模抑制比 KCMR=|Aud/Auc|；干扰抑制靠屏蔽、滤波、合理接地",
+    symbols: ["工频干扰：50 Hz 及其谐波", "去耦电容：靠近电源引脚", "单点接地：避免地环路", "屏蔽：隔断电磁耦合"],
+    example: { question: "放大器输出出现 50 Hz 正弦纹波，最可能的原因是什么？", steps: ["50 Hz 是电网工频", "电源滤波不良或地线耦合会把工频引入", "检查整流滤波电容和接地，加强电源滤波与屏蔽可改善"], answer: "电源纹波或工频干扰通过电源/地线耦合" },
+    practice: { question: "为什么模拟电路常采用一点接地？", answer: "避免不同接地点之间存在电位差形成地环路，减小共地干扰。", analysis: "地线有阻抗，分散接地会使大电流回路干扰小信号回路。" },
+  },
+  "cs-ch-8-kp-4": {
+    title: "深度负反馈条件下的近似计算",
+    explanation: "当环路增益 AF≫1（深度负反馈）时，闭环放大倍数 Af=A/(1+AF)≈1/F，只由反馈网络决定，与基本放大器增益 A 基本无关。分析时常用虚短、虚断：串联负反馈输入端两输入信号近似相等（虚短），并联负反馈输入电流近似为零（虚断）。对同相输入电压串联负反馈，Auf≈1+RF/R1；对反相输入电压并联负反馈，Auf≈−RF/R1。",
+    formula: "深度负反馈：Af ≈ 1/F；虚短：u+≈u−；虚断：i+≈i−≈0",
+    symbols: ["A：开环放大倍数", "F：反馈系数", "Af：闭环放大倍数", "深度负反馈：AF≫1"],
+    example: { question: "反相比例运算电路 R1=1 kΩ，RF=10 kΩ，用深度负反馈近似求 Auf。", steps: ["电路为电压并联负反馈，反相输入端虚地", "虚断使输入电流全部流入 RF：ui/R1=−uo/RF", "Auf≈−RF/R1=−10/1=−10"], answer: "Auf ≈ −10" },
+    practice: { question: "同相比例电路 RF=90 kΩ，R1=10 kΩ，求 Auf。", answer: "Auf≈1+RF/R1=1+9=10。", analysis: "同相输入电压串联负反馈，深度负反馈下闭环增益由反馈网络电阻比决定。" },
+  },
+  "cs-ch-8-kp-5": {
+    title: "负反馈放大电路设计",
+    explanation: "设计负反馈放大电路时先根据需求选反馈类型：需要稳定输出电压、降低输出电阻用电压负反馈；需要稳定输出电流、提高输出电阻用电流负反馈；需要提高输入电阻用串联负反馈；需要降低输入电阻或实现电流求和用并联负反馈。再根据闭环增益和输入输出电阻指标选反馈网络电阻，计算开环增益留出足够环路增益，同时考虑相位裕度防止自激，必要时加频率补偿。",
+    formula: "电压串联：Af≈1+RF/R1；反相电压并联：Af≈−RF/R1；环路增益 AF≫1",
+    symbols: ["电压负反馈：稳定输出电压，Ro 降低", "电流负反馈：稳定输出电流，Ro 提高", "串联负反馈：Ri 提高", "并联负反馈：Ri 降低"],
+    example: { question: "信号源内阻大、希望放大电路少从信号源取电流，应选什么反馈？", steps: ["需要输入电阻高", "串联负反馈能提高输入电阻", "所以输入端采用串联比较，输出按需求选电压或电流反馈"], answer: "采用串联负反馈（提高 Ri）" },
+    practice: { question: "希望负载变化时输出电流稳定，应选哪种反馈？", answer: "电流负反馈。", analysis: "电流负反馈取样输出电流，使输出电流稳定并提高输出电阻，更接近恒流源。" },
+  },
+  "cs-ch-8-kp-6": {
+    title: "负反馈放大电路的稳定性",
+    explanation: "负反馈放大电路在高频或低频附加相移达到 180° 时，负反馈会变成正反馈；若此时环路增益 |AF|≥1，就会自激振荡。用环路增益的波特图判断：相位裕度 = 180° − 在 |AF|=1（0 dB）处的附加相移；幅度裕度 = 0 dB − 在附加相移 −180° 处的 |AF|dB。通常要求相位裕度不小于 45°、幅度裕度不小于 10 dB。可通过降低环路增益、加补偿网络（如主极点补偿、RC 补偿）提高稳定性。",
+    formula: "自激条件：|AF|≥1 且附加相移 = ±180°；相位裕度 γ = 180° − |φ(0 dB)|",
+    symbols: ["环路增益 AF", "附加相移", "相位裕度：一般 ≥45°", "幅度裕度：一般 ≥10 dB"],
+    example: { question: "环路增益 0 dB 处附加相移为 −135°，求相位裕度。", steps: ["γ=180°−|φ|", "=180°−135°=45°", "达到一般工程要求"], answer: "45°" },
+    practice: { question: "若 0 dB 处附加相移 −170°，电路稳定吗？", answer: "相位裕度仅 10°，稳定裕度不足，容易自激。", analysis: "相位接近 −180° 且仍有 0 dB 增益，接近自激条件，需要补偿降低环路增益或改变极点。" },
+  },
+  "cs-ch-8-kp-7": {
+    title: "正弦波振荡电路",
+    explanation: "正弦波振荡电路是不加输入信号、靠正反馈自己产生正弦输出的电路。起振条件：|AF|>1 且总相移为 0°（满足相位平衡）；稳幅后 |AF|=1。常见 RC 桥式（文氏电桥）振荡器用 RC 串并联网络选频，频率 f0=1/(2πRC)，起振要求放大倍数 A≥3；LC 振荡器用 LC 谐振回路选频；石英晶体振荡器频率稳定度最高。稳幅环节可用热敏电阻、二极管等。",
+    formula: "RC 桥式：f0 = 1/(2πRC)，起振条件 Au ≥ 3；振荡平衡：|AF|=1，φAF=0°",
+    symbols: ["正反馈：满足相位平衡", "选频网络：决定振荡频率", "稳幅环节：使 |AF|=1", "f0：振荡频率"],
+    example: { question: "RC 桥式振荡器 R=16 kΩ，C=0.01 μF，求振荡频率。", steps: ["f0=1/(2πRC)", "RC=16×10³×0.01×10⁻⁶=1.6×10⁻⁴ s", "f0≈1/(2π×1.6×10⁻⁴)≈995 Hz"], answer: "约 1 kHz" },
+    practice: { question: "RC 桥式正弦波振荡器起振时放大电路增益应满足什么条件？", answer: "Au≥3（略大于 3 才能起振，稳幅后等于 3）。", analysis: "RC 选频网络在 f0 处反馈系数 F=1/3，起振需 |AF|>1，所以 A>3。" },
+  },
+  "cs-ch-9-kp-1": {
+    title: "功率放大电路的一般问题",
+    explanation: "功率放大电路作用是为负载提供足够大的输出功率，通常在输出幅度大、接近电源电压时工作。主要指标是最大输出功率 Pom、效率 η=Pom/PDC、非线性失真和散热。按晶体管导通角分为甲类（导通角 360°，失真小但效率低，最高约 50%）、乙类（180°，效率高但有交越失真）、甲乙类（略大于 180°，兼顾效率与失真）。功放管要承受较大电流和电压，需注意最大集电极耗散功率、击穿电压和散热。",
+    formula: "η = Pom/PDC × 100%；甲类最高约 50%，乙类理论最高约 78.5%",
+    symbols: ["Pom：最大输出功率", "PDC：直流电源供给功率", "η：效率", "交越失真：乙类功放在过零附近的失真"],
+    example: { question: "某功放最大输出功率 8 W，电源供给功率 12 W，求效率。", steps: ["η=Pom/PDC×100%", "=8/12×100%≈66.7%"], answer: "约 66.7%" },
+    practice: { question: "乙类互补对称功放理论最高效率约为多少？", answer: "约 78.5%。", analysis: "乙类功放管导通角 180°，最大输出时电压幅值接近电源电压，η=π/4≈78.5%。" },
+  },
+  "cs-ch-9-kp-3": {
+    title: "乙类双电源互补对称功率放大电路",
+    explanation: "乙类双电源互补对称电路（OCL）由 NPN 和 PNP 两管互补构成射极跟随器，采用正负双电源，无输出电容。输入正半周 NPN 管导通、负半周 PNP 管导通，两管交替工作，负载上合成完整正弦波。静态时两管截止，静态功耗为零，理论最高效率约 78.5%。但由于管子存在死区电压，输入电压过零附近两管都不导通，会产生交越失真，实际多改为甲乙类偏置。",
+    formula: "Pom = (VCC − UCES)²/(2RL) ≈ VCC²/(2RL)；PDC = 2VCC²/(πRL)；ηmax≈78.5%",
+    symbols: ["VCC：单侧电源电压", "RL：负载电阻", "UCES：饱和压降", "交越失真：过零死区引起"],
+    example: { question: "OCL 电路 VCC=12 V，RL=8 Ω，忽略饱和压降，求最大输出功率。", steps: ["Pom≈VCC²/(2RL)", "=12²/(2×8)=144/16=9 W"], answer: "约 9 W" },
+    practice: { question: "乙类互补功放为什么会产生交越失真？", answer: "两管基射之间需要克服死区电压才导通，输入过零附近两管都截止。", analysis: "导通死区使输出在过零点附近出现一小段零电平，波形畸变，需用甲乙类偏置消除。" },
+  },
+  "cs-ch-9-kp-4": {
+    title: "甲乙类互补对称功率放大电路",
+    explanation: "为了消除乙类功放的交越失真，给两只互补管加上很小的静态偏置，使它们在静态时处于微导通状态，这种电路称为甲乙类互补对称功放。偏置可用二极管串联、UBE 倍增电路或电阻实现；静态电流很小，效率仍接近乙类（最高约 78.5%），但交越失真基本消除。实际 OCL/OTL 功放多用甲乙类；OTL 采用单电源并串接大容量输出电容。",
+    formula: "偏置电压：UB1B2 ≈ UBES1 + UBES2（使两管微导通）；效率接近乙类，ηmax≈78.5%",
+    symbols: ["甲乙类：静态微导通", "UBE 倍增电路：提供可调偏置", "OCL：双电源无输出电容", "OTL：单电源有输出电容"],
+    example: { question: "二极管偏置的甲乙类功放，两只二极管正向压降共 1.4 V，说明其作用。", steps: ["静态时两管基极间电压约 1.4 V", "正好接近两管开启电压之和", "使两管处于微导通，消除死区；动态时轮流放大正负半周"], answer: "为互补管提供约 1.4 V 静态偏置，消除交越失真" },
+    practice: { question: "甲乙类功放的静态功耗与乙类相比如何？", answer: "略大（有很小的静态电流），但仍很小、效率很高。", analysis: "静态微导通只消耗很小电流，换来交越失真的消除，效率接近乙类。" },
+  },
+  "cs-ch-9-kp-5": {
+    title: "功率管",
+    explanation: "功率放大电路中使用的晶体管工作电流大、承受电压高、发热量大，选用时重点考虑三项极限参数：最大集电极电流 ICM、最大集电极—发射极击穿电压 U(BR)CEO、最大集电极耗散功率 PCM。PCM 与环境温度和散热条件有关，实际要按壳温降额并加装散热器。双极型功率管多为大功率 NPN，功率 MOSFET 开关速度快、驱动功率小，广泛用于开关电源和 D 类功放。",
+    formula: "安全条件：ICM > 最大工作电流；U(BR)CEO > 最大工作电压；PC < PCM（考虑散热降额）",
+    symbols: ["ICM：最大集电极电流", "U(BR)CEO：集射极击穿电压", "PCM：最大允许耗散功率", "散热器：降低热阻"],
+    example: { question: "功放管最大管耗计算得 1.2 W，选用 PCM=1 W（未加散热器）的管子是否合适？", steps: ["实际管耗 1.2 W 超过额定 1 W", "不满足 PC<PCM 的安全条件", "需换更大 PCM 的管子或加散热器降低热阻"], answer: "不合适，应换用 PCM 更大的管子或加散热器" },
+    practice: { question: "乙类互补功放每管最大管耗与 Pom 的关系约为多少？", answer: "每管最大管耗约为 0.2Pom。", analysis: "管耗 PT=PDC−Po 随输出幅度变化有最大值，出现在输出功率约 0.4Pom 时，约为 0.2Pom。" },
+  },
+  "cs-ch-10-kp-1": {
+    title: "滤波电路的基础知识",
+    explanation: "滤波器是一种选频电路，让特定频率范围内的信号通过，衰减其他频率。按通过频段分低通、高通、带通、带阻；按所用器件分无源（RC、LC、晶体）和有源滤波器（由运放加 RC 网络构成，不用电感、体积小、可级联放大）。主要性能指标有通带增益、截止频率 f0（增益下降到 0.707 倍或 −3 dB 处）、通带宽度和过渡带陡峭程度（阶数越高越陡）。",
+    formula: "截止频率处 |Au| = 0.707|AuP|（−3 dB）；一阶低通：Au(jf) = Aup/(1+jf/f0)",
+    symbols: ["低通/高通/带通/带阻", "f0：截止频率", "通带/阻带", "有源滤波：运放+RC"],
+    example: { question: "一阶低通滤波器 f0=1 kHz，中频增益 1，求 f=1 kHz 时的增益。", steps: ["在截止频率处增益为中频增益的 0.707 倍", "1×0.707≈0.707", "折合 −3 dB"], answer: "约 0.707" },
+    practice: { question: "有源滤波器与无源 LC 滤波器相比有什么优点？", answer: "不用电感、体积小、重量轻，可同时提供增益并便于级联。", analysis: "运放与 RC 构成有源滤波，避免了低频电感的体积和损耗，输入输出阻抗低、级联方便。" },
+  },
+  "cs-ch-10-kp-2": {
+    title: "低通滤波器",
+    explanation: "低通滤波器允许低于截止频率的信号通过，衰减高于截止频率的成分。一阶有源低通由 RC 网络接运放组成，f0=1/(2πRC)，过渡带按 −20 dB/十倍频衰减；二阶压控电压源（Sallen-Key）低通由两节 RC 加运放同相放大构成，过渡带按 −40 dB/十倍频衰减，等值 RC 时通带增益 Av=1+Rf/R1，品质因数 Q=1/(3−Av)，Av 接近 3 时 Q 很高、通带出现尖峰，需控制增益。",
+    formula: "一阶：f0=1/(2πRC)；二阶等值 RC：f0=1/(2πRC)，Q=1/(3−Av)，Av=1+Rf/R1",
+    symbols: ["f0：截止频率", "Av：同相放大倍数", "Q：品质因数", "−40 dB/十倍频：二阶衰减斜率"],
+    example: { question: "二阶低通等值 RC：R=10 kΩ，C=0.01 μF，Av=2，求 f0 和 Q。", steps: ["f0=1/(2πRC)=1/(2π×10⁴×10⁻⁸)≈1592 Hz", "Q=1/(3−Av)=1/(3−2)=1", "通带增益 Av=2"], answer: "f0≈1.59 kHz，Q=1" },
+    practice: { question: "二阶有源低通的通带电压放大倍数由什么决定？", answer: "由同相比例电路的反馈电阻与接地电阻之比决定：Av=1+Rf/R1。", analysis: "通带内电容可视为开路，电路相当于同相比例放大器。" },
+  },
+  "cs-ch-10-kp-4": {
+    title: "电压比较器",
+    explanation: "电压比较器用来比较两个电压的大小，输出只有高、低两种电平。运放工作在开环或正反馈状态时可用作比较器。反相输入比较器：同相端接参考电压 UR，反相端接输入 uI；当 uI<UR 时输出高电平，uI>UR 时输出低电平。滞回比较器（施密特触发器）通过正反馈引入上下门限，抗干扰能力强，可把缓慢变化的信号变成矩形波。使用时需保证输入差模电压不损坏器件，必要时加限幅。",
+    formula: "反相比较：uI < UR → uo 高；uI > UR → uo 低；滞回门限由正反馈分压决定",
+    symbols: ["UR：参考电压", "门限电平：输出翻转时的输入电压", "滞回比较器：上下门限不同", "开环/正反馈：无虚短"],
+    example: { question: "反相电压比较器 UR=3 V，uI=5 V，输出处于什么电平？", steps: ["输入接反相端", "uI=5 V > UR=3 V", "反相端电压高于同相端，输出为低电平"], answer: "低电平" },
+    practice: { question: "电压比较器能用虚短分析吗？", answer: "不能。", analysis: "比较器工作在开环或正反馈，输出饱和，不满足深度负反馈的虚短条件。" },
+  },
+  "cs-ch-10-kp-5": {
+    title: "非正弦波产生电路",
+    explanation: "非正弦波产生电路通常由电压比较器、RC 充放电回路和稳定输出幅度的环节组成。方波发生器是反相输入的滞回比较器，输出经电阻 R 向电容 C 充电，电容电压达到上门限或下门限时比较器翻转，输出在正负饱和值之间跳变形成方波；把电容电压取出即得近似三角波。改变 R、C 可改变振荡频率，改变参考电压或分压比可改变占空比和幅值。还有方波—三角波产生电路和锯齿波电路。",
+    formula: "典型方波电路：f ≈ 1/(2RC·ln(1+2R1/R2))",
+    symbols: ["滞回比较器：产生跳变", "RC 充放电：决定周期", "上下门限：电容电压翻转点", "方波/三角波/锯齿波"],
+    example: { question: "方波电路中若增大 RC 时间常数，输出频率如何变化？", steps: ["电容充放电变慢", "达到门限所需时间变长", "周期增大，频率降低"], answer: "频率降低" },
+    practice: { question: "方波—三角波产生电路中，三角波由什么得到？", answer: "由电容器充放电的近似线性电压取出（或由积分器积分得到）。", analysis: "滞回比较器输出经积分器积分，得到线性上升下降的三角波。" },
+  },
+  "cs-ch-11-kp-2": {
+    title: "线性稳压电路",
+    explanation: "线性稳压电路（串联型稳压电源）由调整管、基准电压、取样反馈和比较放大环节组成。输出电压经取样电阻分压后与基准电压比较，误差信号经放大控制调整管基极，通过负反馈稳定输出电压：Uo 下降时调整管导通加深使 Uo 回升。调整管工作在线性放大区，输入输出压差直接变成热量，效率较低但纹波小、结构简单。集成三端稳压器（如 78xx）只需少量外围电容。",
+    formula: "Uo ≈ Uref(1+R1/R2)（典型串联稳压反馈关系）；输入输出压差 ΔU = Ui − Uo",
+    symbols: ["调整管：串联在输入端与输出端之间", "Uref：基准电压", "取样电阻：分压反馈输出电压", "三端稳压器：固定/可调输出"],
+    example: { question: "线性稳压器输入 9 V，输出 5 V，负载电流 0.2 A，调整管损耗功率约为多少？", steps: ["压差 ΔU=9−5=4 V", "管耗 P=ΔU×Io=4×0.2=0.8 W", "这部分功率全部变成热量"], answer: "约 0.8 W" },
+    practice: { question: "线性稳压电路效率比对开关稳压电源高还是低？", answer: "低。", analysis: "调整管串联在线性区，输入输出压差乘电流的功率全部消耗在调整管上，效率低。" },
+  },
+  "cs-ch-11-kp-3": {
+    title: "开关式稳压电路",
+    explanation: "开关稳压电源让调整管工作在开关状态（导通饱和或截止），配合电感、电容储能滤波和反馈控制占空比来稳定输出电压。主要拓扑有降压型（Buck）、升压型（Boost）和反相型等。开关管导通时向负载供电并给电感储能，截止时电感释放能量维持输出；改变开关脉冲的占空比即可改变输出电压。开关管损耗小、效率高（可达 80%～90% 以上），但输出纹波较大，需加滤波和反馈。",
+    formula: "Buck（降压）连续模式：Uo = D·Ui（D 为占空比，0<D<1）；Boost：Uo = Ui/(1−D)",
+    symbols: ["占空比 D=ton/T", "Buck：降压型", "Boost：升压型", "LC 滤波：平滑纹波"],
+    example: { question: "Buck 电路输入 Ui=12 V，占空比 D=0.5，求输出电压。", steps: ["连续模式 Uo=D·Ui", "=0.5×12=6 V", "改变占空比即可调节输出"], answer: "6 V" },
+    practice: { question: "开关电源效率高的主要原因是什么？", answer: "开关管工作在饱和导通和截止状态，管压降小或电流小，管耗很小。", analysis: "稳态时开关管要么导通压降接近零，要么截止电流接近零，损耗远小于线性调整管。" },
+  },
+  "cs-ch-14-kp-2": {
+    title: "半导体二极管门电路",
+    explanation: "最早的逻辑门用二极管和电阻构成。二极管与门：两个输入端通过二极管接到输出，输出端经电阻接地，只有两输入都为高电平时输出才为高；二极管或门：二极管反接、输出经电阻接电源，只要有一个输入为高电平输出就为高。这类电路结构简单，但存在电平偏移（每经一级二极管输出电平上升或下降约 0.7 V），且没有反相功能，不能构成完整逻辑系统，因此实际多用晶体管逻辑门。",
+    formula: "与逻辑：Y=A·B；或逻辑：Y=A+B；二极管正向压降约 0.7 V（硅管）",
+    symbols: ["电平偏移：经过二极管后高电平降低或低电平升高", "无源门：没有放大和反相能力", "后接缓冲：恢复电平"],
+    example: { question: "两个二极管与门输入 A=B=3 V，高电平经二极管后输出约为多少？", steps: ["两管都导通，输入高电平经二极管正向压降", "输出约 3−0.7=2.3 V", "说明存在电平偏移"], answer: "约 2.3 V" },
+    practice: { question: "二极管门电路级联级数过多会有什么问题？", answer: "电平偏移逐级累积，使高低电平不可靠。", analysis: "每经过一级门高电平下降约 0.7 V，级联后会低于后级所需的最低高电平。" },
+  },
+  "cs-ch-14-kp-3": {
+    title: "基本 CMOS 逻辑门电路",
+    explanation: "CMOS 门电路由 NMOS 和 PMOS 互补构成：PMOS 组成上拉网络接电源，NMOS 组成下拉网络接地。以 CMOS 反相器为例，输入低电平时 PMOS 导通、NMOS 截止，输出高电平；输入高电平时 NMOS 导通、PMOS 截止，输出低电平。静态时总有一管截止，电源到地无直流通路，静态功耗极小；CMOS 与非门是两个 NMOS 串联下拉、两个 PMOS 并联上拉；或非门相反。输出摆幅接近电源电压，抗干扰能力强。",
+    formula: "CMOS 反相器：Y = ¬A；与非：Y = ¬(A·B)；或非：Y = ¬(A+B)；静态功耗极小",
+    symbols: ["PMOS：上拉网络", "NMOS：下拉网络", "互补结构：一管导通另一管截止", "CMOS：低静态功耗、高输入电阻"],
+    example: { question: "二输入 CMOS 与非门，A=0、B=1 时输出是什么？", steps: ["与非逻辑 Y=¬(A·B)", "A·B=0", "Y=1"], answer: "高电平（1）" },
+    practice: { question: "CMOS 门电路静态功耗为什么很小？", answer: "稳态时上拉和下拉网络中总有一管截止，电源到地没有直流通路。", analysis: "互补结构避免静态电流，主要功耗来自电容充放电和翻转瞬间。" },
+  },
+  "cs-ch-14-kp-4": {
+    title: "CMOS 逻辑门电路的不同输出结构及参数",
+    explanation: "CMOS 门按输出级结构分为推挽输出（普通 CMOS）、漏极开路（OD）输出和三态输出。OD 门内部输出端只接下拉管漏极，需要外接上拉电阻才能输出高电平，可实现“线与”和电平转换；三态门有高电平、低电平和高阻三种输出状态，由使能端 EN 控制，用于总线分时共享。主要参数有输出高/低电平 UOH、UOL、输入高/低阈值、扇出系数和传输延迟时间。",
+    formula: "OD 输出：Y = ¬(A·B)（外接上拉电阻）；三态：EN 无效时输出高阻 Z",
+    symbols: ["OD 门：漏极开路，需外接上拉电阻", "三态门：0、1、高阻三态", "EN：使能端", "高阻态：输出与总线断开"],
+    example: { question: "两个三态门输出接到同一数据总线，必须满足什么条件？", steps: ["三态门输出端可以直接并联", "但同一时刻只能有一个门使能输出有效电平", "否则一个输出高、一个输出低会形成大电流损坏器件"], answer: "任一时刻只能使能其中一个三态门，其余处于高阻态" },
+    practice: { question: "漏极开路门为什么需要外接上拉电阻？", answer: "内部只有下拉网络，截止时输出端悬空，无法输出高电平。", analysis: "需要上拉电阻把输出高电平拉到电源电压（可不同于芯片电源，实现电平转换）。" },
+  },
+  "cs-ch-14-kp-5": {
+    title: "TTL 逻辑门电路",
+    explanation: "TTL 门电路是双极型集成电路，典型输入级为多发射极三极管、中间为倒相级、输出为推挽（图腾柱）输出级。标准 TTL 电源电压为 +5 V，输出高电平约 2.4～3.6 V，低电平约 0.2～0.4 V，输入阈值约 1.4 V。TTL 输出级能提供较大灌电流，但功耗比 CMOS 大、输入电阻较低。TTL 与 CMOS 电平不同，相互连接时需注意电平匹配；不用的 TTL 输入端不能悬空，可接高电平或通过电阻接电源。",
+    formula: "TTL 典型 VCC=+5 V；UOH≈3.6 V，UOL≈0.3 V；阈值 UTH≈1.4 V",
+    symbols: ["多发射极输入级", "推挽输出级：灌电流能力强", "VCC=+5 V", "闲置输入端：不能悬空"],
+    example: { question: "TTL 门输出高电平 3.6 V，能否直接驱动 5 V CMOS 门？", steps: ["5 V CMOS 要求输入高电平一般不低于 0.7VCC=3.5 V", "TTL 输出高电平 3.6 V 随负载下降后余量很小，不可靠", "通常在 TTL 输出端接上拉电阻到 +5 V 提高高电平"], answer: "不能直接可靠驱动，应加上拉电阻或电平转换" },
+    practice: { question: "为什么 TTL 门的多余输入端不能悬空？", answer: "悬空等效为高电平但易受干扰，可能引起误动作和功耗增大。", analysis: "TTL 输入端悬空时处于高电位但抗干扰差，应接固定高电平或与有用输入端并联。" },
+  },
+  "cs-ch-14-kp-6": {
+    title: "逻辑描述中的几个问题",
+    explanation: "用逻辑符号和电路图描述数字电路时要注意：同一逻辑功能可用不同门电路实现，描述前应约定正逻辑/负逻辑和电平定义；未用的输入端要按最简逻辑关系处理（与门多余输入端接高电平，或门多余输入端接低电平）；互补输出和总线连接要避免冲突；同一信号经不同路径传输延迟不同会产生竞争冒险。级联时应核对扇入、扇出和电平兼容性，并用规范的逻辑符号与信号名标注，避免歧义。",
+    formula: "与门多余输入接 1，或门多余输入接 0；扇出系数 ≥ 实际负载数",
+    symbols: ["正逻辑：高电平为 1", "扇入：输入端个数", "扇出：能驱动的同类门数", "竞争冒险：路径延迟不一致"],
+    example: { question: "一个二输入与门只用一个输入信号 A，另一个输入端应如何接？", steps: ["与逻辑 Y=A·B，要使 B 不影响结果，应使 B=1", "把多余输入端接高电平（或与 A 并联）"], answer: "接高电平（或与 A 并联）" },
+    practice: { question: "为什么多个普通门输出不能直接并联？", answer: "推挽输出并联时若一高一低会形成大电流，损坏器件。", analysis: "普通门输出不能“线与”，需要时用 OD 门或三态门。" },
+  },
+  "cs-ch-15-kp-3": {
+    title: "组合逻辑电路中的竞争-冒险",
+    explanation: "组合逻辑电路中，信号经不同路径到达同一门电路的时间不同（竞争），在输入变化瞬间可能产生短暂的错误尖峰脉冲（冒险），特别是当两个互补信号输入到或门/与门时容易产生静态冒险。消除方法：在输出端加小滤波电容、增加冗余项（修改逻辑设计使相邻卡诺圈重叠）、加选通脉冲避开过渡过程，或采用同步时序电路延时采样输出。检查方法：卡诺图中若两个相邻卡诺圈“相切”不相交可能存在冒险，需加冗余项。",
+    formula: "消除静态冒险冗余项示例：AB + A'C → 加冗余项 BC 得 AB + A'C + BC",
+    symbols: ["竞争：信号到达时间不同", "冒险：输出端出现的错误尖峰", "冗余项：消除冒险", "选通脉冲：避开过渡过程"],
+    example: { question: "逻辑式 Y=AB+A'C 在 B=C=1、A 变化时可能产生冒险，如何修改？", steps: ["A 和 A' 两条路径延迟不同", "B=C=1 时输出应恒为 1，但 A 切换瞬间可能短暂为 0（静态 1 冒险）", "加冗余项 BC：Y=AB+A'C+BC，BC=1 时保持输出为 1"], answer: "增加冗余项 BC" },
+    practice: { question: "用选通脉冲消除冒险的基本思路是什么？", answer: "让选通脉冲在输入信号稳定后再到来，避开输出端过渡过程中的错误尖峰。", analysis: "冒险尖峰只存在于输入切换后很短的时间内，延时采样或选通即可读到稳定结果。" },
+  },
+  "cs-ch-17-kp-2": {
+    title: "同步时序逻辑电路的分析",
+    explanation: "同步时序逻辑电路的分析步骤：①由电路图写出各触发器的激励方程（驱动方程）；②代入触发器特性方程，得到次态方程；③列出状态转换表或状态转换图，注明输入与现态对应的次态和输出；④判断自启动能力并说明逻辑功能。同步电路所有触发器共用同一时钟 CP，状态更新同时发生。分析时要区分 Moore 型（输出只取决于现态）和 Mealy 型（输出取决于现态和输入）。",
+    formula: "步骤：驱动方程 → 次态方程（特性方程）→ 状态表/状态图 → 功能结论",
+    symbols: ["现态 Qn", "次态 Q(n+1)", "CP：公共时钟", "自启动：无效状态能进入有效循环"],
+    example: { question: "JK 触发器 J=Q'、K=1，求次态方程。", steps: ["JK 触发器特性方程 Q(n+1)=JQ'+K'Q", "代入 J=Q'、K=1", "Q(n+1)=Q'·Q'+0·Q=Q'，即每来一个时钟翻转一次"], answer: "Q(n+1)=Q'" },
+    practice: { question: "同步时序电路分析的第一步是什么？", answer: "由电路图写出每个触发器的驱动方程（输入方程）。", analysis: "有了驱动方程才能代入触发器特性方程求出次态方程。" },
+  },
+  "cs-ch-17-kp-3": {
+    title: "同步时序逻辑电路的设计",
+    explanation: "同步时序电路的设计步骤：①确定输入输出并建立原始状态图或状态表；②状态化简（合并等价状态）；③状态编码（二进制状态分配）；④选定触发器类型，由状态转换表求驱动方程和输出方程，并按需化简；⑤画逻辑电路图；⑥检查是否自启动，若否修改设计。设计常用 JK 触发器（功能全、便于化简）或 D 触发器（逻辑简单、更方便用硬件描述语言描述）。",
+    formula: "D 触发器：D=Q(n+1)；JK 触发器：Q(n+1)=JQ'+K'Q，由状态表反推驱动方程",
+    symbols: ["原始状态图", "状态化简：合并等价状态", "状态编码：最少位数 2^n≥M", "自启动检查"],
+    example: { question: "设计模 4 计数器至少需要几位触发器？", steps: ["模 4 共有 4 个有效状态", "2 位触发器有 2²=4 个状态", "所以需 2 个触发器"], answer: "2 位" },
+    practice: { question: "状态化简的目的是什么？", answer: "合并等价状态，减少所需触发器数目和电路复杂度。", analysis: "等价状态在相同输入下输出相同且次态等价，可以合并为一个状态。" },
+  },
+};
+const NEW_LESSON_ALIASES = { "cs-ch-10-kp-3": "cs-ch-8-kp-7" };
 function defaultElectronicLesson(kpId) {
+  const kp = kbCourseTree().chapters.flatMap(c => c.kps).find(k => k.id === kpId);
+  const freshId = ELECTRONIC_NEW_LESSONS[kpId] ? kpId : NEW_LESSON_ALIASES[kpId];
+  const fresh = freshId ? ELECTRONIC_NEW_LESSONS[freshId] : null;
+  if (fresh) return { ...fresh, id: kpId, chapterId: kpId.replace(/-kp-\d+$/, ""), title: kp ? kp.name : fresh.title, diagramKey: fresh.diagramKey || "" };
   const oldId = KB_LESSON_SOURCES[kpId];
   if (oldId) {
     const base = DEFAULT_ELECTRONIC_LESSONS.find(x => x.id === oldId);
-    const kp = kbCourseTree().chapters.flatMap(c => c.kps).find(k => k.id === kpId);
     if (base) return { ...base, id: kpId, chapterId: kpId.replace(/-kp-\d+$/, ""), title: kp ? kp.name : base.title };
   }
-  return DEFAULT_ELECTRONIC_LESSONS.find(x => x.id === kpId) || null;
+  return null;
 }
 const ALLOWED_LESSON_DIAGRAMS = ["", "circuit", "seriesParallel", "kcl", "kvl", "node", "mesh", "superposition", "thevenin", "semiconductor", "intrinsic", "carrier", "doping", "pnFormation", "pnBias", "diodeStructure", "diodeIV", "diodeApplication", "rectifier", "zenerClamp", "transistorStructure", "transistorCurrent", "transistorRegions", "amplifierQ", "bias", "commonEmitter", "commonCollector", "commonBase", "amplifierCompare", "dcAcPath", "distortion", "opAmpStructure", "opAmpIdeal", "virtualShort", "proportional", "summing", "integrator", "feedbackBasic", "feedbackTypes", "negativeFeedback", "numberBases", "digitalSignal", "binaryAdd", "twosComplement", "logicGates", "logicLaws", "karnaugh", "logicConvert", "combDesign", "combAnalysis", "encoderDecoder", "priorityEncoder", "decoder3to8", "sevenSeg", "mux4to1", "mux8to1", "demux", "muxFunction", "sequentialBasic", "flipFlopRS", "flipFlopD", "flipFlopJK", "flipFlopT", "registerParallel", "shiftRegister", "counterGeneral", "counterAsync", "counterSync", "counterModN", "timingDiagram", "counterAsyncTiming", "counterSyncTiming"];
 function isElectronicLessonShape(x) {
@@ -1691,13 +2009,17 @@ function migrateCourseTreeToKB() {
   const meta = DB.get("meta", "courseTreeVersion") || {}, by = { ...(meta.byMode || {}) };
   if ((by[modeNow()] || 0) >= KB_COURSE_TREE_VERSION) return false;
   const tree = kbCourseTree(), now = Date.now();
-  for (const p of DB.all("progress")) if (typeof p.id === "string" && p.id.startsWith("cs-ch-")) DB.del("progress", p.id);
+  // 按教材目录重建课程：旧进度、旧课程笔记、旧讲义、旧内置题全部重置
+  for (const p of DB.all("progress")) if (typeof p.id === "string" && (p.id.startsWith("cs-ch-") || p.id.startsWith("cs:"))) DB.del("progress", p.id);
+  for (const ck of DB.all("customKp")) if (ck && ck.subj === "cs") DB.del("customKp", ck.id);
+  for (const x of DB.all("electronicLessons")) if (x && x.subj === "cs") DB.del("electronicLessons", x.id);
+  for (const q of DB.all("questions")) if (typeof q.id === "string" && q.id.startsWith("eq-ec")) DB.del("questions", q.id);
+  for (const w of DB.all("qWrong")) if (typeof w.id === "string" && w.id.startsWith("eq-ec")) DB.del("qWrong", w.id);
+  DB.del("meta", "electronicQuestionBank");
   KNOWLEDGE_LOADING_VERSION = true;
   try { saveKnowledgeTree("cs", tree); } finally { KNOWLEDGE_LOADING_VERSION = false; }
-  const kps = tree.chapters.flatMap(c => c.kps), keep = new Set(kps.map(k => k.id));
-  for (const x of DB.rawAll("electronicLessons")) if (x && x.subj === "cs" && !keep.has(x.id)) DB.del("electronicLessons", x.id);
+  const kps = tree.chapters.flatMap(c => c.kps);
   for (const k of kps) { const lesson = defaultElectronicLesson(k.id); if (lesson) DB.put("electronicLessons", { ...lesson, id: k.id, subj: "cs", createdAt: now, updatedAt: now }); }
-  for (const q of DEFAULT_ELECTRONIC_QUESTIONS) { const cur = DB.get("questions", q.id); if (cur) DB.put("questions", { ...cur, chapter: q.chapter, kpId: q.kpId, kp: q.kp, updatedAt: now }); }
   by[modeNow()] = KB_COURSE_TREE_VERSION;
   DB.put("meta", { id: "courseTreeVersion", byMode: by, updatedAt: now });
   return true;
@@ -1735,15 +2057,15 @@ const REASONS = ["概念不清", "方法不会", "计算失误", "审题错误",
 const KB_TEXT = `
 #math
 @高等数学
-函数、极限、连续: 函数的性质; *极限的计算; 无穷小的比较; *间断点类型; 闭区间连续函数性质
-一元函数微分学: 导数与微分定义; *求导法则; 隐函数与参数方程求导; 高阶导数; *微分中值定理; 洛必达法则; *泰勒公式; 单调性与极值; 凹凸性、拐点、渐近线; 曲率
-一元函数积分学: 不定积分方法; *定积分计算; 变限积分; 反常积分; *定积分的几何物理应用; 积分不等式
-常微分方程: 一阶微分方程; 可降阶方程; *二阶常系数线性方程; 欧拉方程; 微分方程应用
-多元函数微分学: 极限、连续、偏导与可微; *多元复合函数求导; 隐函数求导; *无条件与条件极值; 方向导数与梯度; 多元微分几何应用
-重积分: *二重积分计算; 三重积分计算; 重积分应用
-曲线与曲面积分: 第一类曲线积分; *第二类曲线积分与格林公式; 第一类曲面积分; *第二类曲面积分与高斯公式; 斯托克斯公式; 散度与旋度
-无穷级数: 常数项级数审敛; *幂级数收敛域与求和; 函数展开为幂级数; 傅里叶级数
-向量代数与空间解析几何: 向量运算; 平面与直线; 曲面与空间曲线
+函数、极限、连续: 求函数的定义域; 求函数的表达式及函数值; *函数的奇偶性; 无穷小量与无穷大量; *函数（或数列）极限; *函数的连续性; 间断点的定义及类型的判断; 零点定理
+一元函数微分学: 导数的定义; *各类函数的导数; *导数的几何意义; 高阶导数; 函数的微分; 微分中值定理; *洛必达法则; *函数的单调性与极值; 最值的应用; *曲线的凹凸性与拐点; 曲线的渐近线; 隐函数与参数方程求导; *泰勒公式; 曲率
+一元函数积分学: *原函数、不定积分及导数的关系; *不定积分的计算; *定积分的概念及性质; *积分上限的函数及其导数; *定积分的计算; *反常积分; 平面图形的面积; 旋转体的体积; 定积分的物理应用; 积分不等式
+常微分方程: 微分方程的基本概念; *可分离变量的微分方程; 齐次方程; 一阶非齐次线性微分方程; 可降阶的高阶微分方程; *二阶常系数齐次线性微分方程; 二阶常系数非齐次线性微分方程的特解设法; 欧拉方程; 微分方程应用
+多元函数微分学: *初等函数的偏导数与全微分; 隐函数的偏导数与全微分; *高阶偏导数; 方向导数; 梯度; 多元函数微分学的几何应用; 二元函数的极值及应用; 多元复合函数求导
+重积分: 二重积分的性质; 交换积分次序; 改变积分形式; *二重积分的计算; 三重积分计算; 重积分应用
+曲线与曲面积分: 对弧长的曲线积分; 对坐标的曲线积分; 格林公式; 第一类曲面积分; *第二类曲面积分与高斯公式; 斯托克斯公式; 散度与旋度
+无穷级数: *常数项级数的概念和基本性质; *级数敛散性的判定; 幂级数的收敛半径、收敛区间和收敛域; 幂级数的和函数; 函数展开成幂级数; 傅里叶级数
+向量代数与空间解析几何: 向量的概念; 向量的运算; 向量间的位置关系; 平面方程; 直线方程; 直线、平面相互之间的位置关系; 曲面与空间曲线
 @线性代数
 行列式: *行列式计算; 克拉默法则
 矩阵: 矩阵运算; *逆矩阵与伴随矩阵; 初等变换与初等矩阵; *矩阵的秩; 分块矩阵
@@ -1827,17 +2149,25 @@ const KB_TEXT_ZSB = `
 @定积分
 定积分: 定积分概念; 定积分计算; 变限积分; 定积分应用
 #cs
-@电路基础
-电压、电流、电阻: 电压; 电流; 电阻; 欧姆定律; *串联与并联电路; *基尔霍夫定律
-电路分析方法: 节点电压法; 网孔电流法; 叠加定理; 戴维南定理
-@模拟电子技术
-二极管: PN 结; *二极管伏安特性; 二极管应用电路
-三极管: 三极管电流关系; *共射放大电路; 静态工作点; 放大电路动态分析
-集成运算放大器: 理想运放; *比例运算电路; 加法与减法电路; 积分与微分电路
-@数字电子技术
-逻辑门: 与门、或门、非门; *与非门、或非门; 异或门
-组合逻辑: 逻辑代数化简; *组合逻辑电路分析; 编码器与译码器
-触发器与计数器: RS 触发器; D 触发器; JK 触发器; *计数器
+@模拟部分
+第一章 绪论: 信号; 放大电路模型; 放大电路的主要性能指标
+第二章 运算放大器: 集成电路运算放大器; *基本线性运放电路; 放大电路的其他应用
+第三章 二极管及其基本电路: 半导体的基本知识; PN 结的形成及特性; *二极管; *二极管的基本电路及其分析; 特殊二极管
+第四章 场效应晶体管及其放大电路: 金属-氧化物-半导体场效应三极管; *MOSFET 基本共源极放大电路; 图解分析法; *小信号模型分析法; 共漏极和共栅极放大电路; 结型场效应管及其放大电路
+第五章 双极型三极管（BJT）及其放大电路: 晶体三极管; *基本共射极放大电路; *BJT 放大电路的分析方法; *BJT 放大电路静态工作点的稳定问题; 共集电极放大电路和共基极放大电路; 多级放大电路; 光电三极管
+第六章 频率响应: 放大电路的频率响应; 共源和共射放大电路的低频响应; 共源和共射放大电路的高频响应; 多级放大电路的频率响应
+第七章 模拟集成电路: 直流偏置技术; 差分式放大电路; 变跨导式模拟乘法器; 放大电路中的干扰
+第八章 反馈放大电路: 反馈的基本概念与分类; 负反馈放大电路增益的一般表达式; *负反馈对放大电路性能的影响; *深度负反馈条件下的近似计算; 负反馈放大电路设计; 负反馈放大电路的稳定性; 正弦波振荡电路（反馈放大电路）
+第九章 功率放大电路: 功率放大电路的一般问题; 甲类放大的实例——射极输出器; *乙类双电源互补对称功率放大电路; 甲乙类互补对称功率放大电路; 功率管
+第十章 信号处理与信号产生电路: 滤波电路的基础知识; *低通滤波器; 正弦波振荡电路（信号产生电路）; 电压比较器; 非正弦波产生电路
+第十一章 直流稳压电源: *小功率整流滤波电路; 线性稳压电路; 开关式稳压电路
+@数字部分
+第十二章 数字逻辑概论: 数字信号与数字电路; 数制; 二进制数的算术运算; 二进制代码
+第十三章 逻辑代数与硬件描述语言基础: 逻辑运算; *逻辑代数; 逻辑函数表达式的形式; 逻辑函数的表示方法; *逻辑函数的化简法
+第十四章 逻辑门电路: 逻辑门电路简介; 半导体二极管门电路; *基本 CMOS 逻辑门电路; CMOS 逻辑门电路的不同输出结构及参数; *TTL 逻辑门电路; 逻辑描述中的几个问题
+第十五章 组合逻辑电路: *组合逻辑电路的分析; *组合逻辑电路的设计; 组合逻辑电路中的竞争-冒险; 若干典型的组合逻辑电路
+第十六章 锁存器和触发器: 锁存器; *触发器; 触发器的逻辑功能
+第十七章 时序逻辑电路: 时序逻辑电路的基本概念; *同步时序逻辑电路的分析; *同步时序逻辑电路的设计; 若干典型的时序逻辑电路
 `;
 function parseKB(text) {
   const kb = {}; let s = null, part = null;
@@ -1855,7 +2185,7 @@ const KB_KAOYAN = parseKB(KB_TEXT);
 const KB_ZSB = parseKB(KB_TEXT_ZSB);
 const KB = { ...KB_KAOYAN };
 
-const KB_COURSE_TREE_VERSION = 2;
+const KB_COURSE_TREE_VERSION = 3;
 /* 电子技术基础课程章节/知识点：直接来自知识库（专升本 cs），不再使用旧版 9 章 74 点大纲 */
 function kbCourseTree() {
   const src = KB_ZSB.cs || [];
@@ -1863,24 +2193,28 @@ function kbCourseTree() {
     const chId = "cs-ch-" + (i + 1);
     return { id: chId, name: c.name, part: c.part || "", prereq: "", kps: c.kps.map((k, j) => ({
       id: chId + "-kp-" + (j + 1), name: k.name, kbId: k.id, hf: !!k.hf,
-      difficulty: i < 2 ? "easy" : i < 5 ? "medium" : "hard",
+      difficulty: i < 4 ? "easy" : i < 11 ? "medium" : "hard",
       importance: k.hf ? "hf" : "normal",
-      estimatedMin: i < 2 ? 20 : 25,
+      estimatedMin: i < 4 ? 20 : 25,
       tags: [], prereq: [], zeroBased: i < 2,
     })) };
   }) };
 }
 /* 新课程知识点复用原课程详细讲义：新 cs-ch-N-kp-M -> 旧讲义 id */
 const KB_LESSON_SOURCES = {
-  "cs-ch-1-kp-1": "cs-ch-1-kp-1", "cs-ch-1-kp-2": "cs-ch-1-kp-1", "cs-ch-1-kp-3": "cs-ch-1-kp-2",
-  "cs-ch-1-kp-4": "cs-ch-1-kp-2", "cs-ch-1-kp-5": "cs-ch-1-kp-3", "cs-ch-1-kp-6": "cs-ch-2-kp-1",
-  "cs-ch-2-kp-1": "cs-ch-2-kp-2", "cs-ch-2-kp-2": "cs-ch-2-kp-3", "cs-ch-2-kp-3": "cs-ch-2-kp-4", "cs-ch-2-kp-4": "cs-ch-2-kp-5",
-  "cs-ch-3-kp-1": "cs-ch-3-kp-3", "cs-ch-3-kp-2": "cs-ch-4-kp-1", "cs-ch-3-kp-3": "cs-ch-4-kp-2",
-  "cs-ch-4-kp-1": "cs-ch-4-kp-3", "cs-ch-4-kp-2": "cs-ch-5-kp-1", "cs-ch-4-kp-3": "cs-ch-5-kp-2", "cs-ch-4-kp-4": "cs-ch-5-kp-3",
-  "cs-ch-5-kp-1": "cs-ch-6-kp-1", "cs-ch-5-kp-2": "cs-ch-6-kp-2", "cs-ch-5-kp-3": "cs-ch-6-kp-3", "cs-ch-5-kp-4": "cs-ch-6-kp-4",
-  "cs-ch-6-kp-1": "cs-ch-7-kp-2", "cs-ch-6-kp-2": "cs-ch-7-kp-2", "cs-ch-6-kp-3": "cs-ch-7-kp-2",
-  "cs-ch-7-kp-1": "cs-ch-7-kp-3", "cs-ch-7-kp-2": "cs-ch-8-kp-1", "cs-ch-7-kp-3": "cs-ch-8-kp-2",
-  "cs-ch-8-kp-1": "cs-ch-9-kp-1", "cs-ch-8-kp-2": "cs-ch-9-kp-2", "cs-ch-8-kp-3": "cs-ch-9-kp-3", "cs-ch-8-kp-4": "cs-ch-9-kp-4",
+  "cs-ch-1-kp-1": "cs-ch-7-kp-4",
+  "cs-ch-2-kp-1": "cs-ch-6-kp-5", "cs-ch-2-kp-2": "cs-ch-6-kp-2", "cs-ch-2-kp-3": "cs-ch-6-kp-3",
+  "cs-ch-3-kp-1": "cs-ch-3-kp-4", "cs-ch-3-kp-2": "cs-ch-3-kp-3", "cs-ch-3-kp-3": "cs-ch-4-kp-5", "cs-ch-3-kp-4": "cs-ch-4-kp-2", "cs-ch-3-kp-5": "cs-ch-4-kp-7",
+  "cs-ch-5-kp-1": "cs-ch-4-kp-8", "cs-ch-5-kp-2": "cs-ch-5-kp-1", "cs-ch-5-kp-3": "cs-ch-5-kp-3", "cs-ch-5-kp-4": "cs-ch-5-kp-8", "cs-ch-5-kp-5": "cs-ch-5-kp-6", "cs-ch-5-kp-6": "cs-ch-5-kp-7",
+  "cs-ch-8-kp-1": "cs-ch-6-kp-7", "cs-ch-8-kp-2": "cs-ch-6-kp-9", "cs-ch-8-kp-3": "cs-ch-6-kp-9",
+  "cs-ch-9-kp-2": "cs-ch-5-kp-4",
+  "cs-ch-11-kp-1": "cs-ch-4-kp-6",
+  "cs-ch-12-kp-1": "cs-ch-7-kp-4", "cs-ch-12-kp-2": "cs-ch-7-kp-1", "cs-ch-12-kp-3": "cs-ch-7-kp-5", "cs-ch-12-kp-4": "cs-ch-7-kp-6",
+  "cs-ch-13-kp-1": "cs-ch-7-kp-2", "cs-ch-13-kp-2": "cs-ch-7-kp-7", "cs-ch-13-kp-3": "cs-ch-7-kp-9", "cs-ch-13-kp-4": "cs-ch-7-kp-9", "cs-ch-13-kp-5": "cs-ch-7-kp-3",
+  "cs-ch-14-kp-1": "cs-ch-7-kp-2",
+  "cs-ch-15-kp-1": "cs-ch-8-kp-1", "cs-ch-15-kp-2": "cs-ch-8-kp-4", "cs-ch-15-kp-4": "cs-ch-8-kp-2",
+  "cs-ch-16-kp-1": "cs-ch-9-kp-1", "cs-ch-16-kp-2": "cs-ch-9-kp-2", "cs-ch-16-kp-3": "cs-ch-9-kp-6",
+  "cs-ch-17-kp-1": "cs-ch-9-kp-5", "cs-ch-17-kp-4": "cs-ch-9-kp-4",
 };
 
 const MATERIALS_KAOYAN = [
@@ -2938,24 +3272,24 @@ const QTYPES = [["single", "单选题"], ["multi", "多选题"], ["judge", "判�
 const QDIFFS = [["basic", "基础"], ["medium", "提高"], ["hard", "困难"]];
 const QMODES = [["sequence", "顺序刷题"], ["random", "随机刷题"], ["chapter", "章节刷题"], ["special", "专项刷题"], ["wrong", "错题刷题"], ["unmastered", "只练未掌握"], ["favorite", "收藏题刷题"]];
 const EC_MODULES = [
-  ["ec1", "电路基础与直流电路分析"],
+  ["ec1", "绪论与运算放大器"],
   ["ec2", "半导体与二极管"],
-  ["ec3", "三极管与模拟电子技术"],
-  ["ec4", "运算放大器与反馈电路"],
-  ["ec5", "数字电子技术基础"],
-  ["ec6", "组合逻辑电路"],
-  ["ec7", "时序逻辑电路与触发器"],
-  ["ec8", "电子技术综合题"],
+  ["ec3", "场效应管与三极管放大电路"],
+  ["ec4", "频率响应、反馈与功放"],
+  ["ec5", "模拟集成电路与直流电源"],
+  ["ec6", "数字逻辑基础"],
+  ["ec7", "门电路与组合逻辑"],
+  ["ec8", "触发器与时序逻辑"],
 ];
 const EC_MODULE_RANGES = {
-  ec1: ["电压、电流、电阻", "电路分析方法"],
-  ec2: ["二极管"],
-  ec3: ["三极管"],
-  ec4: ["集成运算放大器"],
-  ec5: ["逻辑门"],
-  ec6: ["组合逻辑"],
-  ec7: ["触发器与计数器"],
-  ec8: ["电压、电流、电阻", "电路分析方法", "二极管", "三极管", "集成运算放大器", "逻辑门", "组合逻辑", "触发器与计数器"],
+  ec1: ["第一章 绪论", "第二章 运算放大器"],
+  ec2: ["第三章 二极管及其基本电路"],
+  ec3: ["第四章 场效应晶体管及其放大电路", "第五章 双极型三极管（BJT）及其放大电路"],
+  ec4: ["第六章 频率响应", "第八章 反馈放大电路", "第九章 功率放大电路"],
+  ec5: ["第七章 模拟集成电路", "第十章 信号处理与信号产生电路", "第十一章 直流稳压电源"],
+  ec6: ["第十二章 数字逻辑概论", "第十三章 逻辑代数与硬件描述语言基础"],
+  ec7: ["第十四章 逻辑门电路", "第十五章 组合逻辑电路"],
+  ec8: ["第一章 绪论", "第二章 运算放大器", "第三章 二极管及其基本电路", "第四章 场效应晶体管及其放大电路", "第五章 双极型三极管（BJT）及其放大电路", "第六章 频率响应", "第七章 模拟集成电路", "第八章 反馈放大电路", "第九章 功率放大电路", "第十章 信号处理与信号产生电路", "第十一章 直流稳压电源", "第十二章 数字逻辑概论", "第十三章 逻辑代数与硬件描述语言基础", "第十四章 逻辑门电路", "第十五章 组合逻辑电路", "第十六章 锁存器和触发器", "第十七章 时序逻辑电路"],
 };
 const EC_IMPORTANCE = [["normal", "普通"], ["key", "重点"], ["hf", "高频"]];
 const ecModuleName = k => (EC_MODULES.find(x => x[0] === k) || ["", "电子技术综合题"])[1];
@@ -3520,30 +3854,27 @@ function ecQuestion(id, module, chapter, kpId, kp, type, difficulty, importance,
   return { id, subj: "cs", module, chapter, kpId, kp, type, difficulty, importance, stem, options, answer, analysis, formula, steps, commonError, source: "电子技术基础参考练习（非官方）", favorite: false };
 }
 const DEFAULT_ELECTRONIC_QUESTIONS = [
-  ecQuestion("eq-ec1-1", "ec1", "电压、电流、电阻", "cs-ch-1-kp-4", "欧姆定律", "single", "basic", "normal", "一个 12 V 电压源接在 3 Ω 电阻两端，通过电阻的电流是多少？", ["2 A", "3 A", "4 A", "6 A"], "C", "根据欧姆定律 I=U/R，12 V ÷ 3 Ω = 4 A。", "I = U / R", [], "把 I=U/R 误写成 U×R，或把电流单位写成 V/Ω 却没有计算。"),
-  ecQuestion("eq-ec1-2", "ec1", "电压、电流、电阻", "cs-ch-1-kp-5", "串联与并联电路", "calc", "medium", "key", "R1=2 Ω、R2=3 Ω 串联接在 10 V 电源上，求电流和各电阻电压。", [], "I=2 A，U1=4 V，U2=6 V", "串联总电阻 R=2+3=5 Ω，电流 I=10/5=2 A；U1=2×2=4 V，U2=2×3=6 V。", "R=R1+R2，I=U/R，U=IR", ["求串联总电阻：R=2+3=5 Ω。", "求电流：I=10/5=2 A。", "求电压：U1=2×2=4 V，U2=2×3=6 V。", "检查：U1+U2=10 V，等于电源电压。"], "串联电流相同，但把电压按电阻反比分配；或忘记总电阻相加。"),
-  ecQuestion("eq-ec1-3", "ec1", "电压、电流、电阻", "cs-ch-1-kp-6", "基尔霍夫定律", "fill", "basic", "key", "节点有 3 A 电流流入，1 A 电流流出，另一条支路电流 I 流出，求 I。", [], "2 A", "KCL：流入电流之和等于流出电流之和，3=1+I，所以 I=2 A。", "ΣI入 = ΣI出", [], "把流入和流出都相加，忘记根据电流方向确定正负。"),
-  ecQuestion("eq-ec2-1", "ec2", "二极管", "cs-ch-3-kp-1", "PN 结", "judge", "basic", "normal", "PN 结空间电荷区的内电场方向由 N 区指向 P 区。", ["正确", "错误"], "正确", "N 区一侧带正电、P 区一侧带负电，内电场由 N 区指向 P 区。", "内电场方向：N → P", [], "把内电场方向与载流子扩散方向混淆。"),
-  ecQuestion("eq-ec2-2", "ec2", "二极管", "cs-ch-3-kp-1", "PN 结", "single", "basic", "key", "N 型半导体中多数载流子是？", ["自由电子", "空穴", "正离子", "负离子"], "A", "N 型半导体掺入施主杂质，自由电子是多数载流子，空穴是少数载流子。", "N 型：电子为多子，空穴为少子", [], "把 N 型和 P 型的多数载流子记反。"),
-  ecQuestion("eq-ec2-3", "ec2", "二极管", "cs-ch-3-kp-3", "二极管应用电路", "calc", "medium", "key", "5 V 电源串联硅二极管和 1 kΩ 电阻，硅管正向压降取 0.7 V，求电流。", [], "4.3 mA", "二极管正向导通，电阻电压 UR=5-0.7=4.3 V，I=4.3/1000=4.3 mA。", "I = (U - Uon) / R", ["确认硅二极管正向导通，取 Uon=0.7 V。", "求电阻电压：UR=5-0.7=4.3 V。", "求电流：I=4.3/1000=0.0043 A=4.3 mA。"], "忘记减去二极管 0.7 V 压降，直接用 5/1000 计算。"),
-  ecQuestion("eq-ec3-1", "ec3", "三极管", "cs-ch-4-kp-1", "三极管电流关系", "judge", "basic", "normal", "NPN 型三极管的发射极箭头向外。", ["正确", "错误"], "正确", "NPN 型发射极箭头向外，PNP 型发射极箭头向内。", "NPN 箭头向外；PNP 箭头向内", [], "把 NPN 和 PNP 的箭头方向记反。"),
-  ecQuestion("eq-ec3-2", "ec3", "三极管", "cs-ch-4-kp-1", "三极管电流关系", "fill", "medium", "key", "三极管 β=100，IB=20 μA，求 IC。", [], "2 mA", "IC=βIB=100×20 μA=2000 μA=2 mA。", "IC = βIB", [], "单位换算错误，20 μA=0.00002 A，不要把 μA 直接当成 mA。"),
-  ecQuestion("eq-ec3-3", "ec3", "三极管", "cs-ch-4-kp-2", "共射放大电路", "calc", "medium", "key", "共射电路 VCC=12 V，RC=2 kΩ，IC=2 mA，求 VCE。", [], "8 V", "VCE=VCC-ICRC=12-2 mA×2 kΩ=8 V。", "VCE = VCC - IC × RC", ["代入：IC×RC=2 mA×2 kΩ=4 V。", "求 VCE：12-4=8 V。", "检查：VCE 大于饱和压降，三极管在放大区。"], "忘记 RC 上的压降，或把 mA×kΩ 的单位换算错。"),
-  ecQuestion("eq-ec4-1", "ec4", "集成运算放大器", "cs-ch-5-kp-2", "比例运算电路", "single", "basic", "key", "反相比例电路 Rf/R1=5，ui=1 V，输出是多少？", ["-5 V", "-1 V", "5 V", "1 V"], "A", "反相比例 uo=-(Rf/R1)ui=-5×1=-5 V。", "uo = -(Rf/R1)ui", [], "漏掉反相比例公式中的负号。"),
-  ecQuestion("eq-ec4-2", "ec4", "集成运算放大器", "cs-ch-5-kp-2", "比例运算电路", "fill", "medium", "key", "A=1000，F=0.01，负反馈闭环放大倍数约为多少？", [], "90.9", "Af=A/(1+AF)=1000/(1+10)=90.9。", "Af = A / (1 + AF)", [], "忘记分母中 1+AF 的 1，直接把 AF 当作分母。"),
-  ecQuestion("eq-ec4-3", "ec4", "集成运算放大器", "cs-ch-5-kp-1", "理想运放", "judge", "medium", "key", "理想运放的虚短和虚断可以直接用于开环饱和状态。", ["正确", "错误"], "错误", "虚短、虚断成立需要有负反馈且运放未饱和；开环饱和时不能直接使用。", "虚短/虚断条件：负反馈、线性区", [], "把虚短虚断当成任何状态都成立的定理。"),
-  ecQuestion("eq-ec5-1", "ec5", "逻辑门", "cs-ch-6-kp-3", "异或门", "fill", "basic", "key", "十进制数 45 转成二进制是多少？", [], "101101", "45=32+8+4+1，所以 45₁₀=101101₂。", "按位权展开：Σ 位权 × 2^n", [], "把 45 的二进制位数写少，或漏掉 32 这一位。"),
-  ecQuestion("eq-ec5-2", "ec5", "逻辑门", "cs-ch-6-kp-3", "异或门", "single", "medium", "key", "8 位二进制 -5 的补码是？", ["10000101", "11111010", "11111011", "11111101"], "C", "5 的原码 00000101，取反得 11111010，加 1 得 11111011。", "负数补码 = 反码 + 1", [], "只求反码没有加 1，或符号位未参与取反。"),
-  ecQuestion("eq-ec5-3", "ec5", "逻辑门", "cs-ch-6-kp-1", "与门、或门、非门", "short", "basic", "key", "简述与门、或门、非门的输出规律。", [], "与门全 1 才输出 1；或门有 1 就输出 1；非门输出与输入相反。", "与门做逻辑乘法，或门做逻辑加法，非门做取反。", "Y与=AB，Y或=A+B，Y非=¬A", ["与门：所有输入为 1 时输出 1。", "或门：任意输入为 1 时输出 1。", "非门：输入 0 输出 1，输入 1 输出 0。"], "把与门和或门的规则记反。"),
-  ecQuestion("eq-ec6-1", "ec6", "组合逻辑", "cs-ch-7-kp-3", "编码器与译码器", "single", "medium", "key", "3 线-8 线译码器输入 ABC=101，哪一路输出有效？", ["Y2", "Y3", "Y5", "Y7"], "C", "ABC=101 等于十进制 5，所以 Y5=1，其余输出为 0。", "ABC=101 → 编号 5 → Y5", [], "把 101 当成十进制 5 没错，但输出编号从 0 开始，容易错位。"),
-  ecQuestion("eq-ec6-2", "ec6", "组合逻辑", "cs-ch-7-kp-3", "编码器与译码器", "fill", "basic", "key", "4 选 1 数据选择器 S1S0=10，输出连接哪一路输入？", [], "I2", "选择端 10 等于十进制 2，所以输出 Y=I2。", "选择端 10 → 编号 2 → I2", [], "把选择端 10 当作十进制 10，而不是二进制 2。"),
-  ecQuestion("eq-ec6-3", "ec6", "组合逻辑", "cs-ch-7-kp-3", "编码器与译码器", "fill", "medium", "key", "优先编码器 I3I2I1I0=0110，有效输入中优先级最高的是哪一路？输出编码是什么？", [], "I2，Y1Y0=10", "有效输入是 I2 和 I1，I2 优先级更高，所以只对 I2 编码，输出 10。", "编号越大优先级越高", [], "同时把 I2 和 I1 都编码，忽略优先级。"),
-  ecQuestion("eq-ec7-1", "ec7", "触发器与计数器", "cs-ch-8-kp-3", "JK 触发器", "single", "basic", "key", "JK 触发器 Q=0，J=1、K=1，次态是多少？", ["0", "1", "Q", "¬Q"], "B", "J=K=1 时 JK 触发器翻转，Q+=¬Q=1。", "J=K=1 → Q+=¬Q", [], "把 J=K=1 当作禁止状态；JK 触发器与 RS 不同，J=K=1 是翻转。"),
-  ecQuestion("eq-ec7-2", "ec7", "触发器与计数器", "cs-ch-8-kp-4", "计数器", "fill", "basic", "key", "3 位二进制计数器共有多少个状态？", [], "8", "n 位二进制计数器有 2^n 个状态，3 位有 2^3=8 个。", "n 位二进制：2^n 个状态", [], "把状态数写成 3 或 9，忘记 2^3=8。"),
-  ecQuestion("eq-ec7-3", "ec7", "触发器与计数器", "cs-ch-8-kp-4", "计数器", "short", "medium", "key", "简述异步计数器与同步计数器的主要区别。", [], "异步计数器后级以前级输出为时钟，逐级翻转并有传播延迟；同步计数器所有触发器共用 CP，在同一时钟沿同时翻转。", "异步行波计数器逐级触发，同步计数器公共时钟同时触发。", "异步：逐级触发；同步：公共 CP", ["说明异步计数器的级联时钟关系。", "说明同步计数器的公共 CP 关系。", "指出异步存在逐级延迟，同步输出更整齐。"], "认为异步计数器各级同时翻转，忽略逐级延迟。"),
-  ecQuestion("eq-ec8-1", "ec8", "三极管", "cs-ch-4-kp-3", "静态工作点", "calc", "hard", "hf", "VCC=12 V，RB=380 kΩ，β=100，RC=2 kΩ，硅管 UBE=0.7 V，求 Q 点。", [], "IB≈29.7 μA，IC≈2.97 mA，VCE≈6.05 V", "IB=(12-0.7)/380 kΩ≈29.7 μA；IC=100×29.7 μA≈2.97 mA；VCE=12-2.97 mA×2 kΩ≈6.05 V。", "IB=(VCC-UBE)/RB，IC=βIB，VCE=VCC-ICRC", ["IB=(12-0.7)/380000≈29.7 μA。", "IC=100×29.7 μA≈2.97 mA。", "VCE=12-2.97 mA×2 kΩ≈6.05 V。", "VCE 约为电源一半，Q 点接近负载线中部。"], "忘记减 UBE，或把 μA/mA 单位算错。"),
-  ecQuestion("eq-ec8-2", "ec8", "二极管", "cs-ch-3-kp-1", "PN 结", "short", "medium", "hf", "说明 PN 结正向偏置时为什么导通。", [], "正向偏置时 P 区接正、N 区接负，外电场削弱内电场，空间电荷区变窄，多数载流子容易通过，PN 结导通。", "正向偏置降低势垒，使多数载流子扩散增强。", "P 接正、N 接负；势垒降低", ["说明正向偏置的电源极性。", "指出外电场削弱内电场。", "说明空间电荷区变窄、多数载流子容易通过。"], "把正向偏置说成增强内电场，或把 P/N 电源极性说反。"),
-  ecQuestion("eq-ec8-3", "ec8", "触发器与计数器", "cs-ch-8-kp-4", "计数器", "multi", "medium", "hf", "下列哪些属于时序逻辑电路？", ["触发器", "寄存器", "计数器", "译码器"], "ABC", "触发器、寄存器和计数器具有记忆或状态，属于时序逻辑；译码器输出只由当前输入决定，是组合逻辑。", "时序逻辑有记忆；组合逻辑无记忆", [], "把译码器误认为时序逻辑；译码器属于组合逻辑电路。"),
+  ecQuestion("eq-ec2-1", "ec2", "第三章 二极管及其基本电路", "cs-ch-3-kp-2", "PN 结的形成及特性", "judge", "basic", "normal", "PN 结空间电荷区的内电场方向由 N 区指向 P 区。", ["正确", "错误"], "正确", "N 区一侧带正电、P 区一侧带负电，内电场由 N 区指向 P 区。", "内电场方向：N → P", [], "把内电场方向与载流子扩散方向混淆。"),
+  ecQuestion("eq-ec2-2", "ec2", "第三章 二极管及其基本电路", "cs-ch-3-kp-2", "PN 结的形成及特性", "single", "basic", "key", "N 型半导体中多数载流子是？", ["自由电子", "空穴", "正离子", "负离子"], "A", "N 型半导体掺入施主杂质，自由电子是多数载流子，空穴是少数载流子。", "N 型：电子为多子，空穴为少子", [], "把 N 型和 P 型的多数载流子记反。"),
+  ecQuestion("eq-ec2-3", "ec2", "第三章 二极管及其基本电路", "cs-ch-3-kp-4", "二极管的基本电路及其分析", "calc", "medium", "key", "5 V 电源串联硅二极管和 1 kΩ 电阻，硅管正向压降取 0.7 V，求电流。", [], "4.3 mA", "二极管正向导通，电阻电压 UR=5-0.7=4.3 V，I=4.3/1000=4.3 mA。", "I = (U - Uon) / R", ["确认硅二极管正向导通，取 Uon=0.7 V。", "求电阻电压：UR=5-0.7=4.3 V。", "求电流：I=4.3/1000=0.0043 A=4.3 mA。"], "忘记减去二极管 0.7 V 压降，直接用 5/1000 计算。"),
+  ecQuestion("eq-ec3-1", "ec3", "第五章 双极型三极管（BJT）及其放大电路", "cs-ch-5-kp-1", "晶体三极管", "judge", "basic", "normal", "NPN 型三极管的发射极箭头向外。", ["正确", "错误"], "正确", "NPN 型发射极箭头向外，PNP 型发射极箭头向内。", "NPN 箭头向外；PNP 箭头向内", [], "把 NPN 和 PNP 的箭头方向记反。"),
+  ecQuestion("eq-ec3-2", "ec3", "第五章 双极型三极管（BJT）及其放大电路", "cs-ch-5-kp-1", "晶体三极管", "fill", "medium", "key", "三极管 β=100，IB=20 μA，求 IC。", [], "2 mA", "IC=βIB=100×20 μA=2000 μA=2 mA。", "IC = βIB", [], "单位换算错误，20 μA=0.00002 A，不要把 μA 直接当成 mA。"),
+  ecQuestion("eq-ec3-3", "ec3", "第五章 双极型三极管（BJT）及其放大电路", "cs-ch-5-kp-2", "基本共射极放大电路", "calc", "medium", "key", "共射电路 VCC=12 V，RC=2 kΩ，IC=2 mA，求 VCE。", [], "8 V", "VCE=VCC-ICRC=12-2 mA×2 kΩ=8 V。", "VCE = VCC - IC × RC", ["代入：IC×RC=2 mA×2 kΩ=4 V。", "求 VCE：12-4=8 V。", "检查：VCE 大于饱和压降，三极管在放大区。"], "忘记 RC 上的压降，或把 mA×kΩ 的单位换算错。"),
+  ecQuestion("eq-ec4-1", "ec1", "第二章 运算放大器", "cs-ch-2-kp-2", "基本线性运放电路", "single", "basic", "key", "反相比例电路 Rf/R1=5，ui=1 V，输出是多少？", ["-5 V", "-1 V", "5 V", "1 V"], "A", "反相比例 uo=-(Rf/R1)ui=-5×1=-5 V。", "uo = -(Rf/R1)ui", [], "漏掉反相比例公式中的负号。"),
+  ecQuestion("eq-ec4-2", "ec4", "第八章 反馈放大电路", "cs-ch-8-kp-2", "负反馈放大电路增益的一般表达式", "fill", "medium", "key", "A=1000，F=0.01，负反馈闭环放大倍数约为多少？", [], "90.9", "Af=A/(1+AF)=1000/(1+10)=90.9。", "Af = A / (1 + AF)", [], "忘记分母中 1+AF 的 1，直接把 AF 当作分母。"),
+  ecQuestion("eq-ec4-3", "ec1", "第二章 运算放大器", "cs-ch-2-kp-1", "集成电路运算放大器", "judge", "medium", "key", "理想运放的虚短和虚断可以直接用于开环饱和状态。", ["正确", "错误"], "错误", "虚短、虚断成立需要有负反馈且运放未饱和；开环饱和时不能直接使用。", "虚短/虚断条件：负反馈、线性区", [], "把虚短虚断当成任何状态都成立的定理。"),
+  ecQuestion("eq-ec5-1", "ec6", "第十二章 数字逻辑概论", "cs-ch-12-kp-2", "数制", "fill", "basic", "key", "十进制数 45 转成二进制是多少？", [], "101101", "45=32+8+4+1，所以 45₁₀=101101₂。", "按位权展开：Σ 位权 × 2^n", [], "把 45 的二进制位数写少，或漏掉 32 这一位。"),
+  ecQuestion("eq-ec5-2", "ec6", "第十二章 数字逻辑概论", "cs-ch-12-kp-4", "二进制代码", "single", "medium", "key", "8 位二进制 -5 的补码是？", ["10000101", "11111010", "11111011", "11111101"], "C", "5 的原码 00000101，取反得 11111010，加 1 得 11111011。", "负数补码 = 反码 + 1", [], "只求反码没有加 1，或符号位未参与取反。"),
+  ecQuestion("eq-ec5-3", "ec7", "第十四章 逻辑门电路", "cs-ch-14-kp-1", "逻辑门电路简介", "short", "basic", "key", "简述与门、或门、非门的输出规律。", [], "与门全 1 才输出 1；或门有 1 就输出 1；非门输出与输入相反。", "与门做逻辑乘法，或门做逻辑加法，非门做取反。", "Y与=AB，Y或=A+B，Y非=¬A", ["与门：所有输入为 1 时输出 1。", "或门：任意输入为 1 时输出 1。", "非门：输入 0 输出 1，输入 1 输出 0。"], "把与门和或门的规则记反。"),
+  ecQuestion("eq-ec6-1", "ec7", "第十五章 组合逻辑电路", "cs-ch-15-kp-4", "若干典型的组合逻辑电路", "single", "medium", "key", "3 线-8 线译码器输入 ABC=101，哪一路输出有效？", ["Y2", "Y3", "Y5", "Y7"], "C", "ABC=101 等于十进制 5，所以 Y5=1，其余输出为 0。", "ABC=101 → 编号 5 → Y5", [], "把 101 当成十进制 5 没错，但输出编号从 0 开始，容易错位。"),
+  ecQuestion("eq-ec6-2", "ec7", "第十五章 组合逻辑电路", "cs-ch-15-kp-4", "若干典型的组合逻辑电路", "fill", "basic", "key", "4 选 1 数据选择器 S1S0=10，输出连接哪一路输入？", [], "I2", "选择端 10 等于十进制 2，所以输出 Y=I2。", "选择端 10 → 编号 2 → I2", [], "把选择端 10 当作十进制 10，而不是二进制 2。"),
+  ecQuestion("eq-ec6-3", "ec7", "第十五章 组合逻辑电路", "cs-ch-15-kp-4", "若干典型的组合逻辑电路", "fill", "medium", "key", "优先编码器 I3I2I1I0=0110，有效输入中优先级最高的是哪一路？输出编码是什么？", [], "I2，Y1Y0=10", "有效输入是 I2 和 I1，I2 优先级更高，所以只对 I2 编码，输出 10。", "编号越大优先级越高", [], "同时把 I2 和 I1 都编码，忽略优先级。"),
+  ecQuestion("eq-ec7-1", "ec8", "第十六章 锁存器和触发器", "cs-ch-16-kp-2", "触发器", "single", "basic", "key", "JK 触发器 Q=0，J=1、K=1，次态是多少？", ["0", "1", "Q", "¬Q"], "B", "J=K=1 时 JK 触发器翻转，Q+=¬Q=1。", "J=K=1 → Q+=¬Q", [], "把 J=K=1 当作禁止状态；JK 触发器与 RS 不同，J=K=1 是翻转。"),
+  ecQuestion("eq-ec7-2", "ec8", "第十七章 时序逻辑电路", "cs-ch-17-kp-4", "若干典型的时序逻辑电路", "fill", "basic", "key", "3 位二进制计数器共有多少个状态？", [], "8", "n 位二进制计数器有 2^n 个状态，3 位有 2^3=8 个。", "n 位二进制：2^n 个状态", [], "把状态数写成 3 或 9，忘记 2^3=8。"),
+  ecQuestion("eq-ec7-3", "ec8", "第十七章 时序逻辑电路", "cs-ch-17-kp-4", "若干典型的时序逻辑电路", "short", "medium", "key", "简述异步计数器与同步计数器的主要区别。", [], "异步计数器后级以前级输出为时钟，逐级翻转并有传播延迟；同步计数器所有触发器共用 CP，在同一时钟沿同时翻转。", "异步行波计数器逐级触发，同步计数器公共时钟同时触发。", "异步：逐级触发；同步：公共 CP", ["说明异步计数器的级联时钟关系。", "说明同步计数器的公共 CP 关系。", "指出异步存在逐级延迟，同步输出更整齐。"], "认为异步计数器各级同时翻转，忽略逐级延迟。"),
+  ecQuestion("eq-ec8-1", "ec3", "第五章 双极型三极管（BJT）及其放大电路", "cs-ch-5-kp-3", "BJT 放大电路的分析方法", "calc", "hard", "hf", "VCC=12 V，RB=380 kΩ，β=100，RC=2 kΩ，硅管 UBE=0.7 V，求 Q 点。", [], "IB≈29.7 μA，IC≈2.97 mA，VCE≈6.05 V", "IB=(12-0.7)/380 kΩ≈29.7 μA；IC=100×29.7 μA≈2.97 mA；VCE=12-2.97 mA×2 kΩ≈6.05 V。", "IB=(VCC-UBE)/RB，IC=βIB，VCE=VCC-ICRC", ["IB=(12-0.7)/380000≈29.7 μA。", "IC=100×29.7 μA≈2.97 mA。", "VCE=12-2.97 mA×2 kΩ≈6.05 V。", "VCE 约为电源一半，Q 点接近负载线中部。"], "忘记减 UBE，或把 μA/mA 单位算错。"),
+  ecQuestion("eq-ec8-2", "ec2", "第三章 二极管及其基本电路", "cs-ch-3-kp-2", "PN 结的形成及特性", "short", "medium", "hf", "说明 PN 结正向偏置时为什么导通。", [], "正向偏置时 P 区接正、N 区接负，外电场削弱内电场，空间电荷区变窄，多数载流子容易通过，PN 结导通。", "正向偏置降低势垒，使多数载流子扩散增强。", "P 接正、N 接负；势垒降低", ["说明正向偏置的电源极性。", "指出外电场削弱内电场。", "说明空间电荷区变窄、多数载流子容易通过。"], "把正向偏置说成增强内电场，或把 P/N 电源极性说反。"),
+  ecQuestion("eq-ec8-3", "ec8", "第十七章 时序逻辑电路", "cs-ch-17-kp-1", "时序逻辑电路的基本概念", "multi", "medium", "hf", "下列哪些属于时序逻辑电路？", ["触发器", "寄存器", "计数器", "译码器"], "ABC", "触发器、寄存器和计数器具有记忆或状态，属于时序逻辑；译码器输出只由当前输入决定，是组合逻辑。", "时序逻辑有记忆；组合逻辑无记忆", [], "把译码器误认为时序逻辑；译码器属于组合逻辑电路。"),
 ];
 const ELECTRONIC_QUESTION_DETAILS = {
   "eq-ec1-2": {
@@ -3576,13 +3907,13 @@ function ensureElectronicQuestions() {
   ensureElectronicQuestionDetails();
   const seeded = DB.get("meta", "electronicQuestionBank");
   const existing = allQuestions().filter(q => q.subj === "cs" && q.module);
-  if (seeded || existing.length) { if (!seeded) DB.put("meta", { id: "electronicQuestionBank", seededAt: Date.now(), count: existing.length }); return existing.length; }
+  if (seeded && seeded.version === 3) return existing.length;
   const now = Date.now();
   DEFAULT_ELECTRONIC_QUESTIONS.forEach((q, i) => {
     if (!questionById(q.id)) DB.put("questions", { ...q, ...(ELECTRONIC_QUESTION_DETAILS[q.id] || {}), answerData: buildAnswerData(q.type, q.answer), favorite: false, createdAt: now + i, updatedAt: now + i });
   });
-  DB.put("meta", { id: "electronicQuestionBank", seededAt: now, count: DEFAULT_ELECTRONIC_QUESTIONS.length });
-  return DEFAULT_ELECTRONIC_QUESTIONS.length;
+  DB.put("meta", { id: "electronicQuestionBank", seededAt: now, version: 3, count: DEFAULT_ELECTRONIC_QUESTIONS.length });
+  return allQuestions().filter(q => q.subj === "cs" && q.module).length;
 }
 function ensureModeDefaults() {
   try { migrateCourseTreeToKB(); } catch (e) {}
@@ -4750,7 +5081,7 @@ function findDays(t) {
 }
 /* ---- 按课程 / 内容块识别 ---- */
 const FILLER = /这段时间|这一周|这周|本周|下周|[两二三四\d]+\s*周(?:之?内)?|先|再|然后|接着|开始|继续|看完|学完|过完|刷完|做完|听完|搞定|过一遍|完成|学习|复习|看|学|听|一下|内容|部分|模块|板块|课程|网课|视频|基础/g;
-const PART_AL = { 高等数学: "高等数学", 高数: "高等数学", 线性代数: "线性代数", 线代: "线性代数", 概率论与数理统计: "概率论与数理统计", 概率论: "概率论与数理统计", 概率: "概率论与数理统计", 数据结构: "数据结构", 计算机组成原理: "计算机组成原理", 组成原理: "计算机组成原理", 计组: "计算机组成原理", 操作系统: "操作系统", OS: "操作系统", 计算机网络: "计算机网络", 计网: "计算机网络", 电路基础: "电路基础", 模拟电子技术: "模拟电子技术", 数字电子技术: "数字电子技术" };
+const PART_AL = { 高等数学: "高等数学", 高数: "高等数学", 线性代数: "线性代数", 线代: "线性代数", 概率论与数理统计: "概率论与数理统计", 概率论: "概率论与数理统计", 概率: "概率论与数理统计", 数据结构: "数据结构", 计算机组成原理: "计算机组成原理", 组成原理: "计算机组成原理", 计组: "计算机组成原理", 操作系统: "操作系统", OS: "操作系统", 计算机网络: "计算机网络", 计网: "计算机网络", 模拟部分: "模拟部分", 数字部分: "数字部分", 电路基础: "电路基础", 模拟电子技术: "模拟电子技术", 数字电子技术: "数字电子技术" };
 const nrm = t => t.replace(/[（(][^）)]*[）)]/g, "").replace(/[、，,。；;:：\s和与及跟的\-—·\/]/g, "");
 const CNUM = { 一: 1, 两: 2, 二: 2, 三: 3, 四: 4, 五: 5, 六: 6, 七: 7, 八: 8, 九: 9, 十: 10 };
 const cnum = x => /^\d+$/.test(x) ? +x : x.length === 2 && x[0] === "十" ? 10 + (CNUM[x[1]] || 0) : x.length === 2 && x[1] === "十" ? (CNUM[x[0]] || 0) * 10 : CNUM[x] || 0;
@@ -4776,9 +5107,9 @@ function applyMode(mode) {
   KB.math = modeIsZsb() ? KB_ZSB.math : KB_KAOYAN.math;
   MATERIALS = (cfg.materials || MATERIALS_KAOYAN).map(x => x.slice());
   SUBJ_KW.cs = modeIsZsb()
-    ? ["电子技术", "电路", "电压", "电流", "电阻", "欧姆", "基尔霍夫", "二极管", "三极管", "放大电路", "运放", "逻辑门", "触发器", "计数器"]
+    ? ["电子技术", "电路", "电压", "电流", "电阻", "欧姆", "基尔霍夫", "二极管", "三极管", "场效应管", "MOSFET", "放大电路", "运放", "频率响应", "反馈", "功率放大", "稳压电源", "逻辑门", "逻辑代数", "组合逻辑", "时序逻辑", "触发器", "计数器"]
     : [...SUBJ_KW_KAOYAN.cs];
-  SUBJ_WORDS = new RegExp(modeIsZsb() ? "高等数学|数学|英语|政治理论|政治|电子技术基础|电子技术|电路|专业课" : SUBJ_WORDS_KAOYAN_SRC, "g");
+  SUBJ_WORDS = new RegExp(modeIsZsb() ? "高等数学|数学|英语|政治理论|政治|电子技术基础|电子技术|模拟电子|数字电子|电路|专业课" : SUBJ_WORDS_KAOYAN_SRC, "g");
   document.title = cfg.title;
   const meta = document.querySelector('meta[name="apple-mobile-web-app-title"]'); if (meta) meta.content = cfg.title;
   if (typeof syncManifestLink === "function") syncManifestLink();

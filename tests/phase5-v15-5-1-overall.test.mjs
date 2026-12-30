@@ -64,7 +64,7 @@ const setup = await page.evaluate(async () => {
   const fm = examFormDefaults(); fm.subject = "math"; fm.name = "数学单科"; fm.minutes = 20; fm.fullScore = 100; fm.random = false; fm.counts = { single: 1, multi: 0, judge: 0, fill: 0, calc: 0, short: 0 };
   const mExam = startElectronicExam(fm); mExam.answers[mExam.questionIds[0]] = "A"; mExam.updatedAt = Date.now(); DB.put("quiz", mExam); submitElectronicExam(mExam, false);
   const fc = examFormDefaults(); fc.subject = "cs"; fc.name = "电子技术单科"; fc.minutes = 20; fc.fullScore = 200; fc.random = false; fc.counts = { single: 1, multi: 0, judge: 0, fill: 0, calc: 0, short: 0 };
-  const cExam = startElectronicExam(fc); cExam.answers[cExam.questionIds[0]] = "C"; cExam.updatedAt = Date.now(); DB.put("quiz", cExam); submitElectronicExam(cExam, false);
+  const cExam = startElectronicExam(fc); cExam.answers[cExam.questionIds[0]] = "A"; cExam.updatedAt = Date.now(); DB.put("quiz", cExam); submitElectronicExam(cExam, false);
   await DB.flush();
   ui.view = "plan"; ui.planTab = "overall"; render();
   return { mathKps: kps("math").length, engKps: kps("eng").length, csKps: kps("cs").length };

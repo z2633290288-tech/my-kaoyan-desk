@@ -26,7 +26,7 @@ await new Promise(done => server.listen(0, "127.0.0.1", done));
 const url = `http://127.0.0.1:${server.address().port}/index.html`;
 
 // 演示数据文件：按日期找到 test-data 下最新的 zsb-demo-*.json
-const demoName = "zsb-demo-2026-12-26.json";
+const demoName = "zsb-demo-2026-12-30.json";
 const demoText = readFileSync(join(root, "test-data", demoName), "utf8");
 const demo = JSON.parse(demoText);
 
@@ -67,8 +67,8 @@ const toast1 = await importText(page1, demoText);
 assert.match(toast1, /已导入/);
 const after = await snapshot(page1);
 assert.deepEqual(after, {
-  sessions: 10, todos: 7, mistakes: 4, cards: 5, exams: 4, questions: 29, qWrong: 6, quiz: 1, progress: 6,
-  electronicLessons: 31, studyPlans: 1, studyGoals: 1, materials: 1, schools: 1,
+  sessions: 10, todos: 7, mistakes: 4, cards: 5, exams: 4, questions: 26, qWrong: 6, quiz: 1, progress: 6,
+  electronicLessons: 78, studyPlans: 1, studyGoals: 1, materials: 1, schools: 1,
 });
 const demoState = await page1.evaluate(() => {
   const tree = knowledgeTree("cs"), kps = tree.chapters.flatMap(c => c.kps), qs = DB.all("questions");
@@ -90,10 +90,10 @@ const demoState = await page1.evaluate(() => {
     rawQuizKeys: DB._isolation.rawStored("quiz").map(q => q.id),
   };
 });
-assert.deepEqual(demoState.chapters.map(c => c[1]), [6, 4, 3, 4, 4, 3, 3, 4]);
-assert.equal(demoState.kpCount, 31);
+assert.deepEqual(demoState.chapters.map(c => c[1]), [3, 3, 5, 6, 7, 4, 4, 7, 5, 5, 3, 4, 5, 6, 4, 3, 4]);
+assert.equal(demoState.kpCount, 78);
 assert.equal(demoState.treeMatchesKb, true);
-assert.equal(demoState.moduleCount, 24);
+assert.equal(demoState.moduleCount, 21);
 assert.equal(demoState.moduleValid, true);
 assert.equal(demoState.customCount, 5);
 assert.equal(demoState.quizSubmitted, true);
@@ -109,8 +109,8 @@ const homeText = await page1.locator("#main").textContent();
 assert.match(homeText, /高数极限专题 20 题|电子技术二极管复习|背单词 50 个/);
 await page1.evaluate(() => { ui.view = "electronic"; render(); });
 await page1.waitForTimeout(120);
-assert.equal(await page1.locator(".ec-chapter").count(), 8);
-assert.match(await page1.locator("#main").textContent(), /31/);
+assert.equal(await page1.locator(".ec-chapter").count(), 17);
+assert.match(await page1.locator("#main").textContent(), /78/);
 
 // 2) 过期数据（旧 9 章 74 点题目）必须被拒绝，原数据不变
 const stale = JSON.parse(demoText);
@@ -187,7 +187,7 @@ const exported = JSON.parse(exportedText);
 assert.equal(exported.app, "kaoyan-desk");
 assert.ok(exported.docs.todos.some(t => t.id === "demo-t1"));
 assert.ok(exported.docs.todos.some(t => t.id === "legacy-t1"));
-assert.ok(exported.docs.questions.some(q => q.id === "eq-ec1-1"));
+assert.ok(exported.docs.questions.some(q => q.id === "eq-ec2-3"));
 const exportedCount = await page1.evaluate((json) => validateBackup(JSON.parse(json)).records.length, exportedText);
 assert.ok(exportedCount >= 75);
 
@@ -205,10 +205,10 @@ assert.ok(after2.todos >= 8);
 assert.equal(after2.mistakes, 4);
 assert.equal(after2.cards, 5);
 assert.equal(after2.exams, 4);
-assert.equal(after2.questions, 29);
+assert.equal(after2.questions, 26);
 assert.equal(after2.quiz, 1);
 assert.equal(after2.progress, 6);
-assert.equal(after2.electronicLessons, 31);
+assert.equal(after2.electronicLessons, 78);
 assert.equal(after2.legacyTodo, true);
 assert.ok(after2.goals.includes("legacy-goal"));
 assert.ok(snapBefore2.todos < after2.todos);
