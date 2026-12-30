@@ -741,7 +741,7 @@ const MAX_IMPORT_CHARS = 256 * 1024 * 1024;
 const MAX_RECORD_CHARS = 1024 * 1024;
 const MAX_IMPORT_RECORDS = 50000;
 const MAX_IMPORT_PHOTOS = 5000;
-const APP_VERSION = "1.6.22";
+const APP_VERSION = "1.6.23";
 const DATA_SCHEMA_VERSION = 17;
 const SAFE_RECORD_ID = /^[^\u0000-\u001F\u007F\\<>"'&]{1,128}$/u;
 const FORBIDDEN_KEYS = new Set(["__proto__", "prototype", "constructor", "then"]);
@@ -2135,6 +2135,51 @@ const KB_TEXT = `
 应用层: DNS; HTTP; 电子邮件与 FTP
 `;
 const KB_TEXT_ZSB = `
+#pol
+@毛泽东思想和中国特色社会主义理论体系概论（2023 年版）
+马克思主义中国化时代化的历史进程与理论成果: 马克思主义中国化时代化的提出; 马克思主义中国化时代化的内涵; 马克思主义中国化时代化的历史进程; 马克思主义中国化时代化的理论成果及其关系
+毛泽东思想及其历史地位: 毛泽东思想的形成和发展; 毛泽东思想的主要内容和活的灵魂; 毛泽东思想的历史地位
+新民主主义革命理论: 新民主主义革命理论形成的依据; 新民主主义革命的总路线; 新民主主义革命的基本纲领; 新民主主义革命的道路; 新民主主义革命的基本经验
+社会主义改造理论: 从新民主主义到社会主义的转变; 社会主义改造道路和历史经验; 社会主义制度在中国的确立
+社会主义建设道路初步探索的理论成果: 初步探索的重要理论成果; 初步探索的意义; 初步探索的经验教训
+中国特色社会主义理论体系的形成发展: 中国特色社会主义理论体系形成发展的社会历史条件; 中国特色社会主义理论体系的形成发展过程
+邓小平理论: 邓小平理论首要的基本的理论问题和精髓; 邓小平理论的主要内容; 邓小平理论的历史地位
+“三个代表”重要思想: “三个代表”重要思想的核心观点; “三个代表”重要思想的主要内容; “三个代表”重要思想的历史地位
+科学发展观: 科学发展观的科学内涵; 科学发展观的主要内容; 科学发展观的历史地位
+@习近平新时代中国特色社会主义思想概论（2023 年版）
+习近平新时代中国特色社会主义思想形成与历史地位: 习近平新时代中国特色社会主义思想创立的时代背景; 习近平新时代中国特色社会主义思想的科学体系; 习近平新时代中国特色社会主义思想的历史地位
+新时代坚持和发展中国特色社会主义: 中国特色社会主义进入新时代; 新时代坚持和发展中国特色社会主义; 新时代中国特色社会主义事业的总体布局和战略布局
+以中国式现代化全面推进中华民族伟大复兴: 中华民族伟大复兴的历史进程; 中国式现代化的中国特色; 中国式现代化的本质要求; 推进中国式现代化必须坚持的重大原则
+坚持党的全面领导: 中国共产党领导是中国特色社会主义最本质的特征; 坚持党对一切工作的领导; 健全和完善党的领导制度体系
+坚持以人民为中心: 江山就是人民，人民就是江山; 坚持人民至上; 全面落实以人民为中心的发展思想
+全面深化改革开放: 改革开放是决定当代中国命运的关键一招; 坚定不移推进全面深化改革; 坚定不移扩大高水平对外开放
+推动高质量发展: 完整、准确、全面贯彻新发展理念; 坚持和完善社会主义基本经济制度; 加快构建新发展格局; 建设现代化经济体系
+社会主义现代化建设的教育、科技、人才战略: 教育是国之大计、党之大计; 科技是第一生产力; 人才是第一资源; 深入实施科教兴国战略、人才强国战略、创新驱动发展战略
+发展全过程人民民主: 坚定中国特色社会主义政治制度自信; 全过程人民民主是社会主义民主政治的本质属性; 健全人民当家作主制度体系; 巩固和发展新时代爱国统一战线
+全面依法治国: 坚持中国特色社会主义法治道路; 建设中国特色社会主义法治体系; 加快建设法治中国
+建设社会主义文化强国: 文化是民族生存和发展的重要力量; 建设具有强大凝聚力和引领力的社会主义意识形态; 培育和践行社会主义核心价值观; 传承发展中华优秀传统文化
+以保障和改善民生为重点加强社会建设: 在发展中增进民生福祉; 提高人民生活品质; 加强和创新社会治理
+建设社会主义生态文明: 坚持人与自然和谐共生; 建设美丽中国; 共谋全球生态文明建设之路
+维护和塑造国家安全: 坚持总体国家安全观; 构建统筹各领域安全的新安全格局; 开创新时代国家安全工作新局面
+建设巩固国防和强大人民军队: 强国必须强军、军强才能国安; 实现党在新时代的强军目标; 加快推进国防和军队现代化
+坚持“一国两制”和推进祖国完全统一: 全面准确理解和贯彻“一国两制”方针; 保持香港、澳门长期繁荣稳定; 推进祖国完全统一
+中国特色大国外交和推动构建人类命运共同体: 新时代中国外交的根本遵循; 推动构建人类命运共同体; 高质量共建“一带一路”; 推动建设新型国际关系
+全面从严治党: 全面从严治党是新时代党的建设的鲜明主题; 以政治建设为统领深入推进党的建设; 坚定不移推进反腐败斗争; 建设长期执政的马克思主义政党
+@时政与冲刺
+时事政治: 考前一年国内重大时事; 考前一年国际重大时事; 党和国家重大路线、方针、政策
+主观题题型与答题方法: 辨析题; 问答题; 论述题; 材料分析题
+#eng
+@考试范围（不含听力）
+考试范围总览: 词汇：认知 3000 个英语单词及常用词组; 词汇：按基本构词法识别生词，在语篇中理解运用; 语法：掌握基本英语语法规则，在语篇中正确运用; 阅读：一般性话题短文与信函、技术说明书、合同等实用材料; 阅读：主旨要义、具体信息、推断词义、判断推理、文章结构与作者态度、快速查找信息; 写作：约 100 词简短应用文，格式规范、内容切题、条理清晰、语法正确、表达得体
+@基础能力
+词汇基础: 高频词汇与常用词组; 词根词缀与构词法; 熟词僻义与语境词义
+语法基础: 时态与语态; 非谓语动词; 定语从句与名词性从句; 状语从句; 虚拟语气; 主谓一致与倒装
+@试卷题型（不含听力）
+阅读理解·第一节（四选一）: 细节理解; 主旨大意; 推理判断; 词义猜测; 作者意图与态度
+阅读理解·第二节（七选五）: 段落结构与逻辑衔接; 指代与关键词复现; 多余选项排除
+语言运用·第一节（完形填空）: 上下文语境; 词汇辨析; 固定搭配; 逻辑关系
+语言运用·第二节（语法填空）: 有提示词填空（时态、语态、非谓语、词性转换）; 无提示词填空（冠词、介词、连词、代词）; 词形变化与拼写
+应用文写作（约 100 词）: 书信与邮件; 通知与告示; 其他常见应用文; 格式与表达
 #math
 @高等数学
 第一章 函数与极限: 求函数的定义域; 求函数的表达式及函数值; *函数的奇偶性; 无穷小量与无穷大量; *函数（或数列）极限; *函数的连续性; 间断点的定义及类型的判断; 零点定理
@@ -4865,7 +4910,7 @@ function vKB() {
     body += '<div class="chapter"><button class="ch-head" data-act="toggleCh" data-k="' + esc(key) + '" aria-expanded="' + open + '"><span class="t">' + esc(c.name) + "</span>" + progBar(cst) + '<span class="small num muted">' + cst.c[3] + "/" + cst.n + "</span></button>" +
       (open ? '<div class="ch-body"><div class="ch-bulk"><span class="small muted">整章标为</span>' + bulkBtns(s, c.name, "chSet") + "</div>" + ks.map(k => { const p = prog(k.id); return '<div class="kp"><div class="grow" data-act="kpSheet" data-id="' + esc(k.id) + '"><span>' + esc(k.name) + "</span>" + (k.hf ? '<span class="hf">高频</span>' : "") + (p.note ? ' <span class="small muted">· 有笔记</span>' : "") + "</div>" + pill(p.status || 0, k.id) + "</div>"; }).join("") + "</div>" : "") + "</div>";
   }
-  return '<div class="page-head"><div><div class="eyebrow">KNOWLEDGE · 知识库</div><h1>知识库</h1><p class="muted small">内置大纲由 AI 生成，高频标记仅供参考，请以当年考试大纲为准。<br>点状态按钮可快速切换：未学 → 学过 → 掌握 → 薄弱。点知识点名称可写笔记。</p></div><div class="row"><button class="btn pri" data-act="bulk">按章快速标</button><button class="btn" data-act="addKp">添加知识点</button></div></div>' +
+  return '<div class="page-head"><div><div class="eyebrow">KNOWLEDGE · 知识库</div><h1>知识库</h1><p class="muted small">' + (modeIsZsb() ? "专升本四科范围按 2026 年广东省普通专升本考试大纲整理，高频标记来自考频表，仅供参考；2027 年及以后以官方最新通知为准。完整考纲、参考书目和试卷结构见「设置 → 考试大纲参考」。" : "内置大纲由 AI 生成，高频标记仅供参考，请以当年考试大纲为准。") + '<br>点状态按钮可快速切换：未学 → 学过 → 掌握 → 薄弱。点知识点名称可写笔记。</p></div><div class="row"><button class="btn pri" data-act="bulk">按章快速标</button><button class="btn" data-act="addKp">添加知识点</button></div></div>' +
     '<div class="seg" role="tablist">' + SK.map(k => '<button class="' + (s === k ? "on" : "") + '" data-act="kbSubj" data-s="' + k + '">' + SUBJ[k].name + "</button>").join("") + "</div>" +
     '<div class="card"><div class="grid g4" style="margin-bottom:12px">' + [["共", st.n], ["掌握", st.c[3]], ["学过", st.c[1]], ["薄弱", st.c[2]]].map(([a, b]) => '<div class="stat"><div class="k">' + a + '</div><div class="v">' + b + "</div></div>").join("") + "</div>" + progBar(st) + '<div style="margin-top:8px">' + legend + "</div></div>" +
     '<div class="row"><input type="search" id="kbq" placeholder="搜索知识点" value="' + esc(ui.kbQuery) + '" style="max-width:260px"><div class="seg">' + [["all","全部"],["todo","未学"],["weak","薄弱"],["due","待复习"],["hf","高频"],["done","已掌握"]].map(([k, n]) => '<button class="' + (f === k ? "on" : "") + '" data-act="kbFilter" data-f="' + k + '">' + n + "</button>").join("") + "</div>" +
@@ -5082,13 +5127,13 @@ function findDays(t) {
 }
 /* ---- 按课程 / 内容块识别 ---- */
 const FILLER = /这段时间|这一周|这周|本周|下周|[两二三四\d]+\s*周(?:之?内)?|先|再|然后|接着|开始|继续|看完|学完|过完|刷完|做完|听完|搞定|过一遍|完成|学习|复习|看|学|听|一下|内容|部分|模块|板块|课程|网课|视频|基础/g;
-const PART_AL = { 高等数学: "高等数学", 高数: "高等数学", 线性代数: "线性代数", 线代: "线性代数", 概率论与数理统计: "概率论与数理统计", 概率论: "概率论与数理统计", 概率: "概率论与数理统计", 数据结构: "数据结构", 计算机组成原理: "计算机组成原理", 组成原理: "计算机组成原理", 计组: "计算机组成原理", 操作系统: "操作系统", OS: "操作系统", 计算机网络: "计算机网络", 计网: "计算机网络", 模拟部分: "模拟部分", 数字部分: "数字部分", 电路基础: "电路基础", 模拟电子技术: "模拟电子技术", 数字电子技术: "数字电子技术" };
+const PART_AL = { 高等数学: "高等数学", 高数: "高等数学", 线性代数: "线性代数", 线代: "线性代数", 概率论与数理统计: "概率论与数理统计", 概率论: "概率论与数理统计", 概率: "概率论与数理统计", 数据结构: "数据结构", 计算机组成原理: "计算机组成原理", 组成原理: "计算机组成原理", 计组: "计算机组成原理", 操作系统: "操作系统", OS: "操作系统", 计算机网络: "计算机网络", 计网: "计算机网络", 模拟部分: "模拟部分", 数字部分: "数字部分", 毛概: "毛泽东思想和中国特色社会主义理论体系", 毛中特: "毛泽东思想和中国特色社会主义理论体系", 习概: "习近平新时代中国特色社会主义思想概论", 电路基础: "电路基础", 模拟电子技术: "模拟电子技术", 数字电子技术: "数字电子技术" };
 const nrm = t => t.replace(/[（(][^）)]*[）)]/g, "").replace(/[、，,。；;:：\s和与及跟的\-—·\/]/g, "");
 const CNUM = { 一: 1, 两: 2, 二: 2, 三: 3, 四: 4, 五: 5, 六: 6, 七: 7, 八: 8, 九: 9, 十: 10 };
 const cnum = x => /^\d+$/.test(x) ? +x : x.length === 2 && x[0] === "十" ? 10 + (CNUM[x[1]] || 0) : x.length === 2 && x[1] === "十" ? (CNUM[x[0]] || 0) * 10 : CNUM[x] || 0;
 const NUMR = "[\\d一两二三四五六七八九十]+";
 function partChs(s, al) { const full = PART_AL[al]; return full ? KB[s].filter(c => c.part.startsWith(full)) : []; }
-const ZSB_CH_AL = { 积分: "定积分", 微分方程: "微分方程", 级数: "无穷级数", 空间解析几何: "向量代数与空间解析几何" };
+const ZSB_CH_AL = { 积分: "定积分", 微分方程: "微分方程", 级数: "无穷级数", 空间解析几何: "向量代数与空间解析几何", 时政: "时事政治", 毛中特: "毛泽东思想", 完形: "语言运用·第一节", 语法填空: "语言运用·第二节", 阅读: "阅读理解", 作文: "应用文写作", 单词: "词汇", 七选五: "阅读理解·第二节", 四选一: "阅读理解·第一节" };
 const CH_AL = { 进程管理: "进程与线程", 处理机调度: "进程与线程", 文件系统: "文件管理", 存储系统: "存储器层次结构", 存储器: "存储器层次结构", CPU: "中央处理器", 处理器: "中央处理器", IO: "输入输出", 链表: "线性表", 二叉树: "树与二叉树", 积分: "一元函数积分学", 微分方程: "常微分方程", 级数: "无穷级数", 空间解析几何: "向量代数与空间解析几何", 特征值: "特征值与特征向量", 单词: "词汇", 阅读: "阅读理解", 作文: "大作文", 史纲: "中国近现代史纲要", 近代史: "中国近现代史纲要", 思修: "思想道德与法治", 习思想: "习近平新时代中国特色社会主义思想", 时政: "形势与政策" };
 const SUBJ_WORDS_KAOYAN_SRC = "数学一|数学|英语一|英语|政治|专业课|408|计算机";
 let SUBJ_WORDS = new RegExp(SUBJ_WORDS_KAOYAN_SRC, "g");
@@ -5107,6 +5152,8 @@ function applyMode(mode) {
   const ec = examConfig(APP_MODE); (ec.subjects || []).forEach(s => { if (SUBJ[s.id]) { SUBJ[s.id].name = s.name || SUBJ[s.id].name; SUBJ[s.id].full = +s.full || SUBJ[s.id].full; } });
   KB.cs = modeIsZsb() ? KB_ZSB.cs : KB_KAOYAN.cs;
   KB.math = modeIsZsb() ? KB_ZSB.math : KB_KAOYAN.math;
+  KB.pol = modeIsZsb() ? KB_ZSB.pol : KB_KAOYAN.pol;
+  KB.eng = modeIsZsb() ? KB_ZSB.eng : KB_KAOYAN.eng;
   MATERIALS = (cfg.materials || MATERIALS_KAOYAN).map(x => x.slice());
   SUBJ_KW.cs = modeIsZsb()
     ? ["电子技术", "电路", "电压", "电流", "电阻", "欧姆", "基尔霍夫", "二极管", "三极管", "场效应管", "MOSFET", "放大电路", "运放", "频率响应", "反馈", "功率放大", "稳压电源", "逻辑门", "逻辑代数", "组合逻辑", "时序逻辑", "触发器", "计数器"]
@@ -5121,11 +5168,11 @@ function applyMode(mode) {
 function matchKB(s, text) {
   let chs = KB[s]; const hit = new Set(); let t = text; let partOnly = null;
   const pm = t.match(new RegExp("(" + Object.keys(PART_AL).join("|") + ")?\\s*(?:前\\s*(" + NUMR + ")\\s*章|第\\s*(" + NUMR + ")\\s*(?:[-~～—到至]\\s*第?\\s*(" + NUMR + "))?\\s*章)"));
-  if (pm) { const pc = pm[1] ? partChs(s, pm[1]) : chs; let a, b; if (pm[2]) { a = 1; b = cnum(pm[2]); } else { a = cnum(pm[3]); b = pm[4] ? cnum(pm[4]) : a; } pc.slice(Math.max(0, a - 1), b).forEach(c => hit.add(c)); t = t.replace(pm[0], " "); }
+  if (pm) { const pc = pm[1] ? (partChs(s, pm[1]).length ? partChs(s, pm[1]) : chs) : chs; let a, b; if (pm[2]) { a = 1; b = cnum(pm[2]); } else { a = cnum(pm[3]); b = pm[4] ? cnum(pm[4]) : a; } pc.slice(Math.max(0, a - 1), b).forEach(c => hit.add(c)); t = t.replace(pm[0], " "); }
   for (const al of Object.keys(PART_AL)) if (t.includes(al)) { const pc = partChs(s, al); if (pc.length) { partOnly = partOnly || pc; t = t.split(al).join(" "); } }
   if (partOnly) chs = partOnly;
   t = t.replace(SUBJ_WORDS, " ").replace(FILLER, " ");
-  const tryTok = (tok, again) => { if (CH_AL[tok.trim()]) tok = (modeIsZsb() && ZSB_CH_AL[tok.trim()]) || CH_AL[tok.trim()]; const n = nrm(tok); if (!n || /^\d+$/.test(n)) return false;
+  const tryTok = (tok, again) => { const zk = modeIsZsb() ? ZSB_CH_AL[tok.trim()] : null; if (zk) tok = zk; else if (CH_AL[tok.trim()]) tok = CH_AL[tok.trim()]; const n = nrm(tok); if (!n || /^\d+$/.test(n)) return false;
     const cm = chs.filter(c => { const cn = nrm(c.name); return n.length >= 2 ? (cn.includes(n) || (cn.length >= 2 && n.includes(cn))) : cn === n || (cn.startsWith(n) && /[与和、]/.test(c.name.slice(1, 2))); });
     if (cm.length) { cm.sort((a, b) => a.name.length - b.name.length); hit.add(cm[0]); return true; }
     if (n.length < 2) return false;
@@ -5977,6 +6024,39 @@ function readExamConfigForm(mode) {
     subjects,
   };
 }
+const ZSB_SYLLABUS = {
+  total: 500,
+  general: "共 4 门：2 门公共课（政治理论、英语）+ 1 门专业基础课（高等数学）+ 1 门专业综合课（电子技术基础）。公共课、专业基础课每科 120 分钟、满分 100 分；专业综合课 150 分钟、满分 200 分，四科总分 500 分。2026 年考试时间：3 月 28 日（周六）至 29 日（周日）。",
+  note: "2027 年及以后的考试时间与大纲以广东省教育考试院（eea.gd.gov.cn）发布为准；政治理论时事范围为考前一年 1 月 1 日至 12 月 31 日（2026 年考试为 2025 年全年）。",
+  subjects: [
+    { name: "政治理论", kind: "公共课", minutes: 120, full: 100,
+      books: ["《毛泽东思想和中国特色社会主义理论体系概论》（2023 年版），高等教育出版社，2023 年 2 月", "《习近平新时代中国特色社会主义思想概论》，高等教育出版社、人民出版社，2023 年 8 月"],
+      structure: [["单项选择题", "20 题 × 1 分", 20], ["多项选择题", "10 题 × 2 分", 20], ["辨析题", "2 题 × 7 分", 14], ["问答题", "3 题 × 7 分", 21], ["论述题", "1 题 × 10 分", 10], ["材料分析题", "1 题 × 15 分", 15]],
+      tip: "时事政治：考前一年国内外重大时事政治，以及党和国家重大路线、方针、政策。" },
+    { name: "英语", kind: "公共课", minutes: 120, full: 100,
+      books: ["《高等职业教育专科英语课程标准（2021 年版）》，高等教育出版社，2021 年（词汇表见附录）"],
+      structure: [["阅读理解·第一节（四选一）", "15 题 × 2 分", 30], ["阅读理解·第二节（七选五）", "5 题 × 2 分", 10], ["语言运用·第一节（完形填空）", "15 题 × 2 分", 30], ["语言运用·第二节（语法填空）", "10 题 × 1.5 分", 15], ["写作（应用文约 100 词）", "1 题 × 15 分", 15]],
+      tip: "词汇要求认知 3000 个英语单词及常用词组；试卷不含听力。" },
+    { name: "高等数学", kind: "专业基础课", minutes: 120, full: 100,
+      books: ["同济大学数学科学学院编：《高等数学》（第八版）（上、下册），高等教育出版社，2023 年"],
+      structure: [["单项选择题", "5 题 × 3 分", 15], ["填空题", "5 题 × 3 分", 15], ["计算题", "8 题 × 6 分", 48], ["综合题", "2 题（10 分 + 12 分）", 22]],
+      tip: "范围共 12 章（函数与极限至无穷级数，与知识库一致）；曲线积分、曲面积分、无穷级数均在考纲内，复习不要自行删减。" },
+    { name: "电子技术基础", kind: "专业综合课", minutes: 150, full: 200,
+      books: ["康华光、张林主编：《电子技术基础·模拟部分》（第 7 版），高等教育出版社，2021 年 6 月（ISBN 9787040554199）", "康华光、张林主编：《电子技术基础·数字部分》（第 7 版），高等教育出版社，2021 年 8 月（ISBN 9787040556643）"],
+      structure: [["单项选择题", "20 题 × 3 分", 60], ["填空题", "10 题 × 4 分", 40], ["判断题", "10 题 × 2 分", 20], ["计算题", "5 题（4 × 15 分 + 1 × 20 分）", 80]],
+      tip: "范围：模拟部分 11 章 + 数字部分 6 章（与课程、知识库一致）。数字部分考纲止于时序逻辑电路，存储器、可编程逻辑器件、A/D 与 D/A 转换未单列，建议结合教材例题掌握基础概念。试卷结构为网络整理版，请以官方最终公布为准。" }
+  ]
+};
+function zsbSyllabusCard() {
+  const d = ZSB_SYLLABUS;
+  const sec = d.subjects.map(x => '<details class="fold" style="margin-top:8px"><summary><b>' + esc(x.name) + '</b> <span class="small muted">' + esc(x.kind) + " · " + x.minutes + " 分钟 · 满分 " + x.full + " 分</span></summary>" +
+    '<div class="small muted" style="margin:6px 0 4px">参考书目</div><ul class="small" style="margin:0 0 8px;padding-left:18px">' + x.books.map(b => "<li>" + esc(b) + "</li>").join("") + "</ul>" +
+    '<div class="small muted" style="margin:6px 0 4px">试卷结构（满分 ' + x.full + " 分）</div>" +
+    '<div class="tbl-wrap"><table><thead><tr><th>题型</th><th>题量 × 分值</th><th class="num">合计</th></tr></thead><tbody>' + x.structure.map(r => "<tr><td>" + esc(r[0]) + "</td><td>" + esc(r[1]) + '</td><td class="num">' + r[2] + " 分</td></tr>").join("") + '<tr><td><b>合计</b></td><td></td><td class="num"><b>' + x.full + " 分</b></td></tr></tbody></table></div>" +
+    (x.tip ? '<p class="small muted" style="margin:6px 0 0">' + esc(x.tip) + "</p>" : "") + "</details>").join("");
+  return '<details class="card fold" id="zsbSyllabus"><summary><h2 style="display:inline">考试大纲参考（2026 版）</h2><span class="small muted"> 广东省普通专升本四科 · 总分 ' + d.total + " 分</span></summary>" +
+    '<div class="form" style="margin-top:10px"><p class="small muted" style="margin:0">' + esc(d.general) + '</p><p class="small muted" style="margin:0">' + esc(d.note) + "</p>" + sec + "</div></details>";
+}
 function vSetup() {
   const s = S(), mode = APP_MODE, cfg = examConfig(mode), total = examConfigTotal(cfg);
   const inp = (id, label, value, attrs) => '<label class="f"><span>' + label + '</span><input type="text" id="' + id + '" value="' + esc(value || "") + '"' + (attrs || "") + '></label>';
@@ -6009,6 +6089,7 @@ function vSetup() {
     '<label class="f"><span>默认首页</span><select id="setHomeView">' + VIEWS.filter(v => v[0] !== "notices").map(v => '<option value="' + v[0] + '"' + ((s.homeView || "home") === v[0] ? " selected" : "") + ">" + v[1] + "</option>").join("") + '</select></label>' +
     '<label class="f"><span>字体大小</span><select id="setFontScale">' + [[0.9, "小"], [1, "标准"], [1.15, "大"], [1.3, "特大"]].map(([v, n]) => '<option value="' + v + '"' + (Math.abs((+s.fontScale || 1) - v) < .01 ? " selected" : "") + ">" + n + "</option>").join("") + '</select></label>' +
     '<button class="btn pri" data-act="saveSettings">保存</button></div></div>' +
+  (modeIsZsb() ? zsbSyllabusCard() : "") +
   '<div class="card"><div class="card-head"><h2>备份与迁移</h2></div><div class="form"><p class="small muted" style="margin:0">数据保存在浏览器中，启用同步后也会上传到所配置的云环境。换设备或清理浏览器前，请先导出。备份不包含同步配置，但包含学习记录和照片，未加密，请勿公开。</p><div class="row"><button class="btn pri" data-act="export">导出备份</button><button class="btn" data-act="import">导入备份</button></div><p class="small muted" style="margin:0">导入前会检查格式和图片；只合并修改时间较新的记录，不会删除本机未出现在备份里的记录；旧备份中的明文同步密码会被跳过。</p>' +
     '<hr style="border:0;border-top:1px dashed var(--line);width:100%"><div class="row"><button class="btn" data-act="storageReport">检查存储占用</button><button class="btn danger" data-act="askClear">清除全部数据</button></div>' +
     (ui.confirm === "clear" ? '<div class="note-banner"><b class="warn">确定清除全部数据？</b> 这一步无法撤销，建议先导出备份。<div class="row" style="margin-top:8px"><button class="btn danger" data-act="doClear">确定清除</button><button class="btn" data-act="cancelConfirm">取消</button></div></div>' : "") +
