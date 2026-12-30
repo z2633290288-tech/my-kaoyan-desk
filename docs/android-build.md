@@ -43,7 +43,7 @@ $BT/apksigner.bat sign \
   --ks ../数据隔离修复_2026-12-26/android-signing/kaoyan-desk.jks \
   --ks-key-alias kaoyan-desk \
   --ks-pass pass:kaoyan-desk-2026 --key-pass pass:kaoyan-desk-2026 \
-  --out ../考试大纲_2026-12-30/Kaoyan-Desk-Android-arm64-v1.6.23.apk ../android-aligned.apk
+  --out ../2028总规划_2026-12-30/Kaoyan-Desk-Android-arm64-v1.6.24.apk ../android-aligned.apk
 ```
 
 > Tauri CLI 内部会同时启动 Gradle 与本地 IPC 供 `rustBuild*` 调用；不要直接单独跑 `gradlew assemble*Release`，否则会报 `failed to connect to the Tauri CLI`。

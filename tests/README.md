@@ -50,6 +50,7 @@ node tests/phase5-knowledge-final.test.mjs
 node tests/phase5-electronic-course.test.mjs
 node tests/phase5-electronic-content-validation.test.mjs
 node tests/phase5-kb-course.test.mjs
+node tests/phase6-zsb-blueprint.test.mjs
 ```
 
 - `phase1-security.test.mjs`：图片白名单、备份校验、恶意导入、页面渲染、页面切换、刷新后数据、导入失败回滚。
@@ -96,8 +97,9 @@ node tests/phase5-kb-course.test.mjs
 - `phase6-form-controls.test.mjs`：V1.6.19 表单控件样式统一——无 type 输入框、密码/时间/禁用输入框与下拉框的边框、圆角、高度、底色一致，手账风复选框替代浏览器默认样式，阶段目标输入/日期/按钮同行对齐，题目列表筛选两列对齐且搜索框占满整行，收藏搜索框与卡片间距，电子技术模拟考试禁用字段样式，手机 390px 不横向溢出，深色模式输入框对比度。
 - `phase6-lan-sync.test.mjs`：局域网互传（两台模拟安装版设备）——设备发现、首次拒绝不合并、首次允许后双向合并记录与软删除、照片互相补齐、考研/专升本记录同时传输且保持隔离、记住配对后自动通过、冲突保留与查看、关闭自动同步时离开设置页停止查找、开启自动同步后两台都打开应用即自动合并（发起方/非发起方两种改动方向、无需点击、不弹确认框）、关闭自动同步后停止后台监听、网页版禁用提示，以及 `lanCfg` 不进入备份与云同步。
 - `phase6-data-safety.test.mjs`：数据安全/迁移总回归（真实 `test-data/zsb-demo-*.json` 导入与关键页面、过期旧 74 点题/结构错误/危险 ID/非法图片备份拒绝且原数据不变、旧版无模式备份归入当前模式并随模式隔离、迁移幂等、真实导出后新设备再导入、主要页面 390px 无溢出、隐藏知识体系链接回首页、清除全部数据保留隔离标记）。
+- `phase6-zsb-blueprint.test.mjs`：V1.6.24 专升本 2028 总规划——专升本规划页默认打开「2028 总规划」（倒计时、四科目标与失分线、基础/强化/冲刺三阶段、每周作息、四科做法、资料与启动清单）；写入前不改考试信息；确认层后写入 2028-03-25、四科目标 80/80/85/180、学习目标 165 分/天 · 1245 分/周、7 个阶段目标与 9 条每周计划（合计 1245 分）、当天生成对应任务且保留用户自己的计划与阶段目标；重复同步幂等并保持已完成状态；390px 总规划页与确认层无横向溢出；考研模式默认仍为本周安排、看不到专升本数据、写入被拦截且不改数据。
 - Rust 后端参数校验、SQLite 读写和局域网传输层测试（含发现回环、照片列表、/nudge 路径白名单）在 `src-tauri/lib.rs`、`src-tauri/lan.rs` 的 `#[cfg(test)]` 模块中；`verify.yml` 会安装 Linux Tauri 依赖并运行 `cargo test --locked --manifest-path src-tauri/Cargo.toml`。
 
 这两个 Playwright 测试会启动本机临时 HTTP 服务，不会修改项目数据文件；桌面桥接测试会先生成被 `.gitignore` 忽略的 `src-tauri/web/`。
 
-GitHub Actions 的 `verify.yml` 会安装 `playwright` 包并使用系统 Chrome（`PLAYWRIGHT_CHANNEL=chrome`）运行全部四十四套测试，避免在 CI 中额外下载 Chromium。
+GitHub Actions 的 `verify.yml` 会安装 `playwright` 包并使用系统 Chrome（`PLAYWRIGHT_CHANNEL=chrome`）运行全部四十五套测试，避免在 CI 中额外下载 Chromium。

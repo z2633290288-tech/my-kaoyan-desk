@@ -171,6 +171,9 @@ jobs:
       - name: Phase 6 KB textbook tests
         env: { PLAYWRIGHT_CHANNEL: chrome }
         run: node tests/phase6-kb-textbook.test.mjs
+      - name: Phase 6 2028 ZSB blueprint tests
+        env: { PLAYWRIGHT_CHANNEL: chrome }
+        run: node tests/phase6-zsb-blueprint.test.mjs
   rust:
     runs-on: ubuntu-latest
     timeout-minutes: 30
