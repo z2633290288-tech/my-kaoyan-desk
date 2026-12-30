@@ -1,6 +1,6 @@
 {
   "identifier": "default",
-  "description": "应用内更新：允许安卓端通过 updater 插件下载并调起安装新版本安装包",
+  "description": "应用内更新与屏幕时间：允许安卓端通过 updater 插件下载并调起安装新版本安装包，通过 usage 插件读取各 App 前台运行时长",
   "windows": ["main"],
-  "permissions": ["updater:default"]
+  "permissions": ["updater:default", "usage:default"]
 }

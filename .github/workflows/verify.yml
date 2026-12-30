@@ -189,6 +189,9 @@ jobs:
       - name: Phase 6 tablet focus layout tests
         env: { PLAYWRIGHT_CHANNEL: chrome }
         run: node tests/phase6-tablet-focus-layout.test.mjs
+      - name: Phase 6 screen time tests
+        env: { PLAYWRIGHT_CHANNEL: chrome }
+        run: node tests/phase6-screen-time.test.mjs
   rust:
     runs-on: ubuntu-latest
     timeout-minutes: 30
