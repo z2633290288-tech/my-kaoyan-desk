@@ -174,6 +174,9 @@ jobs:
       - name: Phase 6 2028 ZSB blueprint tests
         env: { PLAYWRIGHT_CHANNEL: chrome }
         run: node tests/phase6-zsb-blueprint.test.mjs
+      - name: Phase 6 focus rest timer tests
+        env: { PLAYWRIGHT_CHANNEL: chrome }
+        run: node tests/phase6-focus-rest.test.mjs
   rust:
     runs-on: ubuntu-latest
     timeout-minutes: 30

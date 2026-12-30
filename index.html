@@ -746,6 +746,19 @@ html.dark .sheet{background:#242631}
 .bp-score .v small{font-family:var(--f-body);font-size:.76rem;color:var(--muted);font-weight:500;margin-left:2px}
 .bp-score .d{font-size:.76rem;color:var(--muted)}
 @media (max-width:860px){.stations.bp-stages{grid-template-columns:minmax(0,1fr)}.bp-methods{grid-template-columns:minmax(0,1fr)}.bp-scores{grid-template-columns:repeat(2,minmax(0,1fr))}}
+/* v1.6.25 专注到点提醒 + 休息倒计时 */
+.focus-page.resting{gap:14px}
+.rest-panel{display:flex;flex-direction:column;align-items:center;gap:14px;text-align:center;max-width:440px;width:100%}
+.rest-kicker{font-family:var(--f-disp);font-weight:900;font-size:1.22rem;letter-spacing:.1em;padding:6px 16px;border-radius:999px;background:rgba(255,255,255,.14);border:1px solid rgba(255,255,255,.32)}
+.rest-info{font-size:.9rem;line-height:1.65;color:rgba(255,255,255,.92);letter-spacing:.02em}
+.rest-panel .pomo svg{width:min(300px,72vw)}
+.rest-panel .pomo-time{font-size:52px}
+.rest-quick{display:flex;flex-wrap:wrap;gap:6px;align-items:center;justify-content:center}
+.rest-quick .small{color:rgba(255,255,255,.78)}
+main.focusmode .rest-quick .pillbtn{background:rgba(255,255,255,.12);border-color:rgba(255,255,255,.42);color:#fff;box-shadow:none;min-height:34px}
+main.focusmode .rest-quick .pillbtn:active{background:rgba(255,255,255,.24)}
+.rest-hint{font-size:.78rem;color:rgba(255,255,255,.68)}
+@media (max-width:420px){.rest-kicker{font-size:1.05rem}.rest-info{font-size:.84rem}}
 </style>
 
 <div class="backdrop" id="backdrop"><div class="ph"></div></div>
@@ -767,7 +780,7 @@ const MAX_IMPORT_CHARS = 256 * 1024 * 1024;
 const MAX_RECORD_CHARS = 1024 * 1024;
 const MAX_IMPORT_RECORDS = 50000;
 const MAX_IMPORT_PHOTOS = 5000;
-const APP_VERSION = "1.6.24";
+const APP_VERSION = "1.6.25";
 const DATA_SCHEMA_VERSION = 17;
 const SAFE_RECORD_ID = /^[^\u0000-\u001F\u007F\\<>"'&]{1,128}$/u;
 const FORBIDDEN_KEYS = new Set(["__proto__", "prototype", "constructor", "then"]);
@@ -4852,6 +4865,62 @@ function tDur(t) {
   if (t.mode === "custom") return customMinOf(t) * 60000;
   const m = MODES.find(x => x[0] === (t.mode || "p25")); return m ? m[2] * 60000 : 0;
 }
+/* ---------- 休息倒计时 ---------- */
+const REST_DEFAULT_MIN = 5, REST_OPTS = [5, 10, 15], REST_MAX_MIN = 60;
+const hmOf = ts => { const d = new Date(ts || Date.now()); return pad(d.getHours()) + ":" + pad(d.getMinutes()); };
+function restState() { const r = DB.get("meta", "rest"); return r && typeof r === "object" ? r : null; }
+function restDur(r) { const m = Math.round(+((r || {}).minutes) || 0); return (m >= 1 && m <= REST_MAX_MIN ? m : REST_DEFAULT_MIN) * 60000; }
+function restElapsed(r) { return ((r || {}).acc || 0) + ((r || {}).running ? Math.max(0, Date.now() - ((r || {}).since || Date.now())) : 0); }
+function restRemain(r) { return Math.max(0, restDur(r) - restElapsed(r)); }
+function restActive() { const r = restState(); return !!(r && (r.running || r.done)); }
+function restPrefMin() { const p = DB.get("meta", "restPref"); const m = Math.round(+((p || {}).minutes) || 0); return m >= 1 && m <= REST_MAX_MIN ? m : REST_DEFAULT_MIN; }
+function restShow(ms) { return ms >= 3600000 ? fmtHMS(ms) : fmtHMS(ms).slice(3); }
+function restSVG(r) {
+  const dur = restDur(r), el = r.done ? dur : Math.min(dur, restElapsed(r)), f = dur ? clamp(el / dur, 0, 1) : 0;
+  const remain = r.done ? 0 : Math.max(0, dur - el);
+  const R = 140, C = 2 * Math.PI * R; let ticks = "";
+  for (let i = 0; i < 60; i += 5) { const a = i / 60 * Math.PI * 2, r1 = 158, r2 = 168; ticks += '<line x1="' + (170 + r1 * Math.sin(a)) + '" y1="' + (170 - r1 * Math.cos(a)) + '" x2="' + (170 + r2 * Math.sin(a)) + '" y2="' + (170 - r2 * Math.cos(a)) + '" stroke="rgba(255,255,255,' + (i / 60 <= f ? ".9" : ".28") + ')" stroke-width="2"/>'; }
+  return '<svg viewBox="0 0 340 340" role="img" aria-label="休息计时"><circle cx="170" cy="170" r="' + R + '" fill="rgba(0,0,0,.12)" stroke="rgba(255,255,255,.16)" stroke-width="10"/><circle id="restArc" cx="170" cy="170" r="' + R + '" fill="none" stroke="var(--t3,#f6bd68)" stroke-width="10" stroke-linecap="round" stroke-dasharray="' + (f * C) + " " + C + '" transform="rotate(-90 170 170)"/>' + ticks +
+    '<text id="restTime" x="170" y="183" text-anchor="middle" class="pomo-time">' + restShow(remain) + '</text><text x="170" y="217" text-anchor="middle" class="pomo-sub">' + (r.done ? "休息结束" : "休息中") + "</text></svg>";
+}
+function beginRest(min, extra) {
+  const m = Math.max(1, Math.min(REST_MAX_MIN, Math.round(+min || REST_DEFAULT_MIN)));
+  const now = Date.now();
+  DB.put("meta", { id: "rest", minutes: m, running: true, since: now, startedAt: now, acc: 0, done: false, ...(extra || {}) });
+  DB.put("meta", { id: "restPref", minutes: m });
+  stopAlarm();
+  return m;
+}
+function finishRest(r) {
+  const rd = restDur(r), endAt = (r.since || Date.now()) + Math.max(0, rd - (r.acc || 0));
+  const o = { ...r, id: "rest", running: false, acc: rd, done: true, finishedAt: Math.min(Date.now(), endAt) };
+  delete o.since;
+  DB.put("meta", o);
+  alarm("rest");
+  if (ui.view === "focus") render();
+  toast("休息结束，回来继续学习吧");
+}
+function normalizeRestOnBoot() {
+  const r = restState(); if (!r) return;
+  if (r.running) { const endAt = (r.since || 0) + Math.max(0, restDur(r) - (r.acc || 0)); if (Date.now() - endAt > 30 * 60000) DB.del("meta", "rest"); }
+  else if (r.done) { const at = +r.finishedAt || 0; if (!at || Date.now() - at > 2 * 3600000 || ymd(new Date(at)) !== today()) DB.del("meta", "rest"); }
+}
+function vRestPanel(r) {
+  const done = !!r.done, dur = restDur(r);
+  const endAt = (r.since || Date.now()) + Math.max(0, dur - (r.acc || 0));
+  const info = done
+    ? "休息结束于 " + hmOf(r.finishedAt) + (r.focusEndAt ? " · 上一轮专注完成于 " + hmOf(r.focusEndAt) + "（" + (r.focusMinutes || 0) + " 分钟）" : "")
+    : (r.focusEndAt ? "专注完成于 " + hmOf(r.focusEndAt) + "（" + (r.focusMinutes || 0) + " 分钟） · " : "") + "休息到 " + hmOf(endAt) + "（" + Math.round(dur / 60000) + " 分钟）";
+  const mainBtn = done
+    ? '<div><button class="cbtn main" data-act="restDone" aria-label="回到专注">' + ico("check", 2.4) + '</button><div class="clabel">回到专注</div></div>'
+    : '<div><button class="cbtn main" data-act="restStop" aria-label="结束休息">' + ico("check", 2.4) + '</button><div class="clabel">结束休息</div></div>';
+  const zenBtn = '<div><button class="cbtn" data-act="zen" aria-label="沉浸模式">' + ico("zen") + '</button><div class="clabel">' + (document.body.classList.contains("zen") ? "退出沉浸" : "沉浸") + "</div></div>";
+  return '<div class="rest-panel"><div class="rest-kicker">' + (done ? "休息结束" : (r.focusEndAt ? "时间到 · 休息一下" : "休息一下")) + '</div>' +
+    '<div class="pomo rest-pomo" id="restBox">' + restSVG(r) + "</div>" +
+    '<div class="rest-info">' + esc(info) + "</div>" +
+    '<div class="ctrl">' + mainBtn + '<div><button class="cbtn" data-act="restExtend" data-m="5" aria-label="再休息 5 分钟">' + ico("plus") + '</button><div class="clabel">再休 5 分</div></div>' + zenBtn + "</div>" +
+    '<div class="rest-hint">' + (done ? "点「回到专注」结束休息提示" : "点「结束休息」可提前结束；休息时间不会计入学习时长") + "</div></div>";
+}
 function pomoSVG(t) {
   const el = tElapsed(t), dur = tDur(t); const R = 140, C = 2 * Math.PI * R;
   const f = dur ? clamp(el / dur, 0, 1) : (el % 3600000) / 3600000; const shown = dur ? Math.max(0, dur - el) : el;
@@ -4861,8 +4930,10 @@ function pomoSVG(t) {
 }
 function vFocus() {
   const t = tState(); const el = tElapsed(t); const started = el > 0 || !!t.running; const todo = t.todoId ? DB.get("todos", t.todoId) : null;
+  const rest = restState(); const resting = !!(rest && (rest.running || rest.done));
   const todayS = DB.all("sessions").filter(x => x.date === today()).sort((a,b) => b.createdAt - a.createdAt); const pomos = todayS.filter(x => x.minutes >= 25).length;
-  return '<div class="focus-page"><div class="row zen-hide" style="justify-content:center"><div class="mode">' + MODES.map(([k, n]) => '<button class="' + ((t.mode || "p25") === k ? "on" : "") + '" data-act="tmMode" data-m="' + k + '"' + (started ? " disabled" : "") + ">" + n + "</button>").join("") +
+  const normal = '<div class="focus-normal"' + (resting ? " hidden" : "") + ">" +
+    '<div class="row zen-hide" style="justify-content:center"><div class="mode">' + MODES.map(([k, n]) => '<button class="' + ((t.mode || "p25") === k ? "on" : "") + '" data-act="tmMode" data-m="' + k + '"' + (started ? " disabled" : "") + ">" + n + "</button>").join("") +
       '<button class="' + (t.mode === "custom" ? "on" : "") + '" data-act="tmCustom"' + (started ? " disabled" : "") + '>' + (t.mode === "custom" ? modeLabel(t) : "自定义") + "</button></div></div>" +
     (todo ? '<div class="task">' + esc(todo.title) + '</div>' : "") +
     '<div class="subj-pick zen-hide" style="width:min(420px,100%)">' + SK.map(s => '<button class="c-' + s + (t.subj === s ? " on" : "") + '" data-act="tmSubj" data-s="' + s + '"' + (started ? " disabled" : "") + ">" + SUBJ[s].name + "</button>").join("") + "</div>" +
@@ -4871,8 +4942,10 @@ function vFocus() {
       '<div><button class="cbtn main" data-act="' + (t.running ? "tmPause" : "tmStart") + '" aria-label="' + (t.running ? "暂停" : "开始") + '">' + ico(t.running ? "pause" : "play") + '</button><div class="clabel">' + (t.running ? "暂停" : started ? "继续" : "开始") + "</div></div>" +
       (started ? '<div><button class="cbtn" data-act="tmStop" aria-label="完成并保存">' + ico("check", 2.4) + '</button><div class="clabel">完成</div></div>' : "") +
       '<div><button class="cbtn" data-act="zen" aria-label="沉浸模式">' + ico("zen") + '</button><div class="clabel">' + (document.body.classList.contains("zen") ? "退出沉浸" : "沉浸") + "</div></div></div>" +
+    (!started ? '<div class="rest-quick zen-hide"><span class="small">学累了？休息一下：</span>' + REST_OPTS.map(m => '<button class="pillbtn" data-act="restStart" data-m="' + m + '">' + m + " 分钟</button>").join("") + "</div>" : "") +
     '<div class="small muted">今日 ' + pomos + " 个番茄 · 专注 " + fmtMin(todayS.reduce((a, x) => a + x.minutes, 0)) + "</div></div>" +
     '<div class="row zen-hide" style="justify-content:center;margin-top:-6px"><button class="btn sm" data-act="go" data-v="today">今日待办</button><button class="btn sm" data-act="go" data-v="stats">专注统计</button></div>';
+  return '<div class="focus-page' + (resting ? " resting" : "") + '">' + (resting ? vRestPanel(rest) : "") + normal + "</div>";
 }
 function sheetFocusCustom(t) {
   const cur = customMinOf(t);
@@ -4902,8 +4975,18 @@ async function syncWake() {
     else if (!want && wakeL) { const w = wakeL; wakeL = null; await w.release(); }
   } catch (e) { wakeL = null; }
 }
-function alarm() { chime(); setTimeout(chime, 1300); try { navigator.vibrate && navigator.vibrate([400, 150, 400, 150, 400]); } catch (e) {} }
-function chime() { try { const A = AC || new (window.AudioContext || window.webkitAudioContext)(); if (A.state === "suspended") A.resume(); [0, .25, .5].forEach((d, i) => { const o = A.createOscillator(), g = A.createGain(); o.frequency.value = [660, 880, 990][i]; g.gain.setValueAtTime(.0001, A.currentTime + d); g.gain.exponentialRampToValueAtTime(.25, A.currentTime + d + .02); g.gain.exponentialRampToValueAtTime(.0001, A.currentTime + d + .4); o.connect(g).connect(A.destination); o.start(A.currentTime + d); o.stop(A.currentTime + d + .45); }); } catch (e) {} }
+let alarmTimer = null, alarmRounds = 0, alarmCount = 0;
+function stopAlarm() { if (alarmTimer) { clearInterval(alarmTimer); alarmTimer = null; } alarmRounds = 0; alarmCount = 0; try { if (navigator.vibrate) navigator.vibrate(0); } catch (e) {} }
+function alarm(kind) {
+  const isRest = kind === "rest";
+  const rounds = isRest ? 2 : 3;
+  const pattern = isRest ? [300, 150, 300, 150, 300] : [500, 200, 500, 200, 500];
+  stopAlarm();
+  const fire = () => { chime(isRest); try { if (navigator.vibrate) navigator.vibrate(pattern); } catch (e) {} };
+  alarmRounds = rounds; alarmCount = 1; fire();
+  alarmTimer = setInterval(() => { if (alarmCount >= alarmRounds) { stopAlarm(); return; } alarmCount++; fire(); }, 1700);
+}
+function chime(soft) { try { const A = AC || (AC = new (window.AudioContext || window.webkitAudioContext)()); if (A.state === "suspended") A.resume(); const notes = soft ? [520, 660] : [660, 880, 990, 880]; notes.forEach((f, i) => { const d = i * .22; const o = A.createOscillator(), g = A.createGain(); o.type = "sine"; o.frequency.value = f; g.gain.setValueAtTime(.0001, A.currentTime + d); g.gain.exponentialRampToValueAtTime(soft ? .2 : .3, A.currentTime + d + .02); g.gain.exponentialRampToValueAtTime(.0001, A.currentTime + d + .45); o.connect(g); g.connect(A.destination); o.start(A.currentTime + d); o.stop(A.currentTime + d + .5); }); } catch (e) {} }
 function tick() {
   const epTimer = $("#epTimer"); if (epTimer) { const s = electronicPracticeActive(); if (s) epTimer.textContent = fmtHMS(Date.now() - (s.startedAt || Date.now())); }
   const exam = electronicExamActive();
@@ -4914,9 +4997,22 @@ function tick() {
     const examTimer = $("#examTimer"); if (examTimer) examTimer.textContent = fmtHMS(Math.max(0, end - Date.now()));
     if (Date.now() >= end) { submitElectronicExam(exam, true); ui.examResultId = exam.id; if (ui.qbankTab === "eexam") render(); toast("考试时间到，已自动交卷"); return; }
   }
+  const r = restState();
+  if (r && r.running) {
+    if (restElapsed(r) >= restDur(r)) { finishRest(r); return; }
+    const rbox = $("#restBox"); if (rbox) rbox.innerHTML = restSVG(r);
+  }
   const t = timerState(); if (!t || !t.running) return;
   const dur = tDur(t);
-  if (dur && tElapsed(t) >= dur) { const mins = Math.round(dur / 60000); saveSession(t, mins); DB.put("meta", idleTimerMeta(t)); alarm(); burst(innerWidth / 2, innerHeight / 2, 34); toast(t.mode === "custom" ? "时间到！完成 " + mins + " 分钟专注，休息一下吧" : "时间到！完成一个番茄，休息 5 分钟吧"); document.body.classList.remove("zen"); render(); return; }
+  if (dur && tElapsed(t) >= dur) {
+    const mins = Math.round(dur / 60000), endAt = (t.since || Date.now()) + Math.max(0, dur - (t.acc || 0));
+    saveSession(t, mins); DB.put("meta", idleTimerMeta(t));
+    document.body.classList.remove("zen");
+    const rm = beginRest(restPrefMin(), { focusMinutes: mins, focusEndAt: Math.min(Date.now(), endAt), fromFocus: true });
+    alarm("focus"); burst(innerWidth / 2, innerHeight / 2, 34); render();
+    toast("时间到！" + mins + " 分钟专注完成，休息 " + rm + " 分钟倒计时开始");
+    return;
+  }
   const box = $("#pomoBox"); if (box) box.innerHTML = pomoSVG(t);
 }
 
@@ -7434,17 +7530,26 @@ document.addEventListener("click", async e => {
     case "bkSet": { const top = ($(".sheet") || {}).scrollTop || 0; bulkSet(el.dataset.s, el.dataset.ch, +el.dataset.st); buzz(); sheetBulk(el.dataset.s); const sh = $(".sheet"); if (sh) sh.scrollTop = top; render(); break; }
     case "chSet": { const undo = bulkSet(el.dataset.s, el.dataset.ch, +el.dataset.st); buzz(); render(); toastUndo("整章已标为「" + BK.find(x => x[0] === +el.dataset.st)[1] + "」", undo); break; }
     case "bulk": sheetBulk(ui.view === "kb" ? ui.kbSubj : null); break;
-    case "tmStart": { unlockAudio(); const t = tState(); DB.put("meta", { ...t, id: "timer", running: true, since: Date.now(), startedAt: t.startedAt || Date.now(), acc: t.acc || 0 }); render(); break; }
+    case "tmStart": { unlockAudio(); stopAlarm(); if (restState()) DB.del("meta", "rest"); const t = tState(); DB.put("meta", { ...t, id: "timer", running: true, since: Date.now(), startedAt: t.startedAt || Date.now(), acc: t.acc || 0 }); render(); break; }
     case "tmPause": { const t = tState(); t.acc = tElapsed(t); t.running = false; DB.put("meta", { ...t, id: "timer" }); render(); break; }
-    case "tmStop": { const t = tState(); const min = Math.round(tElapsed(t) / 60000); if (min >= 1) { saveSession(t, min); burst(innerWidth / 2, innerHeight / 2, 24); toast("已记录 " + fmtMin(min)); } else toast("不足 1 分钟，没有保存");
+    case "tmStop": { const t = tState(); const min = Math.round(tElapsed(t) / 60000); if (min >= 1) { saveSession(t, min); burst(innerWidth / 2, innerHeight / 2, 24); toast("已记录 " + fmtMin(min) + "（" + hmOf(Date.now()) + " 结束）· 休息一下吧"); } else toast("不足 1 分钟，没有保存");
       DB.put("meta", idleTimerMeta(t)); document.body.classList.remove("zen"); render(); break; }
     case "tmReset": { const t = tState(); DB.put("meta", idleTimerMeta(t, { todoId: "" })); document.body.classList.remove("zen"); render(); break; }
     case "zen": document.body.classList.toggle("zen"); render(); break;
+    case "restStart": { unlockAudio(); beginRest(+el.dataset.m || REST_DEFAULT_MIN, { manual: true }); document.body.classList.remove("zen"); render(); toast("休息 " + restState().minutes + " 分钟开始，到点会响铃提醒"); break; }
+    case "restExtend": {
+      const r = restState(); if (!r || !(r.running || r.done)) break;
+      unlockAudio(); const add = Math.max(1, Math.min(REST_MAX_MIN, +el.dataset.m || 5));
+      if (r.done) { const m = beginRest(add, { manual: true }); render(); toast("再休息 " + m + " 分钟"); }
+      else { const m = beginRest(Math.min(REST_MAX_MIN, (Math.round(+r.minutes) || REST_DEFAULT_MIN) + add), { focusMinutes: r.focusMinutes || 0, focusEndAt: r.focusEndAt || 0 }); render(); toast("休息延长到 " + m + " 分钟"); }
+      break;
+    }
+    case "restStop": case "restDone": { stopAlarm(); document.body.classList.remove("zen"); DB.del("meta", "rest"); render(); toast(a === "restDone" ? "回到专注，准备下一轮" : "已结束休息，继续加油"); break; }
     case "todoAdd": { const v = $("#todoText").value.trim(); if (!v) { toast("先写下要做的事"); return; } DB.put("todos", { title: v, subj: ($("#todoSubj") || {}).value || ui.qaSubj || "math", date: today(), done: false, pomos: 0 }); render(); const n = $("#todoText"); if (n) n.focus(); break; }
     case "todoDone": { const x = DB.get("todos", id); if (!x) break; if (!x.done && x.autoKind === "smart-review" && x.reviewId) { sheetSmartReviewTask(x); break; } x.done = !x.done; if (x.done) x.completedAt = Date.now(); else delete x.completedAt; if (x.done && x.kps && x.kps.length) { let n = 0; x.kps.forEach(k => { if (!(prog(k).status)) { setStatus(k, 1); n++; } }); if (n) setTimeout(() => toast(n + " 个知识点已标为学过"), 900); } if (x.done) { x.date = today(); buzz(); const r = el.getBoundingClientRect(); burst(r.left + r.width / 2, r.top + r.height / 2); } DB.put("todos", x); if (x.done && todayTodos().every(t => t.done)) setTimeout(() => { toast("今天的待办全部完成 🎉"); burst(innerWidth / 2, innerHeight / 3, 30); }, 300); render(); break; }
     case "todoDel": { const x = DB.get("todos", id); if (!x) break; DB.del("todos", id); render(); toastUndo("已删除任务", () => { x.deleted = false; DB.put("todos", x); }); break; }
     case "todoDefer": { const x = ui.wt && ui.wt.id ? DB.get("todos", ui.wt.id) : null; if (!x || x.done) { toast("这条任务不能顺延"); break; } const base = x.date && x.date > today() ? x.date : today(); x.date = addDays(base, 1); DB.put("todos", x); closeSheet(); toast("已顺延到 " + x.date); render(); break; }
-    case "todoPlay": { const x = DB.get("todos", id); const t = tState(); if (tElapsed(t) > 0) { toast("先结束当前的计时"); go("focus"); break; } DB.put("meta", { ...t, id: "timer", subj: x.subj, todoId: x.id, running: true, since: Date.now(), startedAt: Date.now(), acc: 0 }); go("focus"); break; }
+    case "todoPlay": { const x = DB.get("todos", id); const t = tState(); if (tElapsed(t) > 0) { toast("先结束当前的计时"); go("focus"); break; } stopAlarm(); if (restState()) DB.del("meta", "rest"); if (document.body.classList.contains("zen")) document.body.classList.remove("zen"); DB.put("meta", { ...t, id: "timer", subj: x.subj, todoId: x.id, running: true, since: Date.now(), startedAt: Date.now(), acc: 0 }); go("focus"); break; }
     case "pgGo": { const p = document.querySelectorAll(".pg")[+el.dataset.i]; if (p) p.scrollIntoView({ behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" }); break; }
     case "calPrev": case "calNext": { const m = ui.calMonth || today().slice(0, 7); const d = new Date(+m.slice(0, 4), +m.slice(5) - 1 + (a === "calNext" ? 1 : -1), 1); ui.calMonth = d.getFullYear() + "-" + pad(d.getMonth() + 1); render(); break; }
     case "calDay": sheetDay(el.dataset.d); break;
@@ -7940,6 +8045,7 @@ document.addEventListener("visibilitychange", () => { if (!document.hidden && !u
   try { await ensureCardReviewLogs(); } catch (e) {}
   try { generatePlanTasks(today()); } catch (e) {}
   try { generateSmartReviewTasks(today()); } catch (e) {}
+  try { normalizeRestOnBoot(); } catch (e) {}
   try { if (navigator.storage && navigator.storage.persist) navigator.storage.persist(); } catch (e) {}
   let h = location.hash.slice(1); h = ALIAS[h] || h; const homeFallback = VIEW_KEYS.includes(S().homeView) ? S().homeView : "home"; ui.view = VIEW_KEYS.includes(h) || h === "more" ? h : homeFallback;
   render(); showQuote(); SYNC.start();
