@@ -12,6 +12,12 @@ fn main() {
                 tauri_build::InlinedPlugin::new()
                     .commands(&["permission", "openSettings", "daily", "week"])
                     .default_permission(tauri_build::DefaultPermissionRule::AllowAllCommands),
+            )
+            .plugin(
+                "haptics",
+                tauri_build::InlinedPlugin::new()
+                    .commands(&["vibrate", "cancel"])
+                    .default_permission(tauri_build::DefaultPermissionRule::AllowAllCommands),
             ),
     )
     .expect("failed to run tauri-build");

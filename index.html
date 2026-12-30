@@ -865,7 +865,7 @@ const MAX_IMPORT_CHARS = 256 * 1024 * 1024;
 const MAX_RECORD_CHARS = 1024 * 1024;
 const MAX_IMPORT_RECORDS = 50000;
 const MAX_IMPORT_PHOTOS = 5000;
-const APP_VERSION = "1.6.31";
+const APP_VERSION = "1.6.32";
 const DATA_SCHEMA_VERSION = 17;
 const SAFE_RECORD_ID = /^[^\u0000-\u001F\u007F\\<>"'&]{1,128}$/u;
 const FORBIDDEN_KEYS = new Set(["__proto__", "prototype", "constructor", "then"]);
@@ -5081,14 +5081,38 @@ async function syncWake() {
     else if (!want && wakeL) { const w = wakeL; wakeL = null; await w.release(); }
   } catch (e) { wakeL = null; }
 }
+/* 原生震动（V1.6.32）：安卓安装版走 HapticsPlugin 的系统震动（Vibrator），网页版回退到 navigator.vibrate */
+const HAPTIC = (() => {
+  const native = () => !!(window.__TAURI__ && window.__TAURI__.core && typeof window.__TAURI__.core.invoke === "function");
+  function fallback(arr, isNum) { try { if (navigator.vibrate) navigator.vibrate(isNum ? arr[0] : arr); } catch (e) {} }
+  function vibrate(pattern, opts) {
+    const isNum = typeof pattern === "number";
+    const arr = (isNum ? [pattern] : (Array.isArray(pattern) ? pattern : [300]))
+      .slice(0, 16).map(x => Math.max(0, Math.round(+x || 0)));
+    if (!arr.length || (!arr.some(x => x > 0))) return;
+    if (native()) {
+      try {
+        window.__TAURI__.core.invoke("plugin:haptics|vibrate", { pattern: arr, alarm: !!(opts && opts.alarm) })
+          .catch(() => fallback(arr, isNum));
+        return;
+      } catch (e) {}
+    }
+    fallback(arr, isNum);
+  }
+  function cancel() {
+    try { if (native()) window.__TAURI__.core.invoke("plugin:haptics|cancel", {}).catch(() => {}); } catch (e) {}
+    try { if (navigator.vibrate) navigator.vibrate(0); } catch (e) {}
+  }
+  return { vibrate, cancel };
+})();
 let alarmTimer = null, alarmRounds = 0, alarmCount = 0;
-function stopAlarm() { if (alarmTimer) { clearInterval(alarmTimer); alarmTimer = null; } alarmRounds = 0; alarmCount = 0; try { if (navigator.vibrate) navigator.vibrate(0); } catch (e) {} }
+function stopAlarm() { if (alarmTimer) { clearInterval(alarmTimer); alarmTimer = null; } alarmRounds = 0; alarmCount = 0; HAPTIC.cancel(); }
 function alarm(kind) {
   const isRest = kind === "rest";
   const rounds = isRest ? 2 : 3;
   const pattern = isRest ? [300, 150, 300, 150, 300] : [500, 200, 500, 200, 500];
   stopAlarm();
-  const fire = () => { chime(isRest); try { if (navigator.vibrate) navigator.vibrate(pattern); } catch (e) {} };
+  const fire = () => { chime(isRest); HAPTIC.vibrate(pattern, { alarm: true }); };
   alarmRounds = rounds; alarmCount = 1; fire();
   alarmTimer = setInterval(() => { if (alarmCount >= alarmRounds) { stopAlarm(); return; } alarmCount++; fire(); }, 1700);
 }
@@ -7822,7 +7846,7 @@ function greeting() {
 
 /* ====================== 交互小工具 ====================== */
 const motionOK = () => !matchMedia("(prefers-reduced-motion: reduce)").matches;
-function buzz(ms) { try { if (navigator.vibrate) navigator.vibrate(ms || 10); } catch (e) {} }
+function buzz(ms) { HAPTIC.vibrate(Math.max(1, Math.round(+ms || 10))); }
 function burst(x, y, n) {
   if (!motionOK()) return; n = n || 14; const cols = [getComputedStyle(document.documentElement).getPropertyValue("--b").trim() || "#6a1b7e", "#f2c14e", "#1f9e6a", "#2f6fdb", "#df4a52"];
   for (let i = 0; i < n; i++) { const c = document.createElement("i"); c.className = "confetti"; const a = Math.random() * Math.PI * 2, d = 40 + Math.random() * 80;
