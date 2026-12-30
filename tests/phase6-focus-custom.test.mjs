@@ -26,6 +26,7 @@ const context = await browser.newContext({ viewport: { width: 1280, height: 900 
 const page = await context.newPage();
 const errors = [];
 page.on("pageerror", e => errors.push(String(e)));
+const clearToast = () => page.evaluate(() => { const t = document.querySelector("#toast"); if (t) t.innerHTML = ""; });
 await page.goto(url);
 await page.waitForFunction(() => document.querySelector("#main")?.innerHTML.length > 50, null, { timeout: 15000 });
 await page.waitForTimeout(350);
@@ -47,6 +48,7 @@ assert.ok((await page.locator("#sheet .chips button").count()) >= 6, "缺少快�
 
 // 非法输入：0 / 601 / 空 / 小数 都不保存
 for (const bad of ["0", "601", "", "12.5"]) {
+  await clearToast();
   await page.fill("#tcMin", bad);
   await page.click('[data-act="tcSave"]');
   await page.waitForTimeout(80);
@@ -56,13 +58,15 @@ for (const bad of ["0", "601", "", "12.5"]) {
 }
 
 // 快捷按钮只回填输入框
+await clearToast();
 await page.click('#sheet .chips button:has-text("90 分钟")');
 assert.equal(await page.locator("#tcMin").inputValue(), "90");
 
 // 保存 37 分钟
+await clearToast();
 await page.fill("#tcMin", "37");
 await page.click('[data-act="tcSave"]');
-await page.waitForTimeout(250);
+await page.waitForFunction(() => !ui.sheet && document.querySelector("#pomoTime")?.textContent === "37:00", null, { timeout: 5000 });
 const saved = await page.evaluate(() => {
   const t = DB.get("meta", "timer") || {};
   return {
@@ -96,7 +100,7 @@ assert.equal(afterReload.time, "37:00");
 
 // 开始后禁用所有模式按钮（含自定义）
 await page.click('[data-act="tmStart"]');
-await page.waitForTimeout(150);
+await page.waitForSelector('[data-act="tmPause"]', { timeout: 5000 });
 const running = await page.evaluate(() => ({
   disabled: [...document.querySelectorAll(".mode button")].map(b => b.disabled),
   customOn: [...document.querySelectorAll(".mode button")].at(-1).textContent.trim(),
@@ -108,12 +112,12 @@ assert.equal(running.hasPause, true);
 
 // 暂停后保留自定义时长
 await page.click('[data-act="tmPause"]');
-await page.waitForTimeout(150);
+await page.waitForSelector('[data-act="tmStart"]', { timeout: 5000 });
 assert.deepEqual(await page.evaluate(() => { const t = DB.get("meta", "timer") || {}; return { mode: t.mode, customMin: t.customMin, running: !!t.running }; }), { mode: "custom", customMin: 37, running: false });
 
 // 放弃后仍保留自定义时长，回到 37:00 准备开始
 await page.click('[data-act="tmReset"]');
-await page.waitForTimeout(150);
+await page.waitForFunction(() => (document.querySelector("#pomoTime")?.textContent || "") === "37:00" && document.querySelector(".pomo-sub")?.textContent === "准备开始", null, { timeout: 5000 });
 const afterReset = await page.evaluate(() => ({ t: DB.get("meta", "timer") || {}, on: document.querySelector(".mode button.on")?.textContent.trim(), time: document.querySelector("#pomoTime")?.textContent, sub: document.querySelector(".pomo-sub")?.textContent }));
 assert.equal(afterReset.t.mode, "custom");
 assert.equal(afterReset.t.customMin, 37);
@@ -137,16 +141,16 @@ assert.equal(afterStop.lastSession.minutes, 3, "提前完成应保存实际专�
 
 // 切到番茄再点自定义：弹层记住上次的 37 分钟
 await page.click('[data-act="tmMode"][data-m="p25"]');
-await page.waitForTimeout(100);
+await page.waitForFunction(() => document.querySelector(".mode button.on")?.textContent.trim() === "番茄 25", null, { timeout: 5000 });
 assert.equal(await page.evaluate(() => (DB.get("meta", "timer") || {}).customMin), 37, "切换模式不应丢掉自定义时长");
 await page.click('[data-act="tmCustom"]');
 await page.waitForSelector("#tcMin");
-assert.equal(await page.locator("#tcMin").inputValue(), "37");
+assert.equal(await page.locator("#tcMin").inputValue(), "37", "再次打开自定义应记住 37 分钟");
 await page.click('#sheet [data-act="close"]');
-await page.waitForTimeout(100);
+await page.waitForFunction(() => !ui.sheet, null, { timeout: 5000 });
 
 // 倒计时到点：保存 1 分钟并回到「1 分钟」准备开始
-await page.evaluate(() => { const t = DB.get("meta", "timer") || {}; DB.put("meta", { ...t, id: "timer", mode: "custom", customMin: 1, running: true, acc: 0, since: Date.now() - 61000, startedAt: Date.now() - 61000 }); });
+await page.evaluate(() => { const t = DB.get("meta", "timer") || {}; DB.put("meta", { ...t, id: "timer", mode: "custom", customMin: 1, subj: "math", running: true, acc: 0, since: Date.now() - 61000, startedAt: Date.now() - 61000 }); tick(); });
 await page.waitForFunction(() => {
   const t = DB.get("meta", "timer") || {};
   return t.running === false && t.mode === "custom" && t.customMin === 1;
