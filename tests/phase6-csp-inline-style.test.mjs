@@ -112,9 +112,8 @@ async function openWithCsp(cspHeader, html) {
 {
   // 旧行为下 Tauri 会把 HTML 里的占位符替换成真实 nonce（与 CSP 里的 nonce 对应），<style> 块靠 nonce 放行，行内 style 属性仍被拒
   const brokenHtml = packagedHtml.replaceAll("__TAURI_STYLE_NONCE__", "TESTNONCE123");
-  const { context, consoleMsgs, info } = await openWithCsp(boot(brokenCsp(csp)), brokenHtml);
-  const refused = consoleMsgs.filter(m => /Refused to apply inline style/i.test(m));
-  assert.ok(refused.length > 0, "旧 CSP（style-src 含 nonce/hash）应触发浏览器拦截行内样式");
+  const { context, info } = await openWithCsp(boot(brokenCsp(csp)), brokenHtml);
+  // 以计算样式为准：新版 Chromium 不一定会把行内样式拦截信息输出到页面 console，所以不依赖控制台文案
   assert.equal(info.bgImg, "none", "旧 CSP 下主题卡片渐变背景应消失（白底白字）");
   assert.equal(info.label, "上岸");
   assert.equal(info.color, "rgb(255, 255, 255)", "旧 CSP 下 <b> 仍靠样式表是白色 → 白底白字");
