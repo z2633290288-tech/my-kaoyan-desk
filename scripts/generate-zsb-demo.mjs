@@ -108,9 +108,9 @@ const backup = await page.evaluate(async () => {
   const cards = [
     ["demo-c1", "math", "formula", "函数与极限", "极限计算", "sin x / x → ?", "x→0 时 sin x / x → 1"],
     ["demo-c2", "eng", "concept", "核心词汇", "高频词汇", "essential", "必要的、本质的"],
-    ["demo-c3", "cs", "formula", "二极管", "PN 结", "硅二极管正向导通压降", "约 0.7V"],
+    ["demo-c3", "cs", "formula", "第三章 二极管及其基本电路", "PN 结的形成及特性", "硅二极管正向导通压降", "约 0.7V"],
     ["demo-c4", "pol", "concept", "马克思主义基本原理", "马克思主义哲学", "实践的基本形式", "物质生产实践"],
-    ["demo-c5", "cs", "pitfall", "三极管", "静态工作点", "静态工作点的作用", "让三极管工作在合适区域"],
+    ["demo-c5", "cs", "pitfall", "第五章 双极型三极管（BJT）及其放大电路", "基本共射极放大电路", "静态工作点的作用", "让三极管工作在合适区域"],
   ];
   cards.forEach(([id, subj, kind, chapter, kp, front, back], i) => DB.put("cards", { id, subj, kind, chapter, kp, front, back, nextReview: day(0), reviewStage: 0, reviewLog: [], createdAt: now - 86400000 * 2 + i, updatedAt: now }));
 
@@ -131,8 +131,8 @@ const backup = await page.evaluate(async () => {
     { id: "demo-q1", subj: "math", type: "single", chapter: "函数与极限", kp: "极限计算", difficulty: "basic", stem: "当 x→0 时，sin x 与 x 的关系是？", options: ["A. 同阶无穷小", "B. 高阶无穷小", "C. 低阶无穷小", "D. 无关"], answer: "A", analysis: "sin x / x → 1，因此 sin x 与 x 是同阶无穷小。", source: "测试题", favorite: false },
     { id: "demo-q2", subj: "eng", type: "single", chapter: "核心词汇", kp: "高频词汇", difficulty: "basic", stem: "Choose the closest meaning of “essential”.", options: ["A. 必要的", "B. 可选的", "C. 暂时的", "D. 无关的"], answer: "A", analysis: "essential 表示“必要的、本质的”。", source: "测试题", favorite: true },
     { id: "demo-q3", subj: "pol", type: "single", chapter: "马克思主义基本原理", kp: "马克思主义哲学", difficulty: "medium", stem: "下列选项中，属于实践基本形式的是？", options: ["A. 物质生产实践", "B. 纯粹思维活动", "C. 主观想象", "D. 个人幻想"], answer: "A", analysis: "物质生产实践是实践的基本形式。", source: "测试题", favorite: false },
-    { id: "demo-q4", subj: "cs", type: "single", chapter: "二极管", kp: "PN 结", difficulty: "basic", stem: "硅二极管正向导通时，两端电压约为？", options: ["A. 0.7V", "B. 0.3V", "C. 5V", "D. 12V"], answer: "A", analysis: "硅二极管正向导通压降约为 0.7V。", source: "测试题", favorite: false },
-    { id: "demo-q5", subj: "cs", type: "single", chapter: "三极管", kp: "静态工作点", difficulty: "medium", stem: "共射放大电路静态工作点的主要作用是？", options: ["A. 使三极管工作在合适区域", "B. 提高电源电压", "C. 减小输入电阻", "D. 让信号失真更大"], answer: "A", analysis: "合适的静态工作点可以避免截止和饱和失真。", source: "测试题", favorite: true },
+    { id: "demo-q4", subj: "cs", type: "single", chapter: "第三章 二极管及其基本电路", kp: "二极管", difficulty: "basic", stem: "硅二极管正向导通时，两端电压约为？", options: ["A. 0.7V", "B. 0.3V", "C. 5V", "D. 12V"], answer: "A", analysis: "硅二极管正向导通压降约为 0.7V。", source: "测试题", favorite: false },
+    { id: "demo-q5", subj: "cs", type: "single", chapter: "第五章 双极型三极管（BJT）及其放大电路", kp: "基本共射极放大电路", difficulty: "medium", stem: "共射放大电路静态工作点的主要作用是？", options: ["A. 使三极管工作在合适区域", "B. 提高电源电压", "C. 减小输入电阻", "D. 让信号失真更大"], answer: "A", analysis: "合适的静态工作点可以避免截止和饱和失真。", source: "测试题", favorite: true },
   ];
   demoQuestions.forEach(q => DB.put("questions", { ...q, createdAt: now, updatedAt: now }));
   const qById = id => questionById(id);
