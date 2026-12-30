@@ -1,20 +1,20 @@
 {
   "app": "kaoyan-desk",
-  "version": "1.6.30",
-  "releasedAt": "2026-12-30T16:03:44.138Z",
+  "version": "1.6.31",
+  "releasedAt": "2026-12-30T16:38:26.267Z",
   "notes": [
-    "修复平板顶部多出一大片空白：安卓安全区被原生层和网页各留了一次，现只保留一次（手机顶部也会更紧凑）",
-    "专注页「番茄 25」模式行与「高等数学」等科目按钮行拉开距离：平板 28px、手机 16px，不再贴在一起",
-    "专注页圆环与控制按钮等之间的间距也恢复原来的设计"
+    "「更多 → 屏幕时间」新增 App 前台运行时间：按天查看各 App 使用时长排行与近一周趋势",
+    "首次使用会引导开启系统「使用情况访问」权限，授权后返回自动读取",
+    "数据只在手机本地读取，不会上传"
   ],
   "android": {
-    "url": "https://gcore.jsdelivr.net/gh/z2633290288-tech/my-kaoyan-desk@main/download/kaoyan-desk-arm64-1.6.30.apk",
+    "url": "https://gcore.jsdelivr.net/gh/z2633290288-tech/my-kaoyan-desk@main/download/kaoyan-desk-arm64-1.6.31.apk",
     "mirrors": [
-      "https://fastly.jsdelivr.net/gh/z2633290288-tech/my-kaoyan-desk@main/download/kaoyan-desk-arm64-1.6.30.apk",
-      "https://cdn.jsdelivr.net/gh/z2633290288-tech/my-kaoyan-desk@main/download/kaoyan-desk-arm64-1.6.30.apk",
-      "https://z2633290288-tech.github.io/my-kaoyan-desk/download/kaoyan-desk-arm64-1.6.30.apk"
+      "https://fastly.jsdelivr.net/gh/z2633290288-tech/my-kaoyan-desk@main/download/kaoyan-desk-arm64-1.6.31.apk",
+      "https://cdn.jsdelivr.net/gh/z2633290288-tech/my-kaoyan-desk@main/download/kaoyan-desk-arm64-1.6.31.apk",
+      "https://z2633290288-tech.github.io/my-kaoyan-desk/download/kaoyan-desk-arm64-1.6.31.apk"
     ],
-    "size": 8006230,
-    "sha256": "5459521a89352236b0d1d876f593973710fe06be2598f0f1e0bb16f7505dc2c4"
+    "size": 8030806,
+    "sha256": "fc2481d6f5515df1def7c3227d4fbcc1cbef9c2ea9343edc58c52d21581a031a"
   }
 }

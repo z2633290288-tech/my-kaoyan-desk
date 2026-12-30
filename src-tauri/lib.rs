@@ -358,13 +358,33 @@ mod updater {
     }
 }
 
+#[cfg(target_os = "android")]
+mod usage {
+    use tauri::{
+        plugin::{Builder, TauriPlugin},
+        Runtime,
+    };
+
+    // 屏幕时间：把 Kotlin 的 UsagePlugin 注册为 "usage" 插件，
+    // 前端通过 plugin:usage|permission / openSettings / daily / week 调用（权限见 capabilities/default.json）。
+    pub fn init<R: Runtime>() -> TauriPlugin<R> {
+        Builder::new("usage")
+            .setup(|_app, api| {
+                let _handle =
+                    api.register_android_plugin("io.github.kaoyan_desk.study", "UsagePlugin")?;
+                Ok(())
+            })
+            .build()
+    }
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     #[allow(unused_mut)]
     let mut builder = tauri::Builder::default();
     #[cfg(target_os = "android")]
     {
-        builder = builder.plugin(updater::init());
+        builder = builder.plugin(updater::init()).plugin(usage::init());
     }
     builder
         .setup(|app| {

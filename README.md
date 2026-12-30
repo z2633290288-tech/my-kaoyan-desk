@@ -118,6 +118,7 @@ python3 -m http.server 8080 --bind 127.0.0.1
 | 学习目标 | 每日/每周学习时长、四科时长、刷题数量和卡片数量目标，显示完成率与连续达成天数 |
 | 2028 总规划 | 专升本模式内置 425 分总规划：三阶段路线、每周作息、四科做法，一键写入考试日期、目标分、阶段目标与 9 条每周计划 |
 | 自动更新 | 启动或切回应用时自动检查新版本（每 6 小时最多一次），设置页可手动检查；安卓版一键下载并调起系统安装（SHA-256 校验），网页版一键刷新 |
+| 屏幕时间 | 安卓安装版按天查看各 App 前台运行时长排行与近一周趋势（需开启系统「使用情况访问」，数据仅本机读取） |
 | 统计分析 | 汇总任务完成率、各科时长、计划与实际用时、未完成任务、趋势和学习计划历史 |
 | 考试信息与科目 | 支持考研模式与广东普通专升本模式，独立配置考试地区、类型、目标年份、日期、专业与各科名称/满分/目标分（在「设置 → 考试与目标」维护）；专升本模式在该页下方附 2026 年四科考试大纲参考（考试时间、参考书目、试卷结构） |
 | 电子技术基础 | 按教材目录组织的 17 章 78 个知识点课程页、综合题库、多模式练习、自动判分、错题复习和模拟考试 |
@@ -129,8 +130,9 @@ python3 -m http.server 8080 --bind 127.0.0.1
 
 ## 版本记录
 
-> 版本规则：`package.json`、`src-tauri/tauri.conf.json`、`src-tauri/Cargo.toml`、`APP_VERSION` 与产品迭代号保持一致（当前 `1.6.30`）；`DATA_SCHEMA_VERSION` 单独表示本机数据结构版本，详见 [版本规则](docs/versioning.md)。
+> 版本规则：`package.json`、`src-tauri/tauri.conf.json`、`src-tauri/Cargo.toml`、`APP_VERSION` 与产品迭代号保持一致（当前 `1.6.31`）；`DATA_SCHEMA_VERSION` 单独表示本机数据结构版本，详见 [版本规则](docs/versioning.md)。
 
+- V1.6.31：新增**屏幕时间（App 前台运行时间）**（安卓安装版）——「更多 → 屏幕时间」按天列出各 App 前台运行时长（图标、名称、时长、占比条、分钟刻度、合计），可左右切换日期；点击单个 App 查看近一周趋势柱状图（当天高亮、合计 / 日均 / 最高）；首次使用引导开启系统「使用情况访问」权限（`PACKAGE_USAGE_STATS`），授权返回后自动加载；读取失败可重试，网页版 / 电脑版显示「仅安卓安装版支持」；数据只在本机读取不上传。原生新增 `UsagePlugin`（`plugin:usage|permission / openSettings / daily / week`）。详见 [V1.6.31 屏幕时间](docs/v1.6.31-screen-time.md)。
 - V1.6.30：平板显示与专注页间距修复——① 安装版顶部多出一条空白：原生 `MainActivity` 给根内容留了系统栏安全区，网页 `.topnav` / `:root` 又读了一份 `env(safe-area-inset-*)`，在 Android 15+ edge-to-edge WebView 下同一份安全区被叠加两次；现将所有 `env(safe-area-inset-*)` 统一成 `--sa-t/r/b/l` 变量，`markNative()` 在安装版给 `<html>` 加 `native` 类并把这四个变量归零，安全区只由原生层留一次（网页版浏览器行为不变）；② 专注页「番茄 25」模式行与科目行几乎贴在一起：V1.6.25 包裹的 `.focus-normal` 缺少 flex 布局导致 `.focus-page` 的 `gap` 失效，现恢复 `display:flex;gap:22px`（窄屏 12px），科目行再加 `margin-top:6px`（窄屏 4px），两行间距为平板 28px / 手机 16px。详见 [V1.6.30 平板显示与专注页间距修复](docs/v1.6.30-tablet-focus-layout.md)。
 - V1.6.29：更新下载提速——① `update.json` 的 `android` 增加 `mirrors` 多线路：主线路 `gcore.jsdelivr.net`，备用 `fastly/cdn.jsdelivr.net`，GitHub Pages 兜底（旧客户端只读 `url` 也会走 jsDelivr 主线路）；② 原生 `UpdaterPlugin` 下载前逐条测速（试读 256 KB / 1.5 秒，≥400 KB/s 直接用这条线路下完；不达标立刻换下一条；全都不够快时改用测得最快的线路），任何线路都做 SHA-256 校验，`status` 增加 `speed`（字节/秒）与 `source`（当前线路域名）；③ 更新弹层下载中显示 `已下载 / 总量 · 百分比 · 实时速度`（如 2.0 MB/s）；④ `[profile.release]` 开启 `lto/codegen-units=1/opt-level="z"`，安装包 10.3 MB → 8.0 MB（约 -22%）；⑤ 「进度条不动」是 1.6.27 的 CSP 行内样式拦截导致，1.6.28 已修，本版进度条与速度正常刷新。详见 [V1.6.29 下载提速](docs/v1.6.29-faster-download.md)。
 - V1.6.28：修复安卓安装版**行内样式被 CSP 拦截**（主题卡片封面白底白字、渐变/底色/行内隐藏与宽度全部失效）——Tauri 打包时默认往 CSP `style-src` 追加 nonce 和 `<style>` 哈希，按 CSP 规范含 nonce/哈希时 `'unsafe-inline'` 被忽略，所有 `style="..."` 行内样式被浏览器拒绝（网页版无此 CSP 所以正常）。在 `src-tauri/tauri.conf.json` 增加 `dangerousDisableAssetCspModification: ["style-src"]`，不改写 `style-src`、保留 `style-src 'self' 'unsafe-inline'`（`script-src` 的哈希保护不变）；主题卡片渐变、行内 `display:none` 等恢复。新增 `tests/phase6-csp-inline-style.test.mjs` 模拟打包形态对比修复前后。详见 [V1.6.28 CSP 行内样式修复](docs/v1.6.28-csp-inline-style.md)。

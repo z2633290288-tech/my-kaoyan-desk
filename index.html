@@ -798,6 +798,48 @@ body.zen .update-bar{display:none}
 .upd-note{font-size:.86rem;line-height:1.55;color:var(--muted);background:var(--bs);border-radius:12px;padding:10px 12px}
 .upd-note.err{color:var(--st2)}
 .upd-prog{display:grid;gap:6px}
+/* v1.6.31 屏幕时间：App 前台运行时间 */
+.usage-card{padding-bottom:18px}
+.usage-top{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-bottom:8px}
+.usage-title{display:flex;align-items:baseline;gap:8px;flex-wrap:wrap;font-weight:700;color:var(--b)}
+.usage-title b{font-size:1.14rem;color:var(--ink)}
+.usage-nav{display:flex;gap:6px}
+.usage-arrow{width:38px;height:38px;border-radius:50%;border:1px solid var(--line);background:var(--card);color:var(--b);font-size:1.55rem;line-height:1;display:grid;place-items:center;padding:0 0 4px;cursor:pointer}
+.usage-arrow:disabled{opacity:.3;cursor:default}
+.usage-sum{font-size:.82rem;color:var(--muted);margin:2px 0 6px}
+.usage-axis{position:relative;height:22px;margin:8px 0 2px;font-size:.72rem;color:var(--muted)}
+.usage-axis span{position:absolute;top:0;transform:translateX(-50%);white-space:nowrap}
+.usage-axis span:first-child{transform:none}
+.usage-axis span:last-child{transform:translateX(-100%)}
+.usage-row{display:block;width:100%;text-align:left;border:0;background:none;padding:7px 0;cursor:pointer;border-radius:10px;color:inherit;font:inherit}
+.usage-row:active{background:var(--bs)}
+.usage-meta{display:flex;align-items:center;gap:8px;min-width:0;margin-bottom:5px}
+.usage-ic{flex:none;width:24px;height:24px;border-radius:7px;overflow:hidden;display:grid;place-items:center;background:var(--bs);font-size:.78rem;font-weight:800;color:var(--b)}
+.usage-ic img{width:100%;height:100%;object-fit:contain;display:block}
+.usage-name{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:.92rem;font-weight:700}
+.usage-dur{flex:none;font-size:.84rem;color:var(--muted);white-space:nowrap}
+.usage-track{display:block;height:11px;border-radius:999px;background:var(--bs);overflow:hidden}
+.usage-track i{display:block;height:100%;border-radius:999px;min-width:10px}
+.usage-foot{margin:2px 2px 0;line-height:1.65}
+.usage-empty{padding:20px 4px;text-align:center;color:var(--muted);font-size:.9rem;line-height:1.75}
+.usage-empty b{color:var(--ink);font-size:.98rem}
+.usage-loading{padding:26px 4px;text-align:center;color:var(--muted);font-size:.9rem}
+.usage-perm{background:var(--bs);border-radius:14px;padding:14px;display:grid;gap:10px}
+.usage-perm b{font-size:.98rem;color:var(--ink)}
+.usage-perm ol{margin:0;padding-left:1.25em;font-size:.86rem;line-height:1.8;color:var(--muted)}
+.usage-perm .row{gap:8px}
+.usage-week{padding-top:2px}
+.uw-sum{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap;margin:2px 0 12px;font-size:.92rem}
+.uw-sum b{font-size:1.06rem;color:var(--b)}
+.uw-chart{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:6px;align-items:stretch;height:190px;padding:4px 0 0}
+.uw-col{display:flex;flex-direction:column;align-items:center;justify-content:flex-end;gap:4px;height:100%;min-width:0}
+.uw-val{font-size:.7rem;color:var(--muted);white-space:nowrap;font-variant-numeric:tabular-nums}
+.uw-bar{flex:1;width:100%;max-width:32px;display:flex;align-items:flex-end;background:var(--bs);border-radius:8px;overflow:hidden;min-height:36px}
+.uw-bar i{display:block;width:100%;border-radius:8px 8px 0 0;min-height:3px}
+.uw-lbl{font-size:.74rem;white-space:nowrap;color:var(--muted)}
+.uw-col.sel .uw-lbl{color:var(--b);font-weight:800}
+.uw-date{font-size:.66rem;white-space:nowrap;color:var(--faint,var(--muted))}
+@media (max-width:420px){.usage-top{gap:6px}.uw-chart{gap:4px;height:172px}.uw-val{font-size:.62rem}}
 </style>
 
 <div class="backdrop" id="backdrop"><div class="ph"></div></div>
@@ -823,7 +865,7 @@ const MAX_IMPORT_CHARS = 256 * 1024 * 1024;
 const MAX_RECORD_CHARS = 1024 * 1024;
 const MAX_IMPORT_RECORDS = 50000;
 const MAX_IMPORT_PHOTOS = 5000;
-const APP_VERSION = "1.6.30";
+const APP_VERSION = "1.6.31";
 const DATA_SCHEMA_VERSION = 17;
 const SAFE_RECORD_ID = /^[^\u0000-\u001F\u007F\\<>"'&]{1,128}$/u;
 const FORBIDDEN_KEYS = new Set(["__proto__", "prototype", "constructor", "then"]);
@@ -2947,10 +2989,10 @@ function vToday() {
 
 /* ====================== 状态与路由 ====================== */
 const VIEWS = [
-  ["home","总览"],["focus","专注"],["today","今日"],["progress","进度"],["kb","知识库"],["electronic","电子技术基础"],["qbank","题库"],["mistakes","错题本"],["report","周报"],["stats","统计"],["plan","规划"],["exams","套卷"],["materials","资料"],["graph","图谱"],["school","院校"],["summary","总结"],["setup","设置"],["notices","通知"],
+  ["home","总览"],["focus","专注"],["today","今日"],["progress","进度"],["kb","知识库"],["electronic","电子技术基础"],["qbank","题库"],["mistakes","错题本"],["report","周报"],["stats","统计"],["plan","规划"],["exams","套卷"],["materials","资料"],["graph","图谱"],["school","院校"],["summary","总结"],["setup","设置"],["notices","通知"],["usage","屏幕时间"],
 ];
 const VIEW_KEYS = VIEWS.map(v => v[0]);
-const ui = { view: "home", kbSubj: "math", kbFilter: "all", kbQuery: "", open: new Set(), ecClosed: new Set(), ecQuery: "", ecShowPractice: new Set(), mf: { subj: "all", state: "open", reason: "all", chapter: "all", kp: "all", mastery: "all" }, examSubj: "math", draft: null, sheet: null, confirm: null, taskFilter: { state: "all", subj: "all" }, matTab: "materials", noteQuery: "", notifFilter: "all", reportPeriod: "week", repDay: "", repMonth: "", qbankTab: "bank", qf: { subj: "all", chapter: "all", difficulty: "all", type: "all", query: "" }, ef: { module: "all", chapter: "all", kpId: "all", type: "all", difficulty: "all", importance: "all", query: "" }, qwFilter: "open", qwSubj: "all", qwChapter: "all", qwKp: "all", qwWrongCount: "all", qwImportant: "all", qwSort: "recent", qwSelected: new Set(), qwQuery: "", weakSubj: "all", weakSort: "index", overallPeriod: "30", overallDetailSubj: "", mistakesTab: "photo", examAdvanced: false, examStartConfirm: false, examStartSnapshot: "", qfavoriteQuery: "", qrevSubj: "all", qrevFrom: "", qrevTo: "", cf: { subj: "all", chapter: "all", kind: "all", mastery: "all", query: "" }, cardFlip: new Set(), cardRun: null, cHisSubj: "all", cHisFrom: "", cHisTo: "", cHisLimit: 100, cardRandomId: "", quizResultId: "", epResultId: "", epDetailId: "", epDetailIndex: 0, examResultId: "", examConfirm: false, examFrom: "", examTo: "", examCompareA: "", examCompareB: "", examDeleteId: "", examDeleteConfirm: false, eexamForm: null, quizConfirm: false };
+const ui = { view: "home", usageDate: "", kbSubj: "math", kbFilter: "all", kbQuery: "", open: new Set(), ecClosed: new Set(), ecQuery: "", ecShowPractice: new Set(), mf: { subj: "all", state: "open", reason: "all", chapter: "all", kp: "all", mastery: "all" }, examSubj: "math", draft: null, sheet: null, confirm: null, taskFilter: { state: "all", subj: "all" }, matTab: "materials", noteQuery: "", notifFilter: "all", reportPeriod: "week", repDay: "", repMonth: "", qbankTab: "bank", qf: { subj: "all", chapter: "all", difficulty: "all", type: "all", query: "" }, ef: { module: "all", chapter: "all", kpId: "all", type: "all", difficulty: "all", importance: "all", query: "" }, qwFilter: "open", qwSubj: "all", qwChapter: "all", qwKp: "all", qwWrongCount: "all", qwImportant: "all", qwSort: "recent", qwSelected: new Set(), qwQuery: "", weakSubj: "all", weakSort: "index", overallPeriod: "30", overallDetailSubj: "", mistakesTab: "photo", examAdvanced: false, examStartConfirm: false, examStartSnapshot: "", qfavoriteQuery: "", qrevSubj: "all", qrevFrom: "", qrevTo: "", cf: { subj: "all", chapter: "all", kind: "all", mastery: "all", query: "" }, cardFlip: new Set(), cardRun: null, cHisSubj: "all", cHisFrom: "", cHisTo: "", cHisLimit: 100, cardRandomId: "", quizResultId: "", epResultId: "", epDetailId: "", epDetailIndex: 0, examResultId: "", examConfirm: false, examFrom: "", examTo: "", examCompareA: "", examCompareB: "", examDeleteId: "", examDeleteConfirm: false, eexamForm: null, quizConfirm: false };
 const ALIAS = { todo: "today", review: "today" };
 function go(v) { v = ALIAS[v] || v; if (!VIEW_KEYS.includes(v) && v !== "more") v = "home"; ui.view = v; try { if (location.hash !== "#" + v) history.replaceState(null, "", "#" + v); } catch (e) {} render(); window.scrollTo(0, 0); }
 window.addEventListener("hashchange", () => { let h = location.hash.slice(1); h = ALIAS[h] || h; if (h && h !== ui.view) { ui.view = VIEW_KEYS.includes(h) || h === "more" ? h : "home"; render(); window.scrollTo(0, 0); } });
@@ -3398,6 +3440,7 @@ function vMore() {
       ["summary", "年度总结", "年度学习总结和导出"],
       ["graph", "图谱", "知识掌握情况一览"],
       ["school", "院校", "分数线与关键时间点"],
+      ["usage", "屏幕时间", "每天各 App 前台运行时长与一周趋势"],
       ["notices", "通知中心", "提醒、报告和同步状态"],
       ["setup", "设置", "备份、恢复和系统设置"]
     ]]
@@ -7507,6 +7550,212 @@ const UPD = (() => {
   return { boot, check, maybeAuto, onVisible, open, dismiss, setAuto, startDownload, installNow, reloadPage, refresh, paintBanner, available, cmpVer, feedUrl, isNative, isAndroid, sizeText, cardHTML, sheetHTML, bannerHTML, state: () => ({ ...st }), runtime: () => ({ ...rt }) };
 })();
 
+/* ====================== 屏幕时间 / App 前台运行时间（V1.6.31，仅安卓安装版） ====================== */
+// 数据来源：安卓系统「使用情况访问」记录（安卓原生 UsagePlugin）。
+// 网页版 / 电脑版读不到手机上的 App 使用记录，页面会给出说明。
+const USAGE = (() => {
+  const PALETTE = ["#8fd3e8", "#35b5e0", "#d9d2c5", "#ddd6f3", "#9b8cf0", "#ffd9a8", "#4fb6c9", "#bfe3f2", "#8fc7e8", "#f3b7c8"];
+  const state = { loading: false, loadedDate: "", perm: null, permDate: "", permAt: 0, error: "", items: [], total: 0 };
+  const weekCache = {};
+  let reqId = 0;
+  let weekReq = null;
+
+  const isNative = () => !!(window.__TAURI__ && window.__TAURI__.core && typeof window.__TAURI__.core.invoke === "function") && /Android/i.test(navigator.userAgent || "");
+  const call = (cmd, args) => window.__TAURI__.core.invoke("plugin:usage|" + cmd, args || {});
+  function curDate() { const t = today(); return ui.usageDate && ui.usageDate <= t ? ui.usageDate : t; }
+
+  function fmtDur(ms) {
+    const m = Math.round((+ms || 0) / 60000);
+    if (m <= 0) return "不足 1 分钟";
+    if (m < 60) return m + " 分钟";
+    const h = Math.floor(m / 60), r = m % 60;
+    return h + " 小时" + (r ? " " + r + " 分钟" : "");
+  }
+  function fmtShort(ms) {
+    const m = Math.round((+ms || 0) / 60000);
+    if (m < 60) return m + "分";
+    const h = Math.floor(m / 60), r = m % 60;
+    return h + "时" + (r ? r + "分" : "");
+  }
+  function niceAxis(maxMs) {
+    const maxMin = Math.max(1, (+maxMs || 0) / 60000);
+    const steps = [1, 2, 5, 10, 15, 20, 30, 45, 60, 90, 120, 180, 240, 300, 360, 480, 600, 720];
+    let step = steps[steps.length - 1];
+    for (const s of steps) { if (s * 4 >= maxMin) { step = s; break; } }
+    const top = Math.max(step * 4, Math.ceil(maxMin / step - 1e-9) * step);
+    const ticks = [];
+    for (let v = 0; v <= top + 1e-6; v += step) ticks.push(Math.round(v));
+    return { top, ticks };
+  }
+
+  function bodyHTML() {
+    if (!isNative()) {
+      return '<div class="usage-empty"><b>仅安卓安装版支持</b><br>网页版和电脑版读不到手机上的 App 使用记录；<br>装到安卓手机 / 平板后，这里会按天列出各 App 的前台运行时间，点开单个 App 还能看近一周趋势。</div>';
+    }
+    if (state.perm === false) {
+      return '<div class="usage-perm"><b>需要开启「使用情况访问」权限</b>' +
+        '<ol><li>点下面的按钮，系统会打开「使用情况访问」设置页</li>' +
+        '<li>找到「上岸工作台」并打开开关（允许查看使用记录）</li>' +
+        '<li>返回本页会自动读取；也可以点「我已开启，重新检查」</li></ol>' +
+        '<div class="row"><button class="btn pri" data-act="usagePerm">去系统设置开启</button>' +
+        '<button class="btn" data-act="usageRecheck">我已开启，重新检查</button></div></div>';
+    }
+    if (state.error) {
+      return '<div class="usage-empty">读取失败：' + esc(state.error) +
+        '<br><button class="btn sm" data-act="usageRecheck" style="margin-top:10px">重试</button></div>';
+    }
+    if (state.loading || (!state.loadedDate && !state.items.length)) {
+      return '<div class="usage-loading">正在读取这一天的使用记录…</div>';
+    }
+    if (!state.items.length) {
+      return '<div class="usage-empty">这一天没有读到 App 使用记录。<br>系统只保留最近几天的使用记录；刚开启权限时，也需要正常用一会儿手机后才有数据。</div>';
+    }
+    const items = state.items;
+    const maxMs = items.reduce((a, x) => Math.max(a, +x.ms || 0), 0);
+    const axis = niceAxis(maxMs);
+    const total = state.total || items.reduce((a, x) => a + (+x.ms || 0), 0);
+    const ticks = axis.ticks.map(v => '<span style="left:' + Math.min(100, v / axis.top * 100).toFixed(2) + '%">' + v + '</span>').join("");
+    const rows = items.map((it, i) => {
+      const pct = Math.max(1.5, Math.min(100, (+it.ms || 0) / (axis.top * 60000) * 100));
+      const icon = it.icon && /^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/=]+$/.test(it.icon)
+        ? '<img src="' + esc(it.icon) + '" alt="">'
+        : esc(String(it.name || "?").trim().slice(0, 1) || "?");
+      return '<button class="usage-row" data-act="usageApp" data-pkg="' + esc(it.pkg) + '" data-name="' + esc(it.name) + '">' +
+        '<span class="usage-meta"><span class="usage-ic">' + icon + '</span><b class="usage-name">' + esc(it.name) + '</b>' +
+        '<span class="usage-dur num">' + fmtDur(it.ms) + '</span></span>' +
+        '<span class="usage-track"><i style="width:' + pct.toFixed(1) + '%;background:' + PALETTE[i % PALETTE.length] + '"></i></span></button>';
+    }).join("");
+    return '<div class="usage-sum">共 ' + items.length + ' 个 App · 合计 ' + fmtDur(total) + '</div>' +
+      '<div class="usage-axis" aria-hidden="true">' + ticks + '</div>' + rows;
+  }
+
+  function paint() {
+    if (ui.view !== "usage") return;
+    const b = $("#usageBody");
+    if (b) b.innerHTML = bodyHTML();
+  }
+
+  async function load(date) {
+    const my = ++reqId;
+    state.loading = true; state.error = ""; paint();
+    try {
+      const p = await call("permission");
+      if (my !== reqId) return;
+      if (!(p && p.granted)) {
+        state.perm = false; state.permDate = date; state.permAt = Date.now();
+        state.loading = false; state.loadedDate = ""; paint(); return;
+      }
+      state.perm = true;
+      const r = await call("daily", { date });
+      if (my !== reqId) return;
+      if (r && r.granted === false) {
+        state.perm = false; state.permDate = date; state.permAt = Date.now();
+        state.loading = false; state.loadedDate = ""; paint(); return;
+      }
+      state.items = r && Array.isArray(r.items) ? r.items.filter(x => x && x.pkg && (+x.ms || 0) > 0) : [];
+      state.total = r && +r.total > 0 ? +r.total : state.items.reduce((a, x) => a + (+x.ms || 0), 0);
+      state.loadedDate = date; state.loading = false; state.permDate = ""; state.error = "";
+      paint();
+    } catch (e) {
+      if (my !== reqId) return;
+      state.loading = false; state.perm = null;
+      state.error = String((e && e.message) || e || "读取失败");
+      paint();
+    }
+  }
+
+  function ensure() {
+    const date = curDate();
+    if (!isNative()) return;
+    if (state.loading || state.loadedDate === date) return;
+    if (state.perm === false && state.permDate === date && Date.now() - state.permAt < 15000) return;
+    load(date);
+  }
+
+  function shift(delta) {
+    const nd = addDays(curDate(), delta);
+    if (nd > today()) return;
+    ui.usageDate = nd === today() ? "" : nd;
+    state.loadedDate = ""; state.permDate = ""; state.error = ""; state.items = []; state.total = 0;
+    render();
+  }
+
+  async function askPermission() {
+    try { await call("openSettings"); } catch (e) { toast("无法打开系统设置：" + String((e && e.message) || e || "")); }
+  }
+
+  function recheck() {
+    state.loadedDate = ""; state.permDate = ""; state.perm = null; state.error = ""; state.loading = false;
+    render();
+  }
+
+  function onVisible() {
+    if (ui.view !== "usage" || !isNative()) return;
+    if (state.perm === false || state.error) recheck();
+  }
+
+  // ---------- 单个 App 一周趋势弹层 ----------
+  function weekHTML(pkg, name, date, data, loading, error) {
+    if (loading) return '<div class="usage-loading">正在读取近一周趋势…</div>';
+    if (error) {
+      return '<div class="usage-empty">读取失败：' + esc(error) +
+        '<br><button class="btn sm" data-act="usageWeekRetry" data-pkg="' + esc(pkg) + '" data-name="' + esc(name) + '" style="margin-top:10px">重试</button></div>';
+    }
+    const days = data && Array.isArray(data.days) ? data.days.filter(d => d && /^\d{4}-\d{2}-\d{2}$/.test(String(d.date || ""))) : [];
+    if (!days.length) return '<div class="usage-empty">最近一周没有读到这个 App 的记录。</div>';
+    const max = Math.max(1, days.reduce((a, d) => Math.max(a, +d.ms || 0), 0));
+    const sum = days.reduce((a, d) => a + (+d.ms || 0), 0);
+    const cols = days.map(d => {
+      const dt = new Date(d.date + "T00:00:00");
+      const wd = "日一二三四五六"[dt.getDay()];
+      const h = Math.max(2, Math.round((+d.ms || 0) / max * 100));
+      const sel = d.date === date;
+      return '<div class="uw-col' + (sel ? " sel" : "") + '"><span class="uw-val">' + (d.ms > 0 ? fmtShort(d.ms) : "—") + '</span>' +
+        '<span class="uw-bar"><i style="height:' + h + '%;background:' + (sel ? "var(--b)" : "color-mix(in srgb, var(--b) 42%, transparent)") + '"></i></span>' +
+        '<span class="uw-lbl">' + (sel ? "当天" : "周" + wd) + '</span><span class="uw-date">' + esc(String(d.date).slice(5)) + '</span></div>';
+    }).join("");
+    return '<div class="uw-sum"><b>合计 ' + fmtDur(sum) + '</b><span class="small muted">日均 ' + fmtDur(sum / 7) + ' · 最高 ' + fmtDur(max) + '</span></div>' +
+      '<div class="uw-chart">' + cols + '</div>';
+  }
+  function paintWeek(pkg, name, date, data, loading, error) {
+    const box = $("#usageWeek"); if (!box) return;
+    box.innerHTML = weekHTML(pkg, name, date, data, loading, error);
+  }
+  async function loadWeek(pkg, name, date, force) {
+    const key = date + "|" + pkg;
+    if (!force && weekCache[key]) { paintWeek(pkg, name, date, weekCache[key]); return; }
+    paintWeek(pkg, name, date, null, true);
+    try {
+      const r = await call("week", { packageName: pkg, date });
+      weekCache[key] = r || { days: [] };
+      paintWeek(pkg, name, date, weekCache[key]);
+    } catch (e) {
+      paintWeek(pkg, name, date, null, false, String((e && e.message) || e || "读取失败"));
+    }
+  }
+  function openWeek(pkg, name) {
+    if (!isNative() || !pkg) return;
+    const date = curDate();
+    weekReq = { pkg, name, date };
+    openSheet(sheetHead("近一周 · " + esc(name)) + '<div class="usage-week" id="usageWeek">' + weekHTML(pkg, name, date, null, true) + '</div>');
+    loadWeek(pkg, name, date, false);
+  }
+  function retryWeek() { if (weekReq) loadWeek(weekReq.pkg, weekReq.name, weekReq.date, true); }
+
+  return { ensure, shift, askPermission, recheck, onVisible, openWeek, retryWeek, bodyHTML, curDate, state: () => ({ ...state }) };
+})();
+
+function vUsage() {
+  setTimeout(() => { try { USAGE.ensure(); } catch (e) {} }, 0);
+  const date = USAGE.curDate(), isToday = date === today();
+  const wd = "周" + "日一二三四五六"[new Date(date + "T00:00:00").getDay()];
+  return '<div class="page-head"><div><div class="eyebrow">SCREEN TIME · 自律</div><h1>App 前台运行时间</h1><p>这一天把时间花在了哪些 App 上；点击单个 App 可查看近一周趋势。</p></div></div>' +
+    '<div class="card usage-card"><div class="usage-top"><div class="usage-title"><span>App 前台运行时间</span><b class="num">' + esc(date) + '</b><span class="small muted">' + wd + (isToday ? " · 今天" : "") + '</span></div>' +
+    '<div class="usage-nav"><button class="usage-arrow" data-act="usageDay" data-d="-1" aria-label="前一天">‹</button><button class="usage-arrow" data-act="usageDay" data-d="1" aria-label="后一天"' + (isToday ? " disabled" : "") + '>›</button></div></div>' +
+    '<div id="usageBody">' + USAGE.bodyHTML() + '</div></div>' +
+    '<p class="small muted usage-foot">*根据手机系统日志推算，非精确数据仅供参考；数据只在本机读取，不会上传。</p>';
+}
+
 /* ====================== 示例数据 ====================== */
 function loadDemo() {
   const pick = (s, n, st) => allKps(s).slice(0, n).forEach((k, i) => setStatus(k.id, typeof st === "function" ? st(i) : st));
@@ -7612,7 +7861,7 @@ function countUp(root) {
 /* ====================== 渲染与事件 ====================== */
 function render() {
   renderNav();
-  const V = { home: vHome, focus: vFocus, today: vToday, todo: vToday, progress: vProgress, report: vReport, summary: vSummary, stats: vStats, kb: vKB, qbank: vQBank, mistakes: vMistakesHub, review: vToday, plan: vPlan, exams: vExams, materials: vMaterials, graph: vGraph, school: vSchool, setup: vSetup, electronic: vElectronicCourse, notices: vNotices, more: vMore }[ui.view] || vHome;
+  const V = { home: vHome, focus: vFocus, today: vToday, todo: vToday, progress: vProgress, report: vReport, summary: vSummary, stats: vStats, kb: vKB, qbank: vQBank, mistakes: vMistakesHub, review: vToday, plan: vPlan, exams: vExams, materials: vMaterials, graph: vGraph, school: vSchool, setup: vSetup, electronic: vElectronicCourse, notices: vNotices, usage: vUsage, more: vMore }[ui.view] || vHome;
   const main = $("#main"); const fm = ui.view === "focus"; const entering = ui.view !== render._last; render._last = ui.view;
   main.className = (fm ? "focusmode" : ui.view === "home" ? "home" : "") + (entering ? " enter" : "");
   main.innerHTML = ui.view === "home" ? V() : (fm ? markW() : "") + '<div class="wrap">' + V() + "</div>";
@@ -7662,6 +7911,11 @@ document.addEventListener("click", async e => {
     case "updateDownload": UPD.startDownload(); break;
     case "updateInstall": UPD.installNow(); break;
     case "updateClose": closeSheet(); render(); break;
+    case "usageDay": USAGE.shift(+el.dataset.d); break;
+    case "usagePerm": USAGE.askPermission(); break;
+    case "usageRecheck": USAGE.recheck(); break;
+    case "usageApp": USAGE.openWeek(el.dataset.pkg, el.dataset.name); break;
+    case "usageWeekRetry": USAGE.retryWeek(); break;
     case "cycle": cycle(id); render(); break;
     case "kbSubj": ui.kbSubj = el.dataset.s; render(); break;
     case "kbFilter": ui.kbFilter = el.dataset.f; render(); break;
@@ -8324,7 +8578,7 @@ document.addEventListener("focusin", e => {
 document.addEventListener("keydown", e => { if (e.key === "Escape" && ui.sheet) { closeSheet(); render(); } if (e.key === "Enter" && e.target.id === "todoText") { const b = document.querySelector('[data-act="todoAdd"]'); if (b) b.click(); } if ((e.key === "Enter" || e.key === " ") && e.target.closest && e.target.closest('[data-act="cardFlip"]')) { e.preventDefault(); const flip = e.target.closest('[data-act="cardFlip"]'); flip.click(); } });
 setInterval(tick, 1000);
 document.addEventListener("visibilitychange", () => { if (!document.hidden && !ui.sheet) render(); else syncWake(); });
-document.addEventListener("visibilitychange", () => { if (!document.hidden) { try { UPD.onVisible(); } catch (e) {} } });
+document.addEventListener("visibilitychange", () => { if (!document.hidden) { try { UPD.onVisible(); } catch (e) {} try { USAGE.onVisible(); } catch (e) {} } });
 window.addEventListener("online", () => { try { UPD.maybeAuto(false); } catch (e) {} });
 
 /* ====================== 启动 ====================== */
