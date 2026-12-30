@@ -559,7 +559,7 @@ body{background-image:radial-gradient(rgba(42,36,48,.16) 1px,transparent 1.3px);
 .tabs button.on{background:var(--b);color:#fff;box-shadow:2px 2px 0 var(--ink)}
 .brand b{font-family:var(--f-brush);font-weight:400;font-size:1.25rem;letter-spacing:.08em}
 h1{font-family:var(--f-brush);font-weight:400;letter-spacing:.06em}
-.page-head h1{font-size:2.2rem;text-decoration:underline wavy var(--b);text-decoration-thickness:2px;text-underline-offset:10px}
+.page-head h1{font-size:2.2rem;text-decoration:underline wavy var(--b);text-decoration-thickness:2px;text-underline-offset:8px;padding-bottom:12px}
 h2{font-family:var(--f-brush);font-weight:400;font-size:1.3rem;letter-spacing:.05em}
 .card,.tile,.kpi,.pcard,.chapter,.station,.gap-card,.more-grid button,.quick button,.theme-card,.ck,.mcard{border:1.5px solid var(--ink);box-shadow:var(--sh);border-radius:14px}
 .todo-item,.rv-item{border:1.5px solid var(--ink);box-shadow:2px 2px 0 var(--ink);border-radius:12px}
@@ -759,6 +759,20 @@ main.focusmode .rest-quick .pillbtn{background:rgba(255,255,255,.12);border-colo
 main.focusmode .rest-quick .pillbtn:active{background:rgba(255,255,255,.24)}
 .rest-hint{font-size:.78rem;color:rgba(255,255,255,.68)}
 @media (max-width:420px){.rest-kicker{font-size:1.05rem}.rest-info{font-size:.84rem}}
+/* v1.6.26 手机端设置/今天页布局修正 */
+.seg.seg-scroll{flex-wrap:nowrap;overflow-x:auto;max-width:100%;-webkit-overflow-scrolling:touch;scrollbar-width:none}
+.seg.seg-scroll::-webkit-scrollbar{display:none}
+.seg.seg-scroll button{flex:none}
+.ex-subj{display:grid;grid-template-columns:minmax(0,1fr) 96px 96px auto auto;grid-template-areas:"name full target ratio del";gap:8px 10px;align-items:end}
+.ex-subj .ex-name{grid-area:name;min-width:0}
+.ex-subj .ex-full{grid-area:full;min-width:0}
+.ex-subj .ex-target{grid-area:target;min-width:0}
+.ex-subj .ex-ratio{grid-area:ratio;align-self:end;line-height:44px;white-space:nowrap;font-size:.82rem}
+.ex-subj .ex-del{grid-area:del;align-self:end}
+@media (max-width:720px){
+  .ex-subj{grid-template-columns:minmax(0,1fr) minmax(0,1fr) auto;grid-template-areas:"name name del" "full target ratio";gap:10px 8px}
+  .ex-subj .ex-ratio{line-height:44px;font-size:.8rem;text-align:right}
+}
 </style>
 
 <div class="backdrop" id="backdrop"><div class="ph"></div></div>
@@ -780,7 +794,7 @@ const MAX_IMPORT_CHARS = 256 * 1024 * 1024;
 const MAX_RECORD_CHARS = 1024 * 1024;
 const MAX_IMPORT_RECORDS = 50000;
 const MAX_IMPORT_PHOTOS = 5000;
-const APP_VERSION = "1.6.25";
+const APP_VERSION = "1.6.26";
 const DATA_SCHEMA_VERSION = 17;
 const SAFE_RECORD_ID = /^[^\u0000-\u001F\u007F\\<>"'&]{1,128}$/u;
 const FORBIDDEN_KEYS = new Set(["__proto__", "prototype", "constructor", "then"]);
@@ -1015,6 +1029,26 @@ function examConfig(mode) {
 function examConfigTotal(cfg) { return (cfg.subjects || []).reduce((a, s) => a + (+s.full || 0), 0); }
 function saveExamConfig(mode, cfg) { const out = { ...cfg, id: mode, updatedAt: Date.now() }; DB.put("examConfigs", out); return out; }
 function ensureExamConfigs() { for (const m of MODE_KEYS) if (!DB.get("examConfigs", m)) saveExamConfig(m, cloneExamConfig(m)); }
+const KAOYAN_SUBJ_DEFAULT = { pol: ["政治", 100], eng: ["英语一", 100], math: ["数学一", 150], cs: ["408", 150] };
+// 修复旧数据 / 旧备份把考研科目名称与满分带进专升本 examConfigs.zsb 的情况：
+// 显示成 数学一 / 英语一 / 408、满分 150 会让目标分百分比失真（如电子 180/150 = 120%）。只改回专升本默认名称与满分，目标分保留并限制在满分内。
+function repairZsbExamConfig() {
+  const cfg = DB.get("examConfigs", "zsb"); if (!cfg || !Array.isArray(cfg.subjects)) return false;
+  const zsbBase = DEFAULT_EXAM_CONFIGS.zsb.subjects; let changed = false;
+  const subjects = cfg.subjects.map(x => {
+    const z = zsbBase.find(b => b.id === x.id), k = KAOYAN_SUBJ_DEFAULT[x.id];
+    if (!z || !k) return x;
+    const isKaoyan = (x.name === k[0] && +x.full === k[1]) || (z.full !== k[1] && x.name === z.name && +x.full === k[1]);
+    if (!isKaoyan) return x;
+    changed = true;
+    return { ...x, name: z.name, full: z.full, target: Math.max(0, Math.min(z.full, +x.target || z.target)) };
+  });
+  if (!changed) return false;
+  DB.put("examConfigs", { ...cfg, id: "zsb", subjects, updatedAt: Date.now() });
+  const s = S();
+  if ((s.mode || "kaoyan") === "zsb") { const targets = { ...(s.targets || {}) }; subjects.forEach(x => { if (SK.includes(x.id)) targets[x.id] = x.target; }); saveS({ targets }); }
+  return true;
+}
 const DEFAULT_KNOWLEDGE_OUTLINE = {
   pol: [
     ["马克思主义基本原理", ["马克思主义哲学", "政治经济学", "科学社会主义"]],
@@ -2874,7 +2908,7 @@ function vToday() {
     (phaseNotice() ? '<div class="note-banner" style="color:var(--fg)"><b style="color:var(--b)">' + phaseNotice().txt + "</b> · " + esc(phaseNotice().sub) + "</div>" : "") + checkCard() +
     '<div class="grid g2" style="align-items:start">' + mentorNoteCard() +
     '<div class="card"><div class="card-head"><h2>待办</h2><button class="btn sm" data-act="go" data-v="plan">本周安排 ›</button></div>' +
-      '<div class="row" style="margin-bottom:8px"><div class="seg">' + [["all","全部"],["open","未完成"],["done","已完成"]].map(([k, n]) => '<button class="' + (tf.state === k ? "on" : "") + '" data-act="taskFilter" data-k="state" data-v="' + k + '">' + n + "</button>").join("") + '</div><div class="seg">' + [["all","全部科目"]].concat(SK.map(s => [s, SUBJ[s].name])).map(([k, n]) => '<button class="' + (tf.subj === k ? "on" : "") + '" data-act="taskFilter" data-k="subj" data-v="' + k + '">' + n + "</button>").join("") + "</div></div>" +
+      '<div class="row" style="margin-bottom:8px"><div class="seg">' + [["all","全部"],["open","未完成"],["done","已完成"]].map(([k, n]) => '<button class="' + (tf.state === k ? "on" : "") + '" data-act="taskFilter" data-k="state" data-v="' + k + '">' + n + "</button>").join("") + '</div><div class="seg seg-scroll">' + [["all","全部科目"]].concat(SK.map(s => [s, SUBJ[s].name])).map(([k, n]) => '<button class="' + (tf.subj === k ? "on" : "") + '" data-act="taskFilter" data-k="subj" data-v="' + k + '">' + n + "</button>").join("") + "</div></div>" +
       todoList(0, true, tf) +
       '<div class="qa"><div class="qa-subj">' + SK.map(s => '<button class="c-' + s + (qs === s ? " on" : "") + '" data-act="qaSubj" data-s="' + s + '">' + SUBJ[s].name + "</button>").join("") + '</div><div class="chips">' + quickTasks(qs).map(x => '<button data-act="qaAdd" data-t="' + esc(x) + '">+ ' + esc(x) + "</button>").join("") + '</div><div class="todo-add"><input type="text" id="todoText" placeholder="或者自己写一条"><button class="btn pri" data-act="todoAdd">添加</button></div></div></div>' +
     '<div class="card"><div class="card-head"><h2>复习 <span class="muted num" style="font-family:var(--f-num)">' + due.length + "</span></h2>" + (due.length > 1 ? '<button class="btn sm" data-act="rvAll">全部记得</button>' : "") + "</div>" +
@@ -4730,7 +4764,7 @@ function todoList(limit, noAdd, filter) {
   const spentMap = sessionMinutesByTodo();
   const priorityLabel = p => p >= 2 ? '<span class="pill s2">紧急</span>' : p === 1 ? '<span class="pill s1">重要</span>' : "";
   const reviewLabel = x => x.autoKind === "smart-review" ? '<span class="chip">' + (x.reviewType === "card" ? "卡片复习" : "错题复习") + "</span>" : x.autoKind === "smart-adjust" ? '<span class="chip">智能调整</span>' : "";
-  return '<div class="todo">' + (shown.length ? shown.map(x => { const p = +x.priority || 0; const spent = spentMap[x.id] || 0; const meta = SUBJ[x.subj].name + (x.date < today() ? " · " + esc(x.date.slice(5)) + " 顺延" : "") + (x.estimateMin ? " · 预计 " + fmtMin(x.estimateMin) : "") + (spent ? " · 已专注 " + fmtMin(spent) : ""); return '<div class="todo-item swipe' + (x.done ? " done" : "") + (p > 0 ? " important" : "") + '" data-sid="' + esc(x.id) + '" data-sk="todo"><span class="bar-l bg-' + esc(x.subj) + '"></span><button class="chk' + (x.done ? " on" : "") + '" data-act="todoDone" data-id="' + esc(x.id) + '" aria-label="完成">' + (x.done ? '<svg viewBox="0 0 24 24" width="14" fill="none" stroke="#fff" stroke-width="3">' + ICONS.check + "</svg>" : "") + '</button><div class="grow" data-act="wtEdit" data-id="' + esc(x.id) + '" title="点击编辑"><div class="t">' + priorityLabel(p) + reviewLabel(x) + esc(x.title) + '</div><div class="small muted">' + meta + (x.pomos ? ' · <span class="tomatoes">' + "●".repeat(Math.min(x.pomos || 0, 8)) + " " + x.pomos + " 个番茄</span>" : "") + "</div>" + (x.note ? '<div class="small muted">' + esc(x.note) + "</div>" : "") + "</div>" +
+  return '<div class="todo">' + (shown.length ? shown.map(x => { const p = +x.priority || 0; const spent = spentMap[x.id] || 0; const meta = SUBJ[x.subj].name + (x.date < today() ? " · " + esc(x.date.slice(5)) + " 顺延" : "") + (x.estimateMin ? " · 预计 " + fmtMin(x.estimateMin) : "") + (spent ? " · 已专注 " + fmtMin(spent) : ""); return '<div class="todo-item swipe' + (x.done ? " done" : "") + (p > 0 ? " important" : "") + '" data-sid="' + esc(x.id) + '" data-sk="todo"><span class="bar-l bg-' + esc(x.subj) + '"></span><button class="chk' + (x.done ? " on" : "") + '" data-act="todoDone" data-id="' + esc(x.id) + '" aria-label="完成">' + (x.done ? '<svg viewBox="0 0 24 24" width="14" fill="none" stroke="#fff" stroke-width="3">' + ICONS.check + "</svg>" : "") + '</button><div class="grow" data-act="wtEdit" data-id="' + esc(x.id) + '" title="点击编辑"><div class="t">' + priorityLabel(p) + reviewLabel(x) + esc(x.title) + '</div><div class="small muted">' + meta + (x.pomos ? ' · <span class="tomatoes">' + "●".repeat(Math.min(x.pomos || 0, 8)) + " " + x.pomos + " 个番茄</span>" : "") + "</div>" + (x.note && x.autoKind !== "plan" ? '<div class="small muted">' + esc(x.note) + "</div>" : "") + "</div>" +
     (x.done ? '<button class="btn sm" data-act="todoDel" data-id="' + esc(x.id) + '">删除</button>' : '<button class="play" data-act="todoPlay" data-id="' + esc(x.id) + '" aria-label="开始专注">' + ico("play") + "</button>") + "</div>"; }).join("") : '<div class="empty">今天还没有待办。写下第一件要做的事。</div>') +
     (limit && list.length > limit ? '<button class="btn sm" data-act="go" data-v="today" style="align-self:flex-start">还有 ' + (list.length - limit) + " 项</button>" : "") +
     (noAdd ? '</div>' : '<div class="todo-add"><select id="todoSubj" style="max-width:96px">' + SK.map(s => '<option value="' + s + '">' + SUBJ[s].name + "</option>").join("") + '</select><input type="text" id="todoText" placeholder="添加待办，如：王道 OS 第 3 章习题"><button class="btn pri" data-act="todoAdd">添加</button></div></div>');
@@ -5690,10 +5724,12 @@ function sheetZsbPlanApply() {
 }
 function applyZsbPlan() {
   if (!modeIsZsb()) { toast("请先切换到广东专升本模式"); return null; }
+  try { repairZsbExamConfig(); } catch (e) {}
   const P = ZSB_PLAN, s = S(), now = Date.now(), cfg = examConfig("zsb");
   const subjects = (cfg.subjects || []).map(x => { const m = P.subjects.find(p => p.id === x.id); return m ? { ...x, full: x.full || m.full, target: m.target } : x; });
   for (const m of P.subjects) if (!subjects.some(x => x.id === m.id)) subjects.push({ id: m.id, name: m.name, full: m.full, target: m.target });
   saveExamConfig("zsb", { ...cfg, examDate: P.examDate, targetYear: +P.examDate.slice(0, 4), subjects });
+  try { applyMode("zsb"); } catch (e) {}
   const targets = { ...(s.targets || {}) }; P.subjects.forEach(x => { targets[x.id] = x.target; });
   saveS({ ...s, mode: "zsb", examDate: P.examDate, targets, dailyGoalMin: P.goalsCfg.dailyMinutes, startDate: s.startDate || P.start, major: s.major || cfg.targetMajor || MODE_CFG.zsb.major });
   DB.put("studyGoals", { ...studyGoalCfg(), ...P.goalsCfg, id: "goalCfg", updatedAt: now });
@@ -6263,7 +6299,7 @@ function sheetElectronicLesson(kpId) {
 /* ====================== 页面：设置与备份 ====================== */
 function themeGrid() {
   const cur = tk();
-  return '<div class="themes">' + THEME_KEYS.map(k => { const t = THEMES[k]; return '<button class="theme-card' + (k === cur ? " on" : "") + '" data-act="setTheme" data-k="' + k + '"><div class="tc-ph" style="--c1:' + t.t1 + ";--c2:" + t.t2 + '">' + emblem(k) + "<b>" + esc(t.name) + '</b></div><div class="tc-meta">' + esc(t.motto) + (k === cur ? ' · <b style="color:var(--gold)">使用中</b>' : "") + "</div></button>"; }).join("") + "</div>" +
+  return '<div class="themes">' + THEME_KEYS.map(k => { const t = THEMES[k]; return '<button class="theme-card' + (k === cur ? " on" : "") + '" data-act="setTheme" data-k="' + k + '"><div class="tc-ph" style="background:' + t.t1 + ';background:linear-gradient(135deg,' + t.t1 + ',' + t.t2 + ');color:#fff">' + emblem(k) + "<b>" + esc(t.name) + '</b></div><div class="tc-meta">' + esc(t.motto) + (k === cur ? ' · <b style="color:var(--gold)">使用中</b>' : "") + "</div></button>"; }).join("") + "</div>" +
     '<div class="row" style="margin-top:14px"><button class="btn" data-act="pickBg">用自己的照片做封面</button>' + (S().bgKey ? '<button class="btn danger" data-act="clearBg">去掉自己的封面照片</button>' : "") + '</div>' + creditsHTML();
 }
 function creditsHTML() { if (!CREDITS.length) return ""; return '<details style="margin-top:12px"><summary class="small muted" style="cursor:pointer">图片来源与授权</summary><div class="credits" style="margin-top:8px">' + CREDITS.map(c => "<div>" + esc(c.file) + "：" + esc(c.author || "佚名") + " · " + esc(c.license || "") + (String(c.source || "").startsWith("https://") ? ' · <a href="' + esc(c.source) + '" target="_blank" rel="noopener">来源</a>' : "") + "</div>").join("") + "</div></details>"; }
@@ -6344,12 +6380,12 @@ function vSetup() {
     '</div>' +
     '<div class="small muted">目前配置为参考信息，不代表最终考试政策；官方公布后可在这里更新。未填写考试日期时，阶段规划使用目标年份 12 月 31 日作为内部规划参考，不代表官方考试日期。</div>' +
     '<div class="card-head" style="margin-top:4px"><h2 style="font-size:1.05rem">考试科目与目标分</h2><span class="small muted">总分 <b class="num">' + total + '</b> 分 · 分值可调整</span></div>' +
-    (cfg.subjects.length ? cfg.subjects.map(x => '<div class="li ex-subj" data-exid="' + esc(x.id) + '" style="flex-wrap:wrap;gap:8px;align-items:flex-end">' +
-      '<label class="f" style="flex:1 1 150px;min-width:0"><span>科目名称</span><input type="text" id="exName_' + esc(x.id) + '" value="' + esc(x.name) + '"></label>' +
-      '<label class="f" style="flex:0 0 86px"><span>满分</span><input type="number" id="exFull_' + esc(x.id) + '" min="0" max="1000" value="' + esc(x.full) + '"></label>' +
-      '<label class="f" style="flex:0 0 86px"><span>目标分</span><input type="number" id="exTarget_' + esc(x.id) + '" min="0" max="1000" value="' + esc(x.target) + '"></label>' +
-      '<span class="small muted">' + examSubjectRatio(x) + '</span>' +
-      '<button class="btn sm danger" data-act="examSubjectDel" data-id="' + esc(x.id) + '">删除</button></div>').join("") : '<div class="empty">还没有考试科目。请点击新增科目。</div>') +
+    (cfg.subjects.length ? cfg.subjects.map(x => '<div class="li ex-subj" data-exid="' + esc(x.id) + '">' +
+      '<label class="f ex-name"><span>科目名称</span><input type="text" id="exName_' + esc(x.id) + '" value="' + esc(x.name) + '"></label>' +
+      '<label class="f ex-full"><span>满分</span><input type="number" inputmode="numeric" id="exFull_' + esc(x.id) + '" min="0" max="1000" value="' + esc(x.full) + '"></label>' +
+      '<label class="f ex-target"><span>目标分</span><input type="number" inputmode="numeric" id="exTarget_' + esc(x.id) + '" min="0" max="1000" value="' + esc(x.target) + '"></label>' +
+      '<span class="small muted ex-ratio">' + examSubjectRatio(x) + '</span>' +
+      '<button class="btn sm danger ex-del" data-act="examSubjectDel" data-id="' + esc(x.id) + '">删除</button></div>').join("") : '<div class="empty">还没有考试科目。请点击新增科目。</div>') +
     '<div class="row" style="margin-top:10px"><button class="btn" data-act="examSubjectAdd">+ 新增科目</button></div>' +
     '<label class="f"><span>每日目标学习时长（分钟）</span><input type="number" id="setDaily" min="30" max="900" value="' + esc(s.dailyGoalMin || 480) + '"></label>' +
     '<div class="grid g2" style="gap:10px"><label class="f"><span>常用科目</span><select id="setFavSubj">' + SK.map(k => '<option value="' + k + '"' + ((s.favSubj || "math") === k ? " selected" : "") + ">" + SUBJ[k].name + "</option>").join("") + '</select></label><label class="row small" style="gap:8px;align-items:center"><input type="checkbox" id="setDark"' + (s.dark ? " checked" : "") + '> 深色模式</label></div>' +
@@ -8036,6 +8072,7 @@ document.addEventListener("visibilitychange", () => { if (!document.hidden && !u
   let dataMigrated = false;
   try { dataMigrated = migrateData(); } catch (e) {}
   try { ensureExamConfigs(); } catch (e) {}
+  try { repairZsbExamConfig(); } catch (e) {}
   applyMode(S().mode);
   if (!THEMES[S().theme]) saveS({ theme: "shore" });
   ensureModeDefaults();

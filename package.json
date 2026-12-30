@@ -1,6 +1,6 @@
 {
   "name": "kaoyan-desk",
-  "version": "1.6.25",
+  "version": "1.6.26",
   "private": true,
   "license": "MIT",
   "scripts": { "build": "node scripts/build.mjs" },
