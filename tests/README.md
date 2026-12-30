@@ -54,6 +54,7 @@ node tests/phase6-zsb-blueprint.test.mjs
 node tests/phase6-focus-rest.test.mjs
 node tests/phase6-mobile-ui-repair.test.mjs
 node tests/phase6-auto-update.test.mjs
+node tests/phase6-csp-inline-style.test.mjs
 ```
 
 - `phase1-security.test.mjs`：图片白名单、备份校验、恶意导入、页面渲染、页面切换、刷新后数据、导入失败回滚。
@@ -104,8 +105,9 @@ node tests/phase6-auto-update.test.mjs
 - `phase6-focus-rest.test.mjs`：V1.6.25 专注到点提醒 + 休息倒计时——专注页空闲休息入口（5/10/15 分钟）、手动休息页与 +5 分钟延长、提前结束清除且不写学习记录；专注倒计时到点保存记录、计时器复位、自动进入 5 分钟休息并记录完成时间、显示「专注完成于 HH:MM · 休息到 HH:MM」、提示音 3 轮 + 震动多轮后停止；休息到点记录 `done/finishedAt/acc`、显示「休息结束于 HH:MM」、提示音 2 轮；手动完成并保存不自动切休息且 toast 带结束时间；刷新后休息倒计时继续、过期休息提示启动清理；390px 无横向溢出。
 - `phase6-mobile-ui-repair.test.mjs`：V1.6.26 手机端显示与专升本科目修复——被写成考研科目/满分的 `examConfigs.zsb` 重载后自动改回 政治理论/英语/高等数学/电子技术基础（100/100/100/200），目标分保留、幂等、不覆盖自定义科目，`applyZsbPlan()` 先修复再写入；360px 设置页考试科目两行网格、输入框 ≥80px、标签单行、比例不换行、无 57%/120%；标题下划线与版本文字/日期行不重叠；主题卡片行内背景与白色标题；今天页科目标签单行横向滚动且都在白框内、无 英语一/数学一/408、计划待办不重复 plan.goal 备注、普通备注仍显示、科目筛选正常。
 - `phase6-auto-update.test.mjs`：V1.6.27 自动更新——网页版启动自动检查 update.json（提示条 / 设置页卡片 / 更新弹层显示版本、大小、更新说明与刷新按钮）、稍后提醒、6 小时内不重复检查、关闭自动检查后不请求、重新打开立即检查、同版本 / HTTP 500 / 格式错误静默或给出原因、版本比较；390px 提示条与弹层无横向溢出；安卓安装版（模拟 Tauri 桥）读取固定 Pages 更新源、下载失败可重试、下载参数含 url / version / sha256、轮询进度并自动 install、未授权时引导「去设置允许安装」、授权返回后自动续装、流程结束停止轮询、未授权不反复弹设置、已下载包不重复下载。
+- `phase6-csp-inline-style.test.mjs`：V1.6.28 安装版行内样式 CSP 修复——`tauri.conf.json` 保留 `style-src 'self' 'unsafe-inline'` 且 `dangerousDisableAssetCspModification` 含 `style-src`、不动 `script-src`；真实 `index.html` + Tauri 式 `<style nonce>` + 修复后 CSP 头下控制台无 `Refused to apply inline style`、主题卡片封面为 `linear-gradient` 渐变、标题白色、高 96px、行内 `display:none` 生效；对照旧 CSP（`style-src` 含 nonce/hash）复现封面渐变消失（白底白字）与控制台拦截。
 - Rust 后端参数校验、SQLite 读写和局域网传输层测试（含发现回环、照片列表、/nudge 路径白名单）在 `src-tauri/lib.rs`、`src-tauri/lan.rs` 的 `#[cfg(test)]` 模块中；`verify.yml` 会安装 Linux Tauri 依赖并运行 `cargo test --locked --manifest-path src-tauri/Cargo.toml`。
 
 这两个 Playwright 测试会启动本机临时 HTTP 服务，不会修改项目数据文件；桌面桥接测试会先生成被 `.gitignore` 忽略的 `src-tauri/web/`。
 
-GitHub Actions 的 `verify.yml` 会安装 `playwright` 包并使用系统 Chrome（`PLAYWRIGHT_CHANNEL=chrome`）运行全部四十八套测试，避免在 CI 中额外下载 Chromium。
+GitHub Actions 的 `verify.yml` 会安装 `playwright` 包并使用系统 Chrome（`PLAYWRIGHT_CHANNEL=chrome`）运行全部四十九套测试，避免在 CI 中额外下载 Chromium。

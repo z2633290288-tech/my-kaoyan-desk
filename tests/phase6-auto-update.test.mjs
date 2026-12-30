@@ -37,6 +37,7 @@ const sha256 = "a".repeat(64);
 
 const browser = await launchBrowser();
 const errors = [];
+const UPDLessThanTestFeed = v => v.split('.').map(Number).reduce((a, n, i) => a * 1000 + n, 0) < 9 * 1000 * 1000 * 1000 + 9 * 1000 * 1000 + 9 * 1000;
 async function openPage(contextOpts, feed, init) {
   const context = await browser.newContext({ serviceWorkers: "block", ...contextOpts });
   if (init) await context.addInitScript(init);
@@ -60,7 +61,8 @@ async function openPage(contextOpts, feed, init) {
 {
   const { context, page, calls } = await openPage({ viewport: { width: 1280, height: 900 } }, FEED_NEW);
   const appVer = await page.evaluate(() => APP_VERSION);
-  assert.equal(appVer, "1.6.27");
+  assert.match(appVer, /^\d+\.\d+\.\d+$/, "APP_VERSION 应是 x.y.z 形式");
+  assert.ok(UPDLessThanTestFeed(appVer), "测试用的 9.9.9 应大于当前版本，避免发版后测试失效");
 
   // 启动约 1.8s 后自动检查，发现新版本出现顶部提示条
   await page.waitForSelector(".update-bar", { timeout: 8000 });
