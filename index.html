@@ -149,7 +149,7 @@ main.focusmode .mark img{width:100%;height:100%;object-fit:contain}
 .cbtn svg{width:24px;height:24px}
 .cbtn.main svg{width:30px;height:30px}
 .clabel{font-size:.74rem;color:rgba(255,255,255,.7);margin-top:6px}
-.mode{display:inline-flex;gap:4px;padding:4px;border-radius:999px;background:rgba(255,255,255,.12)}
+.mode{display:inline-flex;flex-wrap:wrap;justify-content:center;gap:4px;padding:4px;border-radius:22px;background:rgba(255,255,255,.12);max-width:100%}
 .mode button{border:0;background:none;padding:6px 14px;border-radius:999px;color:rgba(255,255,255,.75);font-weight:650;font-size:.86rem}
 .mode button.on{background:#fff;color:var(--b)}
 main.focusmode .subj-pick button{border-color:rgba(255,255,255,.3);background:rgba(255,255,255,.08);color:#fff}
@@ -661,6 +661,7 @@ th{background:#fff3c4;color:var(--ink)}
   .focus-page{min-height:0;gap:12px;justify-content:flex-start;padding-top:2px}
   .pomo svg{width:min(270px,66vw,40dvh)}
   .cbtn{width:54px;height:54px}.cbtn.main{width:72px;height:72px}
+  .mode button{padding:6px 9px;font-size:.78rem}
   .bk button{padding:4px 7px}
 }
 /* v10 周规划 */
@@ -740,7 +741,7 @@ const MAX_IMPORT_CHARS = 256 * 1024 * 1024;
 const MAX_RECORD_CHARS = 1024 * 1024;
 const MAX_IMPORT_RECORDS = 50000;
 const MAX_IMPORT_PHOTOS = 5000;
-const APP_VERSION = "1.6.19";
+const APP_VERSION = "1.6.20";
 const DATA_SCHEMA_VERSION = 17;
 const SAFE_RECORD_ID = /^[^\u0000-\u001F\u007F\\<>"'&]{1,128}$/u;
 const FORBIDDEN_KEYS = new Set(["__proto__", "prototype", "constructor", "then"]);
@@ -4434,9 +4435,20 @@ function vStats() {
 
 /* ====================== 专注（番茄钟） ====================== */
 const MODES = [["p25", "番茄 25", 25], ["p45", "45 分钟", 45], ["p60", "60 分钟", 60], ["up", "正计时", 0]];
+const CUSTOM_MIN_DEFAULT = 45, CUSTOM_MIN_MAX = 600;
+function customMinOf(t) { const n = Math.round(+((t || {}).customMin) || 0); return n >= 1 && n <= CUSTOM_MIN_MAX ? n : CUSTOM_MIN_DEFAULT; }
+function modeLabel(t) {
+  if (t.mode === "custom") return customMinOf(t) + " 分钟";
+  const m = MODES.find(x => x[0] === (t.mode || "p25"));
+  return m ? m[1] : "番茄 25";
+}
 function tState() { return timerState() || { id: "timer", mode: "p25", subj: "math", running: false, acc: 0 }; }
 function tElapsed(t) { return (t.acc || 0) + (t.running ? Date.now() - t.since : 0); }
-function tDur(t) { const m = MODES.find(x => x[0] === (t.mode || "p25")); return m ? m[2] * 60000 : 0; }
+function idleTimerMeta(t, extra) { const o = { ...t, id: "timer", running: false, acc: 0, ...(extra || {}) }; delete o.since; return o; }
+function tDur(t) {
+  if (t.mode === "custom") return customMinOf(t) * 60000;
+  const m = MODES.find(x => x[0] === (t.mode || "p25")); return m ? m[2] * 60000 : 0;
+}
 function pomoSVG(t) {
   const el = tElapsed(t), dur = tDur(t); const R = 140, C = 2 * Math.PI * R;
   const f = dur ? clamp(el / dur, 0, 1) : (el % 3600000) / 3600000; const shown = dur ? Math.max(0, dur - el) : el;
@@ -4445,19 +4457,30 @@ function pomoSVG(t) {
     '<text id="pomoTime" x="170" y="182" text-anchor="middle" class="pomo-time">' + (shown >= 3600000 ? fmtHMS(shown) : fmtHMS(shown).slice(3)) + '</text><text x="170" y="216" text-anchor="middle" class="pomo-sub">' + (t.running ? "专注中" : el > 0 ? "已暂停" : dur ? "准备开始" : "正计时") + "</text></svg>";
 }
 function vFocus() {
-  const t = tState(); const el = tElapsed(t); const todo = t.todoId ? DB.get("todos", t.todoId) : null;
+  const t = tState(); const el = tElapsed(t); const started = el > 0 || !!t.running; const todo = t.todoId ? DB.get("todos", t.todoId) : null;
   const todayS = DB.all("sessions").filter(x => x.date === today()).sort((a,b) => b.createdAt - a.createdAt); const pomos = todayS.filter(x => x.minutes >= 25).length;
-  return '<div class="focus-page"><div class="row zen-hide" style="justify-content:center"><div class="mode">' + MODES.map(([k, n]) => '<button class="' + ((t.mode || "p25") === k ? "on" : "") + '" data-act="tmMode" data-m="' + k + '"' + (el > 0 ? " disabled" : "") + ">" + n + "</button>").join("") + "</div></div>" +
+  return '<div class="focus-page"><div class="row zen-hide" style="justify-content:center"><div class="mode">' + MODES.map(([k, n]) => '<button class="' + ((t.mode || "p25") === k ? "on" : "") + '" data-act="tmMode" data-m="' + k + '"' + (started ? " disabled" : "") + ">" + n + "</button>").join("") +
+      '<button class="' + (t.mode === "custom" ? "on" : "") + '" data-act="tmCustom"' + (started ? " disabled" : "") + '>' + (t.mode === "custom" ? modeLabel(t) : "自定义") + "</button></div></div>" +
     (todo ? '<div class="task">' + esc(todo.title) + '</div>' : "") +
-    '<div class="subj-pick zen-hide" style="width:min(420px,100%)">' + SK.map(s => '<button class="c-' + s + (t.subj === s ? " on" : "") + '" data-act="tmSubj" data-s="' + s + '"' + (el > 0 ? " disabled" : "") + ">" + SUBJ[s].name + "</button>").join("") + "</div>" +
+    '<div class="subj-pick zen-hide" style="width:min(420px,100%)">' + SK.map(s => '<button class="c-' + s + (t.subj === s ? " on" : "") + '" data-act="tmSubj" data-s="' + s + '"' + (started ? " disabled" : "") + ">" + SUBJ[s].name + "</button>").join("") + "</div>" +
     '<div class="pomo" id="pomoBox">' + pomoSVG(t) + "</div>" +
-    '<div class="ctrl">' + (el > 0 ? '<div><button class="cbtn" data-act="tmReset" aria-label="放弃">' + ico("x", 2.2) + '</button><div class="clabel">放弃</div></div>' : "") +
-      '<div><button class="cbtn main" data-act="' + (t.running ? "tmPause" : "tmStart") + '" aria-label="' + (t.running ? "暂停" : "开始") + '">' + ico(t.running ? "pause" : "play") + '</button><div class="clabel">' + (t.running ? "暂停" : el > 0 ? "继续" : "开始") + "</div></div>" +
-      (el > 0 ? '<div><button class="cbtn" data-act="tmStop" aria-label="完成并保存">' + ico("check", 2.4) + '</button><div class="clabel">完成</div></div>' : "") +
+    '<div class="ctrl">' + (started ? '<div><button class="cbtn" data-act="tmReset" aria-label="放弃">' + ico("x", 2.2) + '</button><div class="clabel">放弃</div></div>' : "") +
+      '<div><button class="cbtn main" data-act="' + (t.running ? "tmPause" : "tmStart") + '" aria-label="' + (t.running ? "暂停" : "开始") + '">' + ico(t.running ? "pause" : "play") + '</button><div class="clabel">' + (t.running ? "暂停" : started ? "继续" : "开始") + "</div></div>" +
+      (started ? '<div><button class="cbtn" data-act="tmStop" aria-label="完成并保存">' + ico("check", 2.4) + '</button><div class="clabel">完成</div></div>' : "") +
       '<div><button class="cbtn" data-act="zen" aria-label="沉浸模式">' + ico("zen") + '</button><div class="clabel">' + (document.body.classList.contains("zen") ? "退出沉浸" : "沉浸") + "</div></div></div>" +
     '<div class="small muted">今日 ' + pomos + " 个番茄 · 专注 " + fmtMin(todayS.reduce((a, x) => a + x.minutes, 0)) + "</div></div>" +
     '<div class="row zen-hide" style="justify-content:center;margin-top:-6px"><button class="btn sm" data-act="go" data-v="today">今日待办</button><button class="btn sm" data-act="go" data-v="stats">专注统计</button></div>';
 }
+function sheetFocusCustom(t) {
+  const cur = customMinOf(t);
+  const quick = [15, 20, 30, 45, 60, 90, 120, 180];
+  openSheet(sheetHead("自定义专注时长") +
+    '<div class="form"><p class="small muted" style="margin:0">设定这次要专注多少分钟（1–' + CUSTOM_MIN_MAX + ' 分钟）。开始计时后不能修改，可随时暂停或提前点「完成」保存已专注的时间。</p>' +
+    '<label class="f"><span>专注时长（分钟）</span><input type="number" id="tcMin" min="1" max="' + CUSTOM_MIN_MAX + '" step="1" inputmode="numeric" value="' + cur + '"></label>' +
+    '<div class="chips">' + quick.map(m => '<button type="button" data-act="tcQuick" data-m="' + m + '">' + m + " 分钟</button>").join("") + "</div>" +
+    '<div class="row"><button class="btn pri grow" data-act="tcSave">保存</button><button class="btn" data-act="close">取消</button></div></div>');
+}
+
 function saveSession(t, minutes) {
   const st = new Date(t.startedAt || Date.now());
   const rec = { subj: t.subj, date: ymd(st), minutes, from: pad(st.getHours()) + ":" + pad(st.getMinutes()), todoId: t.todoId || "", startedAt: t.startedAt || "" };
@@ -4490,7 +4513,7 @@ function tick() {
   }
   const t = timerState(); if (!t || !t.running) return;
   const dur = tDur(t);
-  if (dur && tElapsed(t) >= dur) { saveSession(t, Math.round(dur / 60000)); DB.put("meta", { id: "timer", mode: t.mode, subj: t.subj, running: false, acc: 0, todoId: t.todoId || "" }); alarm(); burst(innerWidth / 2, innerHeight / 2, 34); toast("时间到！完成一个番茄，休息 5 分钟吧"); document.body.classList.remove("zen"); render(); return; }
+  if (dur && tElapsed(t) >= dur) { const mins = Math.round(dur / 60000); saveSession(t, mins); DB.put("meta", idleTimerMeta(t)); alarm(); burst(innerWidth / 2, innerHeight / 2, 34); toast(t.mode === "custom" ? "时间到！完成 " + mins + " 分钟专注，休息一下吧" : "时间到！完成一个番茄，休息 5 分钟吧"); document.body.classList.remove("zen"); render(); return; }
   const box = $("#pomoBox"); if (box) box.innerHTML = pomoSVG(t);
 }
 
@@ -6743,6 +6766,17 @@ document.addEventListener("click", async e => {
     case "mDel": DB.del("mistakes", id); closeSheet(); toast("已删除"); render(); break;
     case "tmSubj": { const t = tState(); t.subj = el.dataset.s; t.todoId = ""; DB.put("meta", { ...t, id: "timer" }); render(); break; }
     case "tmMode": { const t = tState(); t.mode = el.dataset.m; DB.put("meta", { ...t, id: "timer" }); render(); break; }
+    case "tmCustom": { const t = tState(); if (tElapsed(t) > 0 || t.running) break; sheetFocusCustom(t); break; }
+    case "tcQuick": { const inp = $("#tcMin"); if (inp) { inp.value = el.dataset.m; inp.focus(); } break; }
+    case "tcSave": {
+      const t = tState(); if (tElapsed(t) > 0 || t.running) { closeSheet(); break; }
+      const raw = (($("#tcMin") && $("#tcMin").value) || "").trim();
+      const n = Number(raw);
+      if (!/^\d+$/.test(raw) || n < 1 || n > CUSTOM_MIN_MAX) { toast("请输入 1–" + CUSTOM_MIN_MAX + " 之间的整数分钟"); break; }
+      DB.put("meta", { ...t, id: "timer", mode: "custom", customMin: n });
+      closeSheet(); render(); toast("已设为自定义 " + n + " 分钟");
+      break;
+    }
     case "studyPlanAdd": sheetStudyPlan(); break;
     case "planTasksGenerate": { const n = generatePlanTasks(today()); render(); toast(n ? "已生成 " + n + " 条今日任务" : "今日计划任务已存在"); break; }
     case "smartReviewGenerate": { const n = generateSmartReviewTasks(today()); render(); toast(n ? "已生成 " + n + " 条复习任务" : "今日复习任务已存在"); break; }
@@ -6816,8 +6850,8 @@ document.addEventListener("click", async e => {
     case "tmStart": { unlockAudio(); const t = tState(); DB.put("meta", { ...t, id: "timer", running: true, since: Date.now(), startedAt: t.startedAt || Date.now(), acc: t.acc || 0 }); render(); break; }
     case "tmPause": { const t = tState(); t.acc = tElapsed(t); t.running = false; DB.put("meta", { ...t, id: "timer" }); render(); break; }
     case "tmStop": { const t = tState(); const min = Math.round(tElapsed(t) / 60000); if (min >= 1) { saveSession(t, min); burst(innerWidth / 2, innerHeight / 2, 24); toast("已记录 " + fmtMin(min)); } else toast("不足 1 分钟，没有保存");
-      DB.put("meta", { id: "timer", mode: t.mode, subj: t.subj, running: false, acc: 0, todoId: t.todoId || "" }); document.body.classList.remove("zen"); render(); break; }
-    case "tmReset": { const t = tState(); DB.put("meta", { id: "timer", mode: t.mode, subj: t.subj, running: false, acc: 0 }); document.body.classList.remove("zen"); render(); break; }
+      DB.put("meta", idleTimerMeta(t)); document.body.classList.remove("zen"); render(); break; }
+    case "tmReset": { const t = tState(); DB.put("meta", idleTimerMeta(t, { todoId: "" })); document.body.classList.remove("zen"); render(); break; }
     case "zen": document.body.classList.toggle("zen"); render(); break;
     case "todoAdd": { const v = $("#todoText").value.trim(); if (!v) { toast("先写下要做的事"); return; } DB.put("todos", { title: v, subj: ($("#todoSubj") || {}).value || ui.qaSubj || "math", date: today(), done: false, pomos: 0 }); render(); const n = $("#todoText"); if (n) n.focus(); break; }
     case "todoDone": { const x = DB.get("todos", id); if (!x) break; if (!x.done && x.autoKind === "smart-review" && x.reviewId) { sheetSmartReviewTask(x); break; } x.done = !x.done; if (x.done) x.completedAt = Date.now(); else delete x.completedAt; if (x.done && x.kps && x.kps.length) { let n = 0; x.kps.forEach(k => { if (!(prog(k).status)) { setStatus(k, 1); n++; } }); if (n) setTimeout(() => toast(n + " 个知识点已标为学过"), 900); } if (x.done) { x.date = today(); buzz(); const r = el.getBoundingClientRect(); burst(r.left + r.width / 2, r.top + r.height / 2); } DB.put("todos", x); if (x.done && todayTodos().every(t => t.done)) setTimeout(() => { toast("今天的待办全部完成 🎉"); burst(innerWidth / 2, innerHeight / 3, 30); }, 300); render(); break; }
