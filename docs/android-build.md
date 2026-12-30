@@ -43,10 +43,10 @@ $BT/apksigner.bat sign \
   --ks ../数据隔离修复_2026-12-26/android-signing/kaoyan-desk.jks \
   --ks-key-alias kaoyan-desk \
   --ks-pass pass:kaoyan-desk-2026 --key-pass pass:kaoyan-desk-2026 \
-  --out ../下载提速_2026-12-30/Kaoyan-Desk-Android-arm64-v1.6.29.apk ../android-aligned.apk
+  --out ../平板布局修复_2026-12-30/Kaoyan-Desk-Android-arm64-v1.6.30.apk ../android-aligned.apk
 
 # 3) 生成自动更新清单 update.json 并把安装包放进 download/（随 Pages 一起发布）
-node scripts/update-feed.mjs --apk ../下载提速_2026-12-30/Kaoyan-Desk-Android-arm64-v1.6.29.apk --notes ../下载提速_2026-12-30/更新说明.txt
+node scripts/update-feed.mjs --apk ../平板布局修复_2026-12-30/Kaoyan-Desk-Android-arm64-v1.6.30.apk --notes ../平板布局修复_2026-12-30/更新说明.txt
 ```
 
 > Tauri CLI 内部会同时启动 Gradle 与本地 IPC 供 `rustBuild*` 调用；不要直接单独跑 `gradlew assemble*Release`，否则会报 `failed to connect to the Tauri CLI`。

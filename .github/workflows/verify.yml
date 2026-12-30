@@ -186,6 +186,9 @@ jobs:
       - name: Phase 6 CSP inline style tests
         env: { PLAYWRIGHT_CHANNEL: chrome }
         run: node tests/phase6-csp-inline-style.test.mjs
+      - name: Phase 6 tablet focus layout tests
+        env: { PLAYWRIGHT_CHANNEL: chrome }
+        run: node tests/phase6-tablet-focus-layout.test.mjs
   rust:
     runs-on: ubuntu-latest
     timeout-minutes: 30
