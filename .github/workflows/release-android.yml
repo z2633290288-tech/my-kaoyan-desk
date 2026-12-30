@@ -1,0 +1,101 @@
+name: Android release
+
+# 推送 vX.Y.Z 标签时自动创建 GitHub Release：
+#   资产：Kaoyan-Desk-Android-arm64-vX.Y.Z.apk、CHANGE_NOTES-vX.Y.Z.md、SHA256SUMS-Android.txt
+# 前置：package.json 的 version 与标签一致；download/kaoyan-desk-arm64-<ver>.apk 与
+#       docs/releases/v<ver>/CHANGE_NOTES-v<ver>.md 已提交到该标签指向的提交。
+on:
+  push:
+    tags:
+      - "v*"
+
+permissions:
+  contents: write
+
+concurrency:
+  group: kaoyan-android-release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+
+      - name: Resolve and verify release version
+        id: v
+        run: |
+          set -euo pipefail
+          V="${GITHUB_REF_NAME#v}"
+          if ! printf '%s' "$V" | grep -Eq '^[0-9]+\.[0-9]+\.[0-9]+$'; then
+            echo "::error::标签 $GITHUB_REF_NAME 不是 vX.Y.Z 形式"
+            exit 1
+          fi
+          PKG="$(sed -n 's/.*"version":[[:space:]]*"\([^"]*\)".*/\1/p' package.json | head -n1)"
+          if [ "$PKG" != "$V" ]; then
+            echo "::error::package.json 版本 $PKG 与标签 v$V 不一致"
+            exit 1
+          fi
+          APK="download/kaoyan-desk-arm64-$V.apk"
+          NOTES="docs/releases/v$V/CHANGE_NOTES-v$V.md"
+          if [ ! -s "$APK" ]; then echo "::error::缺少 $APK"; exit 1; fi
+          if [ ! -s "$NOTES" ]; then echo "::error::缺少 $NOTES"; exit 1; fi
+          echo "version=$V" >> "$GITHUB_OUTPUT"
+          echo "apk=$APK" >> "$GITHUB_OUTPUT"
+          echo "notes=$NOTES" >> "$GITHUB_OUTPUT"
+
+      - name: Build release assets
+        env:
+          V: ${{ steps.v.outputs.version }}
+          APK: ${{ steps.v.outputs.apk }}
+          NOTES: ${{ steps.v.outputs.notes }}
+        run: |
+          set -euo pipefail
+          mkdir -p dist
+          cp "$APK" "dist/Kaoyan-Desk-Android-arm64-v$V.apk"
+          cp "$NOTES" "dist/CHANGE_NOTES-v$V.md"
+          (cd dist && sha256sum "Kaoyan-Desk-Android-arm64-v$V.apk" > SHA256SUMS-Android.txt)
+          cat "dist/SHA256SUMS-Android.txt"
+          ls -la dist
+
+      - name: Refuse to overwrite an existing release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          V: ${{ steps.v.outputs.version }}
+        run: |
+          set -euo pipefail
+          if gh release view "v$V" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            echo "::error::发布 v$V 已存在，拒绝覆盖旧发布"
+            exit 1
+          fi
+
+      - name: Create GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          V: ${{ steps.v.outputs.version }}
+          NOTES: ${{ steps.v.outputs.notes }}
+        run: |
+          set -euo pipefail
+          TITLE="$(sed -n '1s/^# //p' "$NOTES")"
+          if [ -z "$TITLE" ]; then TITLE="V$V"; fi
+          gh release create "v$V" \
+            --repo "$GITHUB_REPOSITORY" \
+            --verify-tag \
+            --title "$TITLE" \
+            --notes-file "$NOTES" \
+            "dist/Kaoyan-Desk-Android-arm64-v$V.apk" \
+            "dist/CHANGE_NOTES-v$V.md" \
+            "dist/SHA256SUMS-Android.txt"
+
+      - name: Verify release assets
+        env:
+          GH_TOKEN: ${{ github.token }}
+          V: ${{ steps.v.outputs.version }}
+        run: |
+          set -euo pipefail
+          gh release view "v$V" --repo "$GITHUB_REPOSITORY" --json tagName,name,url,assets \
+            --jq '{tag: .tagName, name: .name, url: .url, assets: [.assets[] | {name: .name, size: .size}]}'
