@@ -31,8 +31,17 @@ const url = `http://127.0.0.1:${server.address().port}/index.html`;
 const FEED_NEW = {
   app: "kaoyan-desk", version: "9.9.9", releasedAt: "2027-01-15T10:00:00+08:00",
   notes: ["设置页新增「应用更新」，启动自动检查新版本", "安卓端一键下载并调起系统安装，校验 SHA-256", "网页版发现新版本时顶部提示，刷新即可用上新版"],
-  android: { url: "https://z2633290288-tech.github.io/my-kaoyan-desk/download/kaoyan-desk-arm64-9.9.9.apk", size: 10485760, sha256: "a".repeat(64) },
+  android: {
+    url: "https://gcore.jsdelivr.net/gh/z2633290288-tech/my-kaoyan-desk@main/download/kaoyan-desk-arm64-9.9.9.apk",
+    mirrors: [
+      "https://fastly.jsdelivr.net/gh/z2633290288-tech/my-kaoyan-desk@main/download/kaoyan-desk-arm64-9.9.9.apk",
+      "https://z2633290288-tech.github.io/my-kaoyan-desk/download/kaoyan-desk-arm64-9.9.9.apk",
+      "http://insecure.example.com/should-be-dropped.apk",
+    ],
+    size: 10485760, sha256: "a".repeat(64),
+  },
 };
+const FEED_URLS = [FEED_NEW.android.url, FEED_NEW.android.mirrors[0], FEED_NEW.android.mirrors[1]];
 const sha256 = "a".repeat(64);
 
 const browser = await launchBrowser();
@@ -75,6 +84,7 @@ async function openPage(contextOpts, feed, init) {
   assert.ok(st.bar.includes("当前 v" + appVer), st.bar);
   assert.equal(st.state.latest.version, "9.9.9");
   assert.equal(st.state.latest.android.sha256, sha256);
+  assert.deepEqual(st.state.latest.android.urls, FEED_URLS, "应合并 url + mirrors 为下载线路列表（过滤非 https、去重）");
   assert.equal(st.state.auto, true);
   assert.ok(st.feed.endsWith("/update.json"), "网页版应读取同目录 update.json: " + st.feed);
   assert.equal(st.avail.version, "9.9.9");
@@ -228,14 +238,16 @@ async function openPage(contextOpts, feed, init) {
         u.downloads.push(args || {});
         if (u.fail) throw "模拟断网";
         u.tick = 0;
-        return { state: "downloading", loaded: 0, total: 1000, error: "", canInstall: u.canInstall };
+        return { state: "downloading", loaded: 0, total: 10485760, speed: 0, error: "", source: "gcore.jsdelivr.net", canInstall: u.canInstall };
       }
       if (cmd === "plugin:updater|status") {
-        if (u.tick < 0) return { state: "idle", loaded: 0, total: 0, error: "", canInstall: u.canInstall };
+        if (u.tick < 0) return { state: "idle", loaded: 0, total: 0, speed: 0, error: "", canInstall: u.canInstall };
         u.tick++;
-        if (u.tick <= 2) return { state: "downloading", loaded: u.tick * 500, total: 1000, error: "", canInstall: u.canInstall };
+        if (u.tick === 1) return { state: "downloading", loaded: 1048576, total: 10485760, speed: 819200, error: "", source: "gcore.jsdelivr.net", canInstall: u.canInstall };
+        if (u.tick === 2) return { state: "downloading", loaded: 3145728, total: 10485760, speed: 1572864, error: "", source: "gcore.jsdelivr.net", canInstall: u.canInstall };
+        if (u.tick === 3) return { state: "downloading", loaded: 5242880, total: 10485760, speed: 2097152, error: "", source: "gcore.jsdelivr.net", canInstall: u.canInstall };
         u.statusAfterDone++;
-        return { state: "done", loaded: 1000, total: 1000, error: "", canInstall: u.canInstall };
+        return { state: "done", loaded: 10485760, total: 10485760, speed: 0, error: "", source: "gcore.jsdelivr.net", canInstall: u.canInstall };
       }
       if (cmd === "plugin:updater|install") {
         u.installs.push(args || {});
@@ -255,7 +267,7 @@ async function openPage(contextOpts, feed, init) {
   let s = await page.evaluate(() => ({ title: document.querySelector(".sheet h2").innerText, action: document.querySelector("#updAction").innerText.replace(/\n+/g, " "), btn: document.querySelector('#updAction [data-act="updateDownload"]')?.innerText, over: document.documentElement.scrollWidth - innerWidth }));
   assert.equal(s.title, "发现新版本 v9.9.9");
   assert.equal(s.btn, "下载并安装 v9.9.9");
-  assert.ok(s.action.includes("安卓安装版") === false && s.action.includes("覆盖安装"), s.action);
+  assert.ok(s.action.includes("自动在几条下载线路里挑选最快的下载") && s.action.includes("覆盖安装"), s.action);
   assert.ok(s.over <= 0);
 
   // 1) 下载失败 → 显示失败原因与重试按钮
@@ -271,9 +283,16 @@ async function openPage(contextOpts, feed, init) {
   // 2) 重试 → 调用 download（参数正确）→ 轮询到进度 → 下载完成自动 install → 需要权限
   await page.evaluate(() => { window.__upd.fail = false; window.__upd.tick = 0; });
   await page.locator('#updAction [data-act="updateDownload"]').click();
+  // 轮询进度：显示已下载/总量/百分比与实时速度
+  await page.waitForFunction(() => { const a = document.querySelector("#updAction"); return a && a.innerText.includes("2.0 MB/s"); }, null, { timeout: 5000 });
+  let prog = await page.evaluate(() => ({ txt: document.querySelector("#updAction").innerText.replace(/\n+/g, " "), rt: UPD.runtime() }));
+  assert.ok(prog.txt.includes("50%") && prog.txt.includes("正在下载 5.0 MB / 10.0 MB"), "进度文案应含已下载/总量/百分比: " + prog.txt);
+  assert.equal(prog.rt.phase, "downloading");
+  assert.equal(prog.rt.speed, 2097152);
   await page.waitForFunction(() => window.__upd.installs.length === 1, null, { timeout: 6000 });
   let dl = await page.evaluate(() => ({ args: window.__upd.downloads[1], installs: window.__upd.installs, rt: UPD.runtime(), action: document.querySelector("#updAction").innerText.replace(/\n+/g, " "), btn: document.querySelector('#updAction [data-act="updateInstall"]')?.innerText }));
   assert.equal(dl.args.url, FEED_NEW.android.url);
+  assert.deepEqual(dl.args.urls, FEED_URLS, "download 应把主线路 + mirrors 一起交给原生端测速");
   assert.equal(dl.args.version, "9.9.9");
   assert.equal(dl.args.sha256, sha256);
   assert.equal(dl.rt.phase, "need_permission");

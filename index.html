@@ -815,7 +815,7 @@ const MAX_IMPORT_CHARS = 256 * 1024 * 1024;
 const MAX_RECORD_CHARS = 1024 * 1024;
 const MAX_IMPORT_RECORDS = 50000;
 const MAX_IMPORT_PHOTOS = 5000;
-const APP_VERSION = "1.6.28";
+const APP_VERSION = "1.6.29";
 const DATA_SCHEMA_VERSION = 17;
 const SAFE_RECORD_ID = /^[^\u0000-\u001F\u007F\\<>"'&]{1,128}$/u;
 const FORBIDDEN_KEYS = new Set(["__proto__", "prototype", "constructor", "then"]);
@@ -7289,7 +7289,7 @@ const UPD = (() => {
   if (typeof st.auto !== "boolean") st.auto = true;
   if (!st.latest || typeof st.latest !== "object" || typeof st.latest.version !== "string") st.latest = null;
   let checking = false;
-  let rt = { phase: "idle", loaded: 0, total: 0, error: "" };
+  let rt = { phase: "idle", loaded: 0, total: 0, error: "", speed: 0, source: "" };
   let poll = null;
 
   const isNative = () => !!(window.__TAURI__ && window.__TAURI__.core && typeof window.__TAURI__.core.invoke === "function");
@@ -7314,7 +7314,13 @@ const UPD = (() => {
     const notes = Array.isArray(data.notes) ? data.notes.filter(x => typeof x === "string" && x.trim()).slice(0, 24).map(x => x.trim().slice(0, 400)) : [];
     const a = data.android && typeof data.android === "object" ? data.android : null;
     let android = null;
-    if (a && typeof a.url === "string" && /^https:\/\//i.test(a.url)) android = { url: a.url, size: Math.max(0, +a.size || 0), sha256: /^[0-9a-f]{64}$/i.test(String(a.sha256 || "")) ? String(a.sha256).toLowerCase() : "" };
+    if (a) {
+      const urls = [];
+      const push = u => { if (typeof u === "string" && u.slice(0, 8).toLowerCase() === "https://" && urls.indexOf(u) < 0 && urls.length < 8) urls.push(u); };
+      push(a.url);
+      if (Array.isArray(a.mirrors)) a.mirrors.forEach(push);
+      if (urls.length) android = { url: urls[0], urls, size: Math.max(0, +a.size || 0), sha256: /^[0-9a-f]{64}$/i.test(String(a.sha256 || "")) ? String(a.sha256).toLowerCase() : "" };
+    }
     return { version, releasedAt: typeof data.releasedAt === "string" ? data.releasedAt.slice(0, 40) : "", notes, android };
   }
   function available() { const l = st.latest; return l && cmpVer(l.version, APP_VERSION) > 0 ? l : null; }
@@ -7393,14 +7399,15 @@ const UPD = (() => {
     const p = rt.phase;
     if (p === "downloading") {
       const total = rt.total || a.size || 0; const pct = total ? Math.min(100, Math.round(rt.loaded / total * 100)) : 0;
+      const sp = (+rt.speed || 0) > 0 ? " · " + clean(sizeText(rt.speed)) + "/s" : "";
       return '<div class="upd-prog"><div class="bar"><i style="width:' + (total ? pct : 35) + "%;background:var(--b)" + (total ? "" : ";animation:upd-pulse 1.2s ease-in-out infinite") + '"></i></div>' +
-        '<div class="small muted">' + (total ? "正在下载 " + clean(sizeText(rt.loaded)) + " / " + clean(sizeText(total)) + " · " + pct + "%" : "正在下载 " + clean(sizeText(rt.loaded)) + "…") + "</div></div>";
+        '<div class="small muted">' + (total ? "正在下载 " + clean(sizeText(rt.loaded)) + " / " + clean(sizeText(total)) + " · " + pct + "%" + sp : "正在下载 " + clean(sizeText(rt.loaded)) + sp + "…") + "</div></div>";
     }
     if (p === "done") return '<div class="upd-note">安装包已下载完成。</div><button class="btn pri" data-act="updateInstall" style="width:100%">立即安装</button>';
     if (p === "need_permission") return '<div class="upd-note">系统需要允许本应用安装未知来源的应用。点下方按钮去系统设置打开开关，然后返回本页面，会自动继续安装。</div><button class="btn pri" data-act="updateInstall" style="width:100%">去设置允许安装</button>';
     if (p === "installing") return '<div class="upd-note">已调起系统安装程序：按提示点「安装」→「更新」即可覆盖安装。安装完成后重新打开应用，就是新版本了；学习记录保存在本机，不会丢失。</div><button class="btn" data-act="updateClose" style="width:100%">知道了</button>';
     if (p === "error") return '<div class="upd-note err">更新失败：' + clean(rt.error || "未知错误") + '</div><button class="btn pri" data-act="updateDownload" style="width:100%">重试下载</button>';
-    return '<p class="small muted" style="margin:0">下载完成后会调起系统安装，按提示覆盖安装即可；安装包约 ' + clean(sizeText(a.size) || "10 MB") + "，学习记录保留在本机。</p>" +
+    return '<p class="small muted" style="margin:0">会自动在几条下载线路里挑选最快的下载，完成后调起系统安装，按提示覆盖安装即可；安装包约 ' + clean(sizeText(a.size) || "10 MB") + "，学习记录保留在本机。</p>" +
       '<button class="btn pri" data-act="updateDownload" style="width:100%">下载并安装 v' + clean(info.version) + "</button>" +
       '<p class="small muted" style="margin:0;text-align:center">如果下载失败，可稍后重试；也可以把新安装包传到手机后手动安装。</p>';
   }
@@ -7437,7 +7444,7 @@ const UPD = (() => {
   }
   function applyStatus(r) {
     if (!r || typeof r !== "object") return;
-    if (r.state === "downloading") { setRt({ phase: "downloading", loaded: +r.loaded || 0, total: +r.total || 0, error: "" }); if (!poll) startPoll(); return; }
+    if (r.state === "downloading") { setRt({ phase: "downloading", loaded: +r.loaded || 0, total: +r.total || 0, error: "", speed: +r.speed || 0, source: String(r.source || "") }); if (!poll) startPoll(); return; }
     if (r.state === "done") {
       stopPoll();
       if (rt.phase === "installing") return;
@@ -7452,9 +7459,9 @@ const UPD = (() => {
   async function startDownload() {
     const info = available(); if (!info || !info.android || !isAndroid() || rt.phase === "downloading") return;
     stopPoll();
-    setRt({ phase: "downloading", loaded: 0, total: info.android.size || 0, error: "" });
+    setRt({ phase: "downloading", loaded: 0, total: info.android.size || 0, error: "", speed: 0, source: "" });
     try {
-      const r = await call("download", { url: info.android.url, version: info.version, sha256: info.android.sha256 || "" });
+      const r = await call("download", { url: info.android.url, urls: info.android.urls || [info.android.url], version: info.version, sha256: info.android.sha256 || "" });
       applyStatus(r);
       if (r && r.state === "downloading") startPoll();
     } catch (e) { stopPoll(); setRt({ phase: "error", error: "无法开始下载：" + errText(e) }); }
