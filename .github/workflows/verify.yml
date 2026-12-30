@@ -165,6 +165,9 @@ jobs:
       - name: Phase 6 form control tests
         env: { PLAYWRIGHT_CHANNEL: chrome }
         run: node tests/phase6-form-controls.test.mjs
+      - name: Phase 6 focus custom duration tests
+        env: { PLAYWRIGHT_CHANNEL: chrome }
+        run: node tests/phase6-focus-custom.test.mjs
   rust:
     runs-on: ubuntu-latest
     timeout-minutes: 30
