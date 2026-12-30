@@ -195,7 +195,7 @@ body.zen main.focusmode{min-height:100dvh}
 .seg{display:inline-flex;flex-wrap:wrap;gap:3px;padding:4px;background:var(--bs);border-radius:12px}
 .seg button{border:0;background:none;padding:6px 14px;border-radius:9px;color:var(--muted);font-weight:650;font-size:.86rem}
 .seg button.on{background:#fff;color:var(--b);box-shadow:0 1px 3px rgba(0,0,0,.08)}
-input[type=text],input[type=number],input[type=date],input[type=search],select,textarea{width:100%;border:1px solid var(--line);background:#fff;border-radius:12px;padding:10px 13px;min-width:0;color:var(--fg)}
+input:not([type]),input[type=text],input[type=number],input[type=date],input[type=time],input[type=search],input[type=password],input[type=email],input[type=url],input[type=tel],select,textarea{width:100%;border:1px solid var(--line);background:#fff;border-radius:12px;padding:10px 13px;min-width:0;color:var(--fg);line-height:1.4}
 input::placeholder,textarea::placeholder{color:var(--faint)}
 textarea{resize:vertical;min-height:72px}
 label.f{display:flex;flex-direction:column;gap:5px;font-size:.84rem;color:var(--muted);min-width:0}
@@ -600,7 +600,21 @@ main.focusmode .btn{box-shadow:2px 2px 0 rgba(0,0,0,.35)}
 .chips button:active{transform:translate(1.5px,1.5px);box-shadow:none}
 .seg{background:#fff;border:1.5px solid var(--ink);box-shadow:2px 2px 0 var(--ink)}
 .seg button.on{background:var(--b);color:#fff;box-shadow:none}
-input[type=text],input[type=number],input[type=date],input[type=search],select,textarea{border:1.5px solid var(--ink);border-radius:10px;background:#fffdf8}
+input:not([type]),input[type=text],input[type=number],input[type=date],input[type=time],input[type=search],input[type=password],input[type=email],input[type=url],input[type=tel],select,textarea{border:1.5px solid var(--ink);border-radius:10px;background:#fffdf8;min-height:44px}
+textarea{min-height:72px}
+input:disabled,select:disabled,textarea:disabled{background:var(--bs);color:var(--muted);-webkit-text-fill-color:var(--muted);opacity:1;cursor:not-allowed}
+input[readonly]:not([disabled]){background:var(--bs)}
+input[type=checkbox]{appearance:none;-webkit-appearance:none;width:18px;height:18px;min-height:0;flex:none;margin:0;padding:0;border:1.5px solid var(--ink);border-radius:5px;background:#fffdf8 no-repeat center/12px 12px;box-shadow:1px 1px 0 var(--ink);cursor:pointer;vertical-align:middle;transition:transform .1s,background .15s}
+input[type=checkbox]:checked{background-color:var(--b);background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23fff' stroke-width='3.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 12l5 5 9-10'/%3E%3C/svg%3E")}
+input[type=checkbox]:active{transform:translate(1px,1px);box-shadow:none}
+input[type=checkbox]:focus-visible{outline:2px solid var(--b);outline-offset:2px}
+input[type=checkbox]:disabled{opacity:.5;cursor:not-allowed}
+html.dark input:not([type]),html.dark input[type=text],html.dark input[type=number],html.dark input[type=date],html.dark input[type=time],html.dark input[type=search],html.dark input[type=password],html.dark input[type=email],html.dark input[type=url],html.dark input[type=tel],html.dark select,html.dark textarea{background:#2a2c3a;color:var(--fg)}
+html.dark input[type=checkbox]{background-color:#2a2c3a}
+html.dark input[type=checkbox]:checked{background-color:var(--b)}
+html.dark input:disabled,html.dark select:disabled,html.dark textarea:disabled{background:var(--bs);color:var(--muted);-webkit-text-fill-color:var(--muted)}
+html.dark input[readonly]:not([disabled]){background:var(--bs)}
+.q-list{display:flex;flex-direction:column;gap:12px;margin-top:12px}
 th{background:#fff3c4;color:var(--ink)}
 .chk{border-color:var(--ink)}
 .play{border:1.5px solid var(--ink)}
@@ -683,7 +697,7 @@ th{background:#fff3c4;color:var(--ink)}
 .wp-row.bad{border-color:var(--st2);background:#fff6f5}
 .wp-s{border:1.5px solid currentColor;background:#fff;border-radius:999px;padding:3px 10px;font-weight:700;font-size:.8rem;white-space:nowrap}
 .wp-row.bad .wp-s{color:var(--st2);border-style:dashed}
-.wp-t{border:0;border-bottom:1px dashed rgba(42,36,48,.3);border-radius:0;padding:4px 2px;font-size:.9rem;background:transparent;min-width:0}
+input.wp-t{border:0;border-bottom:1px dashed rgba(42,36,48,.3);border-radius:0;padding:4px 2px;font-size:.9rem;background:transparent;min-width:0;width:100%;min-height:36px;box-shadow:none}
 .wp-d{grid-column:1 / -1}.tagd{display:inline-block;background:#efe7f5;color:var(--b);border-radius:6px;padding:0 6px;margin-right:6px;font-weight:700}
 .wp-x{border:0;background:none;font-size:1.2rem;color:var(--muted);padding:0 4px}
 @media (max-width:1100px){.wk-days{grid-template-columns:repeat(2,minmax(0,1fr))}}
@@ -726,7 +740,7 @@ const MAX_IMPORT_CHARS = 256 * 1024 * 1024;
 const MAX_RECORD_CHARS = 1024 * 1024;
 const MAX_IMPORT_RECORDS = 50000;
 const MAX_IMPORT_PHOTOS = 5000;
-const APP_VERSION = "1.6.18";
+const APP_VERSION = "1.6.19";
 const DATA_SCHEMA_VERSION = 17;
 const SAFE_RECORD_ID = /^[^\u0000-\u001F\u007F\\<>"'&]{1,128}$/u;
 const FORBIDDEN_KEYS = new Set(["__proto__", "prototype", "constructor", "then"]);
@@ -3489,7 +3503,7 @@ function qBankListView() {
   const typeOpts = '<option value="all">全部题型</option>' + QTYPES.map(([k, n]) => '<option value="' + k + '"' + (f.type === k ? " selected" : "") + ">" + n + "</option>").join("");
   return '<div class="card"><div class="card-head"><h2>题目列表</h2><button class="btn pri sm" data-act="qAdd">添加题目</button></div>' +
     '<div class="row small" style="gap:10px;flex-wrap:wrap"><span>总题数 <b class="num">' + c.total + '</b></span><span>收藏 <b class="num">' + c.favorite + '</b></span><span>错题 <b class="num">' + c.wrong + '</b></span>' + SK.map(s => '<span>' + SUBJ[s].name + ' <b class="num">' + c.counts[s] + "</b></span>").join("") + "</div>" +
-    '<div class="grid g2" style="gap:8px;margin-top:10px"><label class="f"><span>搜索题目</span><input id="qSearch" value="' + esc(f.query) + '" placeholder="题干、章节、知识点、来源"></label>' +
+    '<div class="grid g2" style="gap:8px;margin-top:10px"><label class="f" style="grid-column:1/-1"><span>搜索题目</span><input id="qSearch" value="' + esc(f.query) + '" placeholder="题干、章节、知识点、来源"></label>' +
     '<label class="f"><span>科目</span><select id="qFilterSubj">' + subjOpts + '</select></label>' +
     '<label class="f"><span>章节</span><select id="qFilterChapter">' + chapterOpts + '</select></label>' +
     '<label class="f"><span>难度</span><select id="qFilterDifficulty">' + diffOpts + '</select></label>' +
@@ -4144,7 +4158,7 @@ function qWrongView() {
 function qFavoritesView() {
   const query = (ui.qfavoriteQuery || "").trim().toLowerCase();
   const list = allQuestions().filter(q => q.favorite && (!query || [q.stem, q.chapter, q.kp, q.source].join(" ").toLowerCase().includes(query)));
-  return '<div class="card"><div class="card-head"><h2>收藏题目</h2><button class="btn pri sm" data-act="qFavoritePracticeAll">练习全部收藏</button></div><label class="f"><span>搜索收藏</span><input id="qFavSearch" value="' + esc(ui.qfavoriteQuery) + '" placeholder="题干、章节、知识点"></label>' + (list.length ? list.map(q => qCardHTML(q)).join("") : '<div class="card empty">还没有收藏题目。在题库中点击「收藏」即可加入这里。</div>') + "</div>";
+  return '<div class="card"><div class="card-head"><h2>收藏题目</h2><button class="btn pri sm" data-act="qFavoritePracticeAll">练习全部收藏</button></div><label class="f"><span>搜索收藏</span><input id="qFavSearch" value="' + esc(ui.qfavoriteQuery) + '" placeholder="题干、章节、知识点"></label><div class="q-list">' + (list.length ? list.map(q => qCardHTML(q)).join("") : '<div class="card empty">还没有收藏题目。在题库中点击「收藏」即可加入这里。</div>') + "</div></div>";
 }
 function qStatsView() {
   const st = quizStats(); const sessions = quizSessions();
@@ -5460,7 +5474,7 @@ function goalCardHTML() {
   const items = goalItems(); const summary = goalSummary();
   return '<div class="card"><div class="card-head"><h2>阶段目标</h2><span class="small muted">完成率 ' + summary.rate + "%</span></div>" +
     (items.length ? '<div class="list">' + items.map(g => '<div class="li"><button class="chk' + (g.done ? " on" : "") + '" data-act="goalDone" data-id="' + esc(g.id) + '" aria-label="完成">' + (g.done ? '<svg viewBox="0 0 24 24" width="14" fill="none" stroke="#fff" stroke-width="3">' + ICONS.check + "</svg>" : "") + '</button><div class="grow"><div class="t">' + esc(g.title) + '</div><div class="small muted">' + esc(g.date || "无截止日期") + (g.note ? " · " + esc(g.note) : "") + '</div></div><button class="btn sm" data-act="goalDel" data-id="' + esc(g.id) + '">删除</button></div>').join("") + "</div>" : '<div class="empty">还没有阶段目标。可以先加一个两周内能完成的小目标。</div>') +
-    '<div class="row" style="margin-top:10px"><input id="goalTitle" placeholder="例如 高数基础过完"><input id="goalDate" type="date" value="' + addDays(today(), 14) + '" style="max-width:150px"><button class="btn pri" data-act="goalAdd">添加目标</button></div>' +
+    '<div class="row" style="margin-top:10px"><input id="goalTitle" placeholder="例如 高数基础过完" style="flex:1 1 200px"><input id="goalDate" type="date" value="' + addDays(today(), 14) + '" style="max-width:150px"><button class="btn pri" data-act="goalAdd">添加目标</button></div>' +
     '<p class="small muted" style="margin:8px 0 0">完成率按已完成 / 全部阶段目标统计；阶段目标只保存在本机记录和备份中。</p></div>';
 }
 function vSchool() {
@@ -6001,7 +6015,7 @@ function syncCardHTML() {
     '<label class="f"><span>密码（仅本次打开有效，关闭后需重新输入）</span><input id="syPass" type="password" autocomplete="off" value="" placeholder="不保存在本机"></label></div>' +
     '<label class="f"><span>加密口令（可选，仅本次打开有效；每台设备要填一样的，忘了就读不回来）</span><input id="sySecret" type="password" autocomplete="off" value="" placeholder="不填就不加密，不保存在本机"></label>' +
     '<details open><summary class="small muted" style="cursor:pointer">自己的云环境（上海地域）</summary><div class="grid g2" style="gap:10px;margin-top:8px"><label class="f"><span>环境 ID</span><input id="syEnv" placeholder="填写自己的 CloudBase 环境 ID" autocapitalize="off" value="' + esc(c.env || "") + '"></label><label class="f"><span>Publishable Key（登录提示要 Key 时才填）</span><input id="syKey" autocapitalize="off" value="' + esc(c.key || "") + '"></label></div></details>' +
-    '<label class="row small" style="gap:8px;align-items:center"><input type="checkbox" id="syAuto"' + (c.auto === true ? " checked" : "") + '> 自动同步（打开、切回来、改动后自动进行）</label>' +
+    '<label class="row small" style="gap:8px;align-items:center"><input type="checkbox" id="syAuto"' + (c.auto === true ? " checked" : "") + '> 自动同步到云端（打开、切回来、改动后自动进行）</label>' +
     '<div class="row"><button class="btn pri" data-act="syncSave">保存并同步</button><button class="btn" data-act="syncNow">立即同步</button>' + (c.user ? '<button class="btn danger" data-act="syncOff">退出同步</button>' : "") + '</div>' +
     '<div class="small" id="syncStatus">' + SYNC.statusHTML() + '</div>' +
     (SYNC.conflicts().length ? '<div class="row"><button class="btn sm" data-act="syncConflicts">查看冲突记录（' + SYNC.conflicts().length + '）</button></div>' : "") +

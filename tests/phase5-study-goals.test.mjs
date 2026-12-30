@@ -60,7 +60,8 @@ assert.match(await page.locator("#main").textContent(), /连续达成天数/);
 assert.equal(await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth + 2), false);
 
 const zeroAndStreak = await page.evaluate(async () => {
-  const dates = ["2026-12-31", "2027-01-01", "2027-01-03"];
+  // 使用固定的远景日期，避免与上面按今天/昨天写入的数据连成更长的连续天数
+  const dates = ["2024-03-01", "2024-03-02", "2024-03-04"];
   for (const d of dates) {
     DB.put("sessions", { id: "z-s-" + d, subj: "math", date: d, minutes: 20, from: "09:00", note: "", createdAt: 1, updatedAt: 1 });
     DB.put("quiz", { id: "z-q-" + d, submitted: true, submittedAt: new Date(d + "T12:00:00").getTime(), results: { a: { correct: true, subj: "math", chapter: "" } }, createdAt: 1, updatedAt: 1 });
@@ -68,15 +69,15 @@ const zeroAndStreak = await page.evaluate(async () => {
   }
   DB.put("studyGoals", { id: "goalCfg", dailyMinutes: 10, weeklyMinutes: 0, subjectMinutes: { math: 0, eng: 0, pol: 0, cs: 0 }, dailyQuestions: 1, dailyCards: 1, createdAt: 1, updatedAt: 1 });
   await DB.flush();
-  const crossYear = studyGoalStats("2027-01-01");
-  const dayNotDone = studyGoalStats("2027-01-02");
-  const gapDay = studyGoalStats("2027-01-03");
+  const crossYear = studyGoalStats("2024-03-02");
+  const dayNotDone = studyGoalStats("2024-03-03");
+  const gapDay = studyGoalStats("2024-03-04");
   DB.put("studyGoals", { id: "goalCfg", dailyMinutes: 0, weeklyMinutes: 0, subjectMinutes: { math: 0, eng: 0, pol: 0, cs: 0 }, dailyQuestions: 1, dailyCards: 0, createdAt: 1, updatedAt: 1 });
   await DB.flush();
-  const partial = studyGoalStats("2027-01-03");
+  const partial = studyGoalStats("2024-03-04");
   DB.put("studyGoals", { id: "goalCfg", dailyMinutes: 0, weeklyMinutes: 0, subjectMinutes: { math: 0, eng: 0, pol: 0, cs: 0 }, dailyQuestions: 0, dailyCards: 0, createdAt: 1, updatedAt: 1 });
   await DB.flush();
-  const allZero = studyGoalStats("2027-01-03");
+  const allZero = studyGoalStats("2024-03-04");
   return { crossYear: crossYear.streak, dayNotDone: dayNotDone.streak, gapDay: gapDay.streak, partial: { overall: partial.overall, streak: partial.streak, minuteRate: partial.dailyMinuteRate, cardRate: partial.cRate }, allZero: { overall: allZero.overall, streak: allZero.streak, minuteRate: allZero.dailyMinuteRate, weeklyRate: allZero.weeklyRate, subjectMath: allZero.subjectRates.math } };
 });
 assert.equal(zeroAndStreak.crossYear, 2);
