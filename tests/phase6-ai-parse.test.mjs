@@ -136,6 +136,10 @@ assert.ok(mg.some(x => x.kind === "task" && x.title === "1.1 映射与函数"), 
 const aiBlocks = mg.filter(x => x.kind === "block" && !x.def);
 assert.equal(aiBlocks.length, 1, "相同 block 应合并为一条");
 assert.deepEqual(aiBlocks[0].days, [3, 4], "合并 block 的 days 应为并集");
+// 星期约定：0=周一…3=周四，days [3] 应落到本周周四
+const thu = await page.evaluate(() => { const it = ui.wpd.items.find(x => x.kind === "task" && x.title === "1.1 映射与函数"); return { dates: expandItem(it, ui.wpd).map(r => r.date), expect: addDays(weekStart(), 3) }; });
+assert.deepEqual(thu.dates, [thu.expect], "days [3] 应映射到本周周四");
+assert.equal(new Date(thu.dates[0] + "T00:00:00").getDay(), 4, "映射日期应为周四");
 assert.equal(await page.evaluate(() => window.__aiCalls.length), 3, "识别应再调一次 AI");
 await page.locator('#sheet [data-act="close"]').first().click();
 await page.waitForTimeout(150);
