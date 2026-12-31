@@ -1,21 +1,21 @@
 {
   "app": "kaoyan-desk",
-  "version": "1.6.37",
-  "releasedAt": "2026-12-31T09:45:11.871Z",
+  "version": "1.6.38",
+  "releasedAt": "2026-12-31T10:40:30.723Z",
   "notes": [
-    "修复 AI 识别两类坏结果：整章块每天重复（每天挂同一章全部知识点）、教材小节级内容被聚合成整章",
-    "提示词收紧：小节内容逐条成任务并保留小节号；相同任务跨多天只输出一条用 days 表达；按天递进的资料用一个 units",
-    "代码安全网：识别结果自动合并重复条目（days 取并集），不再依赖 AI 听话",
-    "之前识别乱掉的一周：更新后重新导入一次（勾选「替换这周之前导入、还没做的」）即可整体换干净"
+    "修复 AI 识别结果整体错一天的问题：提示词的星期编码（0=周日）与导入流程约定（0=周一）不一致，已对齐",
+    "识别提示词带上今天日期与星期，文本里的「今天 / 明天」能正确换算",
+    "units 规则收紧：只有序号递进的资料（第 1 课→第 2 课…）用一条递进任务，「每天 1 篇」这类固定任务用多天任务表达",
+    "之前导入错位的那周：更新后用同样的文本重新导入一次（勾选「替换这周之前导入、还没做的」）即可摆正"
   ],
   "android": {
-    "url": "https://gcore.jsdelivr.net/gh/z2633290288-tech/my-kaoyan-desk@main/download/kaoyan-desk-arm64-1.6.37.apk",
+    "url": "https://gcore.jsdelivr.net/gh/z2633290288-tech/my-kaoyan-desk@main/download/kaoyan-desk-arm64-1.6.38.apk",
     "mirrors": [
-      "https://fastly.jsdelivr.net/gh/z2633290288-tech/my-kaoyan-desk@main/download/kaoyan-desk-arm64-1.6.37.apk",
-      "https://cdn.jsdelivr.net/gh/z2633290288-tech/my-kaoyan-desk@main/download/kaoyan-desk-arm64-1.6.37.apk",
-      "https://z2633290288-tech.github.io/my-kaoyan-desk/download/kaoyan-desk-arm64-1.6.37.apk"
+      "https://fastly.jsdelivr.net/gh/z2633290288-tech/my-kaoyan-desk@main/download/kaoyan-desk-arm64-1.6.38.apk",
+      "https://cdn.jsdelivr.net/gh/z2633290288-tech/my-kaoyan-desk@main/download/kaoyan-desk-arm64-1.6.38.apk",
+      "https://z2633290288-tech.github.io/my-kaoyan-desk/download/kaoyan-desk-arm64-1.6.38.apk"
     ],
     "size": 9755222,
-    "sha256": "5598d6c0599a8b3279d5f737491126c1b21eb97342bf333c2dad870f65717bcf"
+    "sha256": "16e435afbb36e5bef0804e608b959940963f296b566e8b720335bd4c3f82ff66"
   }
 }

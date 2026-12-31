@@ -898,7 +898,7 @@ const MAX_IMPORT_CHARS = 256 * 1024 * 1024;
 const MAX_RECORD_CHARS = 1024 * 1024;
 const MAX_IMPORT_RECORDS = 50000;
 const MAX_IMPORT_PHOTOS = 5000;
-const APP_VERSION = "1.6.37";
+const APP_VERSION = "1.6.38";
 const DATA_SCHEMA_VERSION = 17;
 const SAFE_RECORD_ID = /^[^\u0000-\u001F\u007F\\<>"'&]{1,128}$/u;
 const FORBIDDEN_KEYS = new Set(["__proto__", "prototype", "constructor", "then"]);
@@ -5594,12 +5594,14 @@ async function aiParsePlan(text, d) {
   const subjList = SK.map(k => SUBJ[k].name + "=" + k).join("、");
   const kbList = SK.map(k => k + " 章节名: " + (KB[k] || []).map(c => c.name).join("、")).join("\n");
   const sys = "你是备考规划解析器，只输出一个 JSON 对象，不要解释，不要 markdown 代码块。";
-  const prompt = "把用户粘贴的备考规划解析成 JSON。\n" +
+  const wdCn = "日一二三四五六"[new Date(today() + "T00:00:00").getDay()];
+  const prompt = "把用户粘贴的备考规划解析成 JSON。" +
+    "今天是 " + today() + "（周" + wdCn + "），文本里说「今天 / 明天」时按这个换算。\n" +
     "可用科目（subj 字段只能取这些键值）：" + subjList + "。\n" +
     "各科知识库章节名（仅当文本明确说学完某章/某知识点群时，block 的 chapters 才照抄这些名字）：\n" + kbList + "\n" +
     '输出格式：{"span":1到4的整数,"items":[...]}。span=文本说几周内完成（取整数周，没写就 ' + (+d.span || 1) + "）。\n" +
-    "items 每个元素四选一（days 用 0-6，0=周日，1=周一…6=周六；文本没写周几就给 []）：\n" +
-    '1) {"kind":"units","subj":"科目","pre":"课程或资料名前缀","unit":"讲","from":1,"to":4,"days":[周几]} — 同一份资料按天连续推进（每天 1 课 / 1 讲 / 1 篇，序号递增）时，必须只用一个 item：from 是起始序号，to 是结束序号，days 按天排列；【禁止】每天重复输出一个相同的 item。\n' +
+    "items 每个元素四选一。days 用 0-6：0=周一，1=周二，2=周三，3=周四，4=周五，5=周六，6=周日（与从周一开始的一周对应；文本写「周四」就把 days 填 3）；文本没写周几就给 []。\n" +
+    '1) {"kind":"units","subj":"科目","pre":"课程或资料名前缀","unit":"讲","from":1,"to":4,"days":[周几]} — 仅当同一份资料按序号递进（第 1 课→第 2 课→第 3 课…）时用一个 item，from 是起始序号、to 是结束序号、days 按天排列，禁止每天重复输出相同的 item。「每天 1 篇 / 每天背单词」这类没有序号递进的每日任务【不要】用 units，改用 task 并把 days 填满所有天。\n' +
     '2) {"kind":"block","subj":"科目","chapters":["章节名"],"days":[周几]} — 仅当文本明确说「学完某章 / 某几个知识点」这种粗粒度表述时使用；chapters 从上面章节名里挑最接近的。\n' +
     '3) {"kind":"task","subj":"科目","title":"任务名","days":[周几]} — 具体任务。文本按教材小节细排（如 1.1、1.2、3.2 这种小节号）时，【必须】每个小节单独一个 task，title 保留小节号和名称（如「1.1 映射与函数」），【禁止】聚合成整章 block。\n' +
     '4) {"kind":"skip","subj":"科目","title":"这段时间先不排"} — 文本说某科先放一放/暂停/不学。\n' +
