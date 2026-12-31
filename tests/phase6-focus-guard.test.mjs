@@ -61,6 +61,9 @@ await page.evaluate(() => {
 });
 await page.evaluate(() => render());
 await page.waitForTimeout(250);
+const setTxt2 = await page.locator("#main").textContent();
+assert.ok(setTxt2.includes("后台弹出界面"), "安装版卡内应有小米系手动路径说明");
+assert.ok(setTxt2.includes("应用管理"), "安装版卡内应提示应用管理兜底路径");
 await page.check("#guardDnd");
 await page.waitForTimeout(300);
 await page.check("#guardBlock");

@@ -1,7 +1,7 @@
 {
   "app": "kaoyan-desk",
-  "version": "1.6.39",
-  "releasedAt": "2026-12-31T11:16:30.987Z",
+  "version": "1.6.40",
+  "releasedAt": "2026-12-31T11:45:44.901Z",
   "notes": [
     "新增专注守护：点击专注开始后自动开启系统勿扰（静音其他 App 通知），结束/暂停/进入休息自动恢复",
     "专注期间切到其他 App 会被自动拉回（需授权「显示在其他应用上层」）；设置里可配置全局白名单放行指定 App",
@@ -9,13 +9,13 @@
     "首次开启两个开关时系统会分别引导授权「勿扰」与「显示在其他应用上层」，允许一次即可"
   ],
   "android": {
-    "url": "https://gcore.jsdelivr.net/gh/z2633290288-tech/my-kaoyan-desk@main/download/kaoyan-desk-arm64-1.6.39.apk",
+    "url": "https://gcore.jsdelivr.net/gh/z2633290288-tech/my-kaoyan-desk@main/download/kaoyan-desk-arm64-1.6.40.apk",
     "mirrors": [
-      "https://fastly.jsdelivr.net/gh/z2633290288-tech/my-kaoyan-desk@main/download/kaoyan-desk-arm64-1.6.39.apk",
-      "https://cdn.jsdelivr.net/gh/z2633290288-tech/my-kaoyan-desk@main/download/kaoyan-desk-arm64-1.6.39.apk",
-      "https://z2633290288-tech.github.io/my-kaoyan-desk/download/kaoyan-desk-arm64-1.6.39.apk"
+      "https://fastly.jsdelivr.net/gh/z2633290288-tech/my-kaoyan-desk@main/download/kaoyan-desk-arm64-1.6.40.apk",
+      "https://cdn.jsdelivr.net/gh/z2633290288-tech/my-kaoyan-desk@main/download/kaoyan-desk-arm64-1.6.40.apk",
+      "https://z2633290288-tech.github.io/my-kaoyan-desk/download/kaoyan-desk-arm64-1.6.40.apk"
     ],
     "size": 9767510,
-    "sha256": "8156c9047bfae1a3e267145581c3b5401b9096f7df71c0cdaff99b08f026e267"
+    "sha256": "8b18032e8e1edeb5aa5c9735273c95a05ec0c4173fce0d1af82464470d2149ce"
   }
 }
