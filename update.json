@@ -1,19 +1,19 @@
 {
   "app": "kaoyan-desk",
-  "version": "1.6.34",
-  "releasedAt": "2026-12-31T06:48:00.126Z",
+  "version": "1.6.35",
+  "releasedAt": "2026-12-31T07:50:03.637Z",
   "notes": [
-    "沉浸模式（番茄钟/休息全屏）在手机竖屏上内容改为整屏垂直居中：不再贴顶、底部不再空一大块",
-    "沉浸下去掉了为底部导航预留的空白内边距，平板沉浸的底部空隙也一并消除；退出沉浸恢复原布局"
+    "规划页「2028 总规划」整体换成《目标 425 分 备考作战表（新教材版）》：电子章节按新教材重排（第 1–11 章模拟、第 12–17 章数字），新增逐题失分账、阶段检查点、三条纪律三张卡片，三阶段补硬指标，词汇口径改为《3000→4000 词汇计划》",
+    "写入行为不变：仍是 9 条每周计划 + 7 个阶段目标 + 学习目标 + 考试日期 2028-03-25 + 四科目标 80/80/85/180；已写入过的旧条目重新同步时按新内容更新"
   ],
   "android": {
-    "url": "https://gcore.jsdelivr.net/gh/z2633290288-tech/my-kaoyan-desk@main/download/kaoyan-desk-arm64-1.6.34.apk",
+    "url": "https://gcore.jsdelivr.net/gh/z2633290288-tech/my-kaoyan-desk@main/download/kaoyan-desk-arm64-1.6.35.apk",
     "mirrors": [
-      "https://fastly.jsdelivr.net/gh/z2633290288-tech/my-kaoyan-desk@main/download/kaoyan-desk-arm64-1.6.34.apk",
-      "https://cdn.jsdelivr.net/gh/z2633290288-tech/my-kaoyan-desk@main/download/kaoyan-desk-arm64-1.6.34.apk",
-      "https://z2633290288-tech.github.io/my-kaoyan-desk/download/kaoyan-desk-arm64-1.6.34.apk"
+      "https://fastly.jsdelivr.net/gh/z2633290288-tech/my-kaoyan-desk@main/download/kaoyan-desk-arm64-1.6.35.apk",
+      "https://cdn.jsdelivr.net/gh/z2633290288-tech/my-kaoyan-desk@main/download/kaoyan-desk-arm64-1.6.35.apk",
+      "https://z2633290288-tech.github.io/my-kaoyan-desk/download/kaoyan-desk-arm64-1.6.35.apk"
     ],
     "size": 8034902,
-    "sha256": "60fe085e34247a492d1851a4a2ad63b26efa5bfe7179d1a54802e5863b957525"
+    "sha256": "89b368929f293236d83b7907daa424d957e9f9702a8a7a95981645f5a45f8c05"
   }
 }
