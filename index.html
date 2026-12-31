@@ -800,6 +800,13 @@ body.zen .update-bar{display:none}
 .upd-prog{display:grid;gap:6px}
 /* v1.6.31 屏幕时间：App 前台运行时间 */
 .usage-card{padding-bottom:18px}
+.usage-days{display:flex;gap:4px;overflow-x:auto;margin:0 0 10px;padding:1px 1px 3px;scrollbar-width:none;-webkit-overflow-scrolling:touch}
+.usage-days::-webkit-scrollbar{display:none}
+.usage-day{flex:1 0 34px;min-width:34px;display:flex;flex-direction:column;align-items:center;gap:1px;padding:6px 1px;border-radius:11px;border:1px solid var(--line);background:var(--card);color:var(--muted);font:inherit;line-height:1.2;cursor:pointer;white-space:nowrap}
+.usage-day b{font-size:.76rem;font-weight:800;color:inherit}
+.usage-day span{font-size:.62rem;font-variant-numeric:tabular-nums;letter-spacing:-.02em}
+.usage-day.on{background:var(--b);border-color:var(--b);color:#fff}
+.usage-day.on span{opacity:.85}
 .usage-top{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-bottom:8px}
 .usage-title{display:flex;align-items:baseline;gap:8px;flex-wrap:wrap;font-weight:700;color:var(--b)}
 .usage-title b{font-size:1.14rem;color:var(--ink)}
@@ -865,7 +872,7 @@ const MAX_IMPORT_CHARS = 256 * 1024 * 1024;
 const MAX_RECORD_CHARS = 1024 * 1024;
 const MAX_IMPORT_RECORDS = 50000;
 const MAX_IMPORT_PHOTOS = 5000;
-const APP_VERSION = "1.6.32";
+const APP_VERSION = "1.6.33";
 const DATA_SCHEMA_VERSION = 17;
 const SAFE_RECORD_ID = /^[^\u0000-\u001F\u007F\\<>"'&]{1,128}$/u;
 const FORBIDDEN_KEYS = new Set(["__proto__", "prototype", "constructor", "then"]);
@@ -4949,8 +4956,10 @@ function subjDonut() {
   return '<div class="donut-wrap"><svg viewBox="0 0 150 150" role="img" aria-label="最近 30 天各科时长占比">' + arcs + '<text x="75" y="80" text-anchor="middle" style="fill:var(--fg);font-size:18px;font-weight:700">' + (tot/60).toFixed(0) + 'h</text></svg><div class="list" style="flex:1;min-width:160px">' + SK.map(s => '<div class="li">' + sdot(s) + '<div class="grow">' + SUBJ[s].name + '</div><span class="num">' + ((m[s]||0)/60).toFixed(1) + 'h</span><span class="muted num small" style="width:3em;text-align:right">' + Math.round((m[s]||0)/tot*100) + "%</span></div>").join("") + "</div></div>";
 }
 function vStats() {
+  setTimeout(() => { try { USAGE.ensure(); } catch (e) {} }, 0);
   return '<div class="page-head"><div><div class="eyebrow">Statistics</div><h1>专注统计</h1><p>每一次计时都会记在这里。</p></div><button class="btn pri" data-act="go" data-v="focus">开始专注</button></div>' + kpis() +
-    '<div class="grid g2">' + taskStatsCard() + '<div class="card"><div class="card-head"><h2>近 6 个月趋势</h2><span class="small muted">实际与计划</span></div>' + monthTrend() + "</div></div>" + analysisHTML() + yearHeat() +
+    '<div class="grid g2">' + taskStatsCard() + '<div class="card"><div class="card-head"><h2>近 6 个月趋势</h2><span class="small muted">实际与计划</span></div>' + monthTrend() + "</div></div>" +
+    '<div class="usage-sec">' + usageCardHTML(true) + '<p class="small muted usage-foot">' + USAGE_NOTE + "</p></div>" + analysisHTML() + yearHeat() +
     '<div class="grid g2"><div class="card"><div class="card-head"><h2>专注日历</h2></div>' + calendar(true) + '</div><div class="card"><div class="card-head"><h2>最近 7 天</h2></div>' + weekBars() + "</div></div>" +
     '<div class="grid g2"><div class="card"><div class="card-head"><h2>科目分布</h2><span class="small muted">最近 30 天</span></div>' + subjDonut() + '</div><div class="card"><div class="card-head"><h2>专注时段</h2><span class="small muted">你通常在什么时候学习</span></div>' + hourDist() + "</div></div>";
 }
@@ -7579,6 +7588,7 @@ const UPD = (() => {
 // 网页版 / 电脑版读不到手机上的 App 使用记录，页面会给出说明。
 const USAGE = (() => {
   const PALETTE = ["#8fd3e8", "#35b5e0", "#d9d2c5", "#ddd6f3", "#9b8cf0", "#ffd9a8", "#4fb6c9", "#bfe3f2", "#8fc7e8", "#f3b7c8"];
+  const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
   const state = { loading: false, loadedDate: "", perm: null, permDate: "", permAt: 0, error: "", items: [], total: 0 };
   const weekCache = {};
   let reqId = 0;
@@ -7586,7 +7596,12 @@ const USAGE = (() => {
 
   const isNative = () => !!(window.__TAURI__ && window.__TAURI__.core && typeof window.__TAURI__.core.invoke === "function") && /Android/i.test(navigator.userAgent || "");
   const call = (cmd, args) => window.__TAURI__.core.invoke("plugin:usage|" + cmd, args || {});
-  function curDate() { const t = today(); return ui.usageDate && ui.usageDate <= t ? ui.usageDate : t; }
+  // 记住上次选的日期（存在 meta 的 usageSel 里），退出 / 重进 / 重启后仍停在那一天，不再自动跳回今天
+  function savedDate() {
+    try { const r = DB.get("meta", "usageSel"); const d = r && typeof r.date === "string" ? r.date : ""; return DATE_RE.test(d) && d <= today() ? d : ""; } catch (e) { return ""; }
+  }
+  function persistDate(d) { try { DB.put("meta", { id: "usageSel", date: d || "" }); } catch (e) {} }
+  function curDate() { const t = today(); const d = ui.usageDate || savedDate(); return d && d <= t ? d : t; }
 
   function fmtDur(ms) {
     const m = Math.round((+ms || 0) / 60000);
@@ -7654,7 +7669,6 @@ const USAGE = (() => {
   }
 
   function paint() {
-    if (ui.view !== "usage") return;
     const b = $("#usageBody");
     if (b) b.innerHTML = bodyHTML();
   }
@@ -7696,12 +7710,35 @@ const USAGE = (() => {
     load(date);
   }
 
+  function pick(date) {
+    const d = String(date || "");
+    if (!DATE_RE.test(d)) return;
+    const t = today();
+    if (d > t) { toast("不能查看未来的日期"); return; }
+    if (d === curDate()) return;
+    ui.usageDate = d === t ? "" : d;
+    persistDate(ui.usageDate);
+    state.loadedDate = ""; state.permDate = ""; state.error = ""; state.items = []; state.total = 0;
+    render();
+  }
+
   function shift(delta) {
     const nd = addDays(curDate(), delta);
     if (nd > today()) return;
-    ui.usageDate = nd === today() ? "" : nd;
-    state.loadedDate = ""; state.permDate = ""; state.error = ""; state.items = []; state.total = 0;
-    render();
+    pick(nd);
+  }
+
+  // 卡片上的「最近 7 天」快捷按钮：今天 / 昨天 / 周几 + MM/DD，一点就切，不用反复点箭头
+  function daysHTML() {
+    const t = today(), cur = curDate(), wd = "日一二三四五六";
+    let out = "";
+    for (let i = 6; i >= 0; i--) {
+      const d = addDays(t, -i);
+      const lbl = i === 0 ? "今天" : i === 1 ? "昨天" : "周" + wd[new Date(d + "T00:00:00").getDay()];
+      const on = d === cur;
+      out += '<button class="usage-day' + (on ? " on" : "") + '" data-act="usagePick" data-d="' + d + '" aria-pressed="' + on + '"><b>' + lbl + '</b><span>' + esc(d.slice(5).replace("-", "/")) + '</span></button>';
+    }
+    return out;
   }
 
   async function askPermission() {
@@ -7714,7 +7751,7 @@ const USAGE = (() => {
   }
 
   function onVisible() {
-    if (ui.view !== "usage" || !isNative()) return;
+    if ((ui.view !== "usage" && ui.view !== "stats") || !isNative()) return;
     if (state.perm === false || state.error) recheck();
   }
 
@@ -7766,18 +7803,26 @@ const USAGE = (() => {
   }
   function retryWeek() { if (weekReq) loadWeek(weekReq.pkg, weekReq.name, weekReq.date, true); }
 
-  return { ensure, shift, askPermission, recheck, onVisible, openWeek, retryWeek, bodyHTML, curDate, state: () => ({ ...state }) };
+  return { ensure, shift, pick, daysHTML, askPermission, recheck, onVisible, openWeek, retryWeek, bodyHTML, curDate, state: () => ({ ...state }) };
 })();
 
-function vUsage() {
-  setTimeout(() => { try { USAGE.ensure(); } catch (e) {} }, 0);
+const USAGE_NOTE = "*根据手机系统日志推算，非精确数据仅供参考；数据只在本机读取，不会上传。";
+// 屏幕时间卡片：统计页（vStats）与独立的「更多 → 屏幕时间」页（vUsage）共用
+function usageCardHTML(withHead) {
   const date = USAGE.curDate(), isToday = date === today();
   const wd = "周" + "日一二三四五六"[new Date(date + "T00:00:00").getDay()];
-  return '<div class="page-head"><div><div class="eyebrow">SCREEN TIME · 自律</div><h1>App 前台运行时间</h1><p>这一天把时间花在了哪些 App 上；点击单个 App 可查看近一周趋势。</p></div></div>' +
-    '<div class="card usage-card"><div class="usage-top"><div class="usage-title"><span>App 前台运行时间</span><b class="num">' + esc(date) + '</b><span class="small muted">' + wd + (isToday ? " · 今天" : "") + '</span></div>' +
+  return '<div class="card usage-card" id="usageCard">' +
+    (withHead ? '<div class="card-head"><h2>屏幕时间</h2><span class="small muted">每天各 App 前台运行时长 · 点单个 App 看近一周趋势</span></div>' : '') +
+    '<div class="usage-top"><div class="usage-title">' + (withHead ? "" : "<span>App 前台运行时间</span>") + '<b class="num">' + esc(date) + '</b><span class="small muted">' + wd + (isToday ? " · 今天" : "") + '</span></div>' +
     '<div class="usage-nav"><button class="usage-arrow" data-act="usageDay" data-d="-1" aria-label="前一天">‹</button><button class="usage-arrow" data-act="usageDay" data-d="1" aria-label="后一天"' + (isToday ? " disabled" : "") + '>›</button></div></div>' +
-    '<div id="usageBody">' + USAGE.bodyHTML() + '</div></div>' +
-    '<p class="small muted usage-foot">*根据手机系统日志推算，非精确数据仅供参考；数据只在本机读取，不会上传。</p>';
+    '<div class="usage-days" aria-label="最近 7 天">' + USAGE.daysHTML() + '</div>' +
+    '<div id="usageBody">' + USAGE.bodyHTML() + '</div></div>';
+}
+function vUsage() {
+  setTimeout(() => { try { USAGE.ensure(); } catch (e) {} }, 0);
+  return '<div class="page-head"><div><div class="eyebrow">SCREEN TIME · 自律</div><h1>App 前台运行时间</h1><p>这一天把时间花在了哪些 App 上；点击单个 App 可查看近一周趋势。</p></div></div>' +
+    usageCardHTML(false) +
+    '<p class="small muted usage-foot">' + USAGE_NOTE + '</p>';
 }
 
 /* ====================== 示例数据 ====================== */
@@ -7936,6 +7981,7 @@ document.addEventListener("click", async e => {
     case "updateInstall": UPD.installNow(); break;
     case "updateClose": closeSheet(); render(); break;
     case "usageDay": USAGE.shift(+el.dataset.d); break;
+    case "usagePick": USAGE.pick(el.dataset.d); break;
     case "usagePerm": USAGE.askPermission(); break;
     case "usageRecheck": USAGE.recheck(); break;
     case "usageApp": USAGE.openWeek(el.dataset.pkg, el.dataset.name); break;
