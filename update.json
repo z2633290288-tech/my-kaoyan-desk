@@ -1,21 +1,21 @@
 {
   "app": "kaoyan-desk",
-  "version": "1.6.38",
-  "releasedAt": "2026-12-31T10:40:30.723Z",
+  "version": "1.6.39",
+  "releasedAt": "2026-12-31T11:16:30.987Z",
   "notes": [
-    "修复 AI 识别结果整体错一天的问题：提示词的星期编码（0=周日）与导入流程约定（0=周一）不一致，已对齐",
-    "识别提示词带上今天日期与星期，文本里的「今天 / 明天」能正确换算",
-    "units 规则收紧：只有序号递进的资料（第 1 课→第 2 课…）用一条递进任务，「每天 1 篇」这类固定任务用多天任务表达",
-    "之前导入错位的那周：更新后用同样的文本重新导入一次（勾选「替换这周之前导入、还没做的」）即可摆正"
+    "新增专注守护：点击专注开始后自动开启系统勿扰（静音其他 App 通知），结束/暂停/进入休息自动恢复",
+    "专注期间切到其他 App 会被自动拉回（需授权「显示在其他应用上层」）；设置里可配置全局白名单放行指定 App",
+    "休息期间不拦截；最长守护 3 小时自动停止；仅安卓安装版",
+    "首次开启两个开关时系统会分别引导授权「勿扰」与「显示在其他应用上层」，允许一次即可"
   ],
   "android": {
-    "url": "https://gcore.jsdelivr.net/gh/z2633290288-tech/my-kaoyan-desk@main/download/kaoyan-desk-arm64-1.6.38.apk",
+    "url": "https://gcore.jsdelivr.net/gh/z2633290288-tech/my-kaoyan-desk@main/download/kaoyan-desk-arm64-1.6.39.apk",
     "mirrors": [
-      "https://fastly.jsdelivr.net/gh/z2633290288-tech/my-kaoyan-desk@main/download/kaoyan-desk-arm64-1.6.38.apk",
-      "https://cdn.jsdelivr.net/gh/z2633290288-tech/my-kaoyan-desk@main/download/kaoyan-desk-arm64-1.6.38.apk",
-      "https://z2633290288-tech.github.io/my-kaoyan-desk/download/kaoyan-desk-arm64-1.6.38.apk"
+      "https://fastly.jsdelivr.net/gh/z2633290288-tech/my-kaoyan-desk@main/download/kaoyan-desk-arm64-1.6.39.apk",
+      "https://cdn.jsdelivr.net/gh/z2633290288-tech/my-kaoyan-desk@main/download/kaoyan-desk-arm64-1.6.39.apk",
+      "https://z2633290288-tech.github.io/my-kaoyan-desk/download/kaoyan-desk-arm64-1.6.39.apk"
     ],
-    "size": 9755222,
-    "sha256": "16e435afbb36e5bef0804e608b959940963f296b566e8b720335bd4c3f82ff66"
+    "size": 9767510,
+    "sha256": "8156c9047bfae1a3e267145581c3b5401b9096f7df71c0cdaff99b08f026e267"
   }
 }

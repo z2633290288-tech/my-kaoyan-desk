@@ -475,6 +475,27 @@ mod haptics {
     }
 }
 
+#[cfg(target_os = "android")]
+mod guard {
+    use tauri::{
+        plugin::{Builder, TauriPlugin},
+        Runtime,
+    };
+
+    // 专注守护（V1.6.39）：把 Kotlin 的 GuardPlugin 注册为 "guard" 插件，
+    // 前端通过 plugin:guard|policyAccess / openPolicyAccess / overlayGranted / openOverlay /
+    // dnd / installedApps / startGuard / stopGuard 调用（权限见 capabilities/default.json）。
+    pub fn init<R: Runtime>() -> TauriPlugin<R> {
+        Builder::new("guard")
+            .setup(|_app, api| {
+                let _handle =
+                    api.register_android_plugin("io.github.kaoyan_desk.study", "GuardPlugin")?;
+                Ok(())
+            })
+            .build()
+    }
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     #[allow(unused_mut)]
@@ -484,7 +505,8 @@ pub fn run() {
         builder = builder
             .plugin(updater::init())
             .plugin(usage::init())
-            .plugin(haptics::init());
+            .plugin(haptics::init())
+            .plugin(guard::init());
     }
     builder
         .setup(|app| {

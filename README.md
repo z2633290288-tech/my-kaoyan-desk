@@ -130,8 +130,9 @@ python3 -m http.server 8080 --bind 127.0.0.1
 
 ## 版本记录
 
-> 版本规则：`package.json`、`src-tauri/tauri.conf.json`、`src-tauri/Cargo.toml`、`APP_VERSION` 与产品迭代号保持一致（当前 `1.6.38`）；`DATA_SCHEMA_VERSION` 单独表示本机数据结构版本，详见 [版本规则](docs/versioning.md)。
+> 版本规则：`package.json`、`src-tauri/tauri.conf.json`、`src-tauri/Cargo.toml`、`APP_VERSION` 与产品迭代号保持一致（当前 `1.6.39`）；`DATA_SCHEMA_VERSION` 单独表示本机数据结构版本，详见 [版本规则](docs/versioning.md)。
 
+- V1.6.39：**专注守护**——专注开始后自动开启系统勿扰（静音其他 App 通知，结束/暂停/进入休息自动恢复），并把偷跑出去的其他 App 自动拉回专注页（前台服务轮询 + 「显示在其他应用上层」权限）；设置 → 专注守护 可配置两个开关与全局白名单（从已装应用挑选放行）；休息期间不拦截，最长守护 3 小时自动停止；仅安卓安装版。详见 [V1.6.39 专注守护](docs/releases/v1.6.39/CHANGE_NOTES-v1.6.39.md)。
 - V1.6.38：**AI 识别星期对齐修复**——真机反馈识别结果整体错一天：提示词里 days 的星期编码（0=周日）与导入流程的约定（0=周一，weekStart 从周一起算）不一致。修复：提示词改为 0=周一…6=周日，并告知今天日期与星期（「今天 / 明天」可换算）；units 规则收紧（仅序号递进用 units，每天固定无编号任务用 task 填满 days）。详见 [V1.6.38 AI 识别星期对齐修复](docs/releases/v1.6.38/CHANGE_NOTES-v1.6.38.md)。
 - V1.6.37：**AI 识别质量修复**——真机首战反馈两类坏结果：AI 按天重复输出整章 block（每天挂同一章全部知识点）、教材小节级内容（1.1/3.2）被聚合成整章。修复：提示词收紧（小节必须逐条 task 并保留小节号、相同任务跨多天只输出一个 item 用 days 表达、按天递进的资料用一个 units）；`aiParsePlan` 增加重复条目合并安全网（同 kind+科目+标题合并、days 取并集）。详见 [V1.6.37 AI 识别质量修复](docs/releases/v1.6.37/CHANGE_NOTES-v1.6.37.md)。
 - V1.6.36：**规划识别接入 AI**——「导入学长的规划 → 识别」可交给大模型：设置 → AI 辅助 配置服务（智谱 GLM / DeepSeek / Kimi / 自定义 OpenAI 兼容接口，Key 只存本机），识别时 Rust 端 `ai_chat` 命令代理转发，AI 返回严格 JSON（span + units / block / task / skip 四类条目），block 章节经 `matchKB` 对回知识库后进入原有确认列表；AI 失败自动退回本地识别，网页版不支持 AI 时行为不变。详见 [V1.6.36 规划识别接入 AI](docs/v1.6.36-ai-plan-parse.md)。
