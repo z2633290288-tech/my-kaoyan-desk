@@ -898,7 +898,7 @@ const MAX_IMPORT_CHARS = 256 * 1024 * 1024;
 const MAX_RECORD_CHARS = 1024 * 1024;
 const MAX_IMPORT_RECORDS = 50000;
 const MAX_IMPORT_PHOTOS = 5000;
-const APP_VERSION = "1.6.39";
+const APP_VERSION = "1.6.40";
 const DATA_SCHEMA_VERSION = 17;
 const SAFE_RECORD_ID = /^[^\u0000-\u001F\u007F\\<>"'&]{1,128}$/u;
 const FORBIDDEN_KEYS = new Set(["__proto__", "prototype", "constructor", "then"]);
@@ -5706,7 +5706,7 @@ function guardCardHTML() {
     '<p class="small muted" style="margin:0">点击专注开始后自动执行，休息和结束时自动恢复；白名单里的 App 不受拦截。只在本机生效，不上传任何数据。</p>' +
     '<label class="row small" style="gap:8px;align-items:center"><input type="checkbox" id="guardDnd"' + (g.dnd ? " checked" : "") + (native ? "" : " disabled") + '> <b>勿扰</b>：静音其他 App 的通知提醒</label>' +
     '<label class="row small" style="gap:8px;align-items:center"><input type="checkbox" id="guardBlock"' + (g.block ? " checked" : "") + (native ? "" : " disabled") + '> <b>拦截</b>：切到其他 App 会被自动拉回</label>' +
-    (native ? '<div class="small muted">第一次开启时系统会引导授权：勿扰需要「勿扰」特殊权限，拦截需要「显示在其他应用上层」权限。最长守护 3 小时自动停止。</div>' : '<div class="small muted">这两项依赖系统权限，网页版不可用；请用安卓安装版。</div>') +
+    (native ? '<div class="small muted">第一次开启时系统会引导授权：勿扰需要「勿扰」特殊权限，拦截需要「显示悬浮窗」和「后台弹出界面」权限。如果授权页打不开或搜不到：系统设置 → 应用管理 → 上岸工作台 → 权限，把「显示悬浮窗」和「后台弹出界面」两个开关都打开（小米等国产系统必须两个都开）。最长守护 3 小时自动停止。</div>' : '<div class="small muted">这两项依赖系统权限，网页版不可用；请用安卓安装版。</div>') +
     '<div class="card-head" style="margin-top:4px"><h2 style="font-size:1.05rem">全局白名单</h2><span class="small muted">专注时放行、不打扰</span></div>' +
     '<div class="row" style="flex-wrap:wrap;gap:6px">' + appChips + '</div>' +
     '<button class="btn" data-act="guardPick"' + (native ? "" : " disabled") + '>+ 添加放行 App</button>' +
@@ -8865,7 +8865,7 @@ document.addEventListener("change", e => {
       (async () => {
         try {
           if (k === "dnd") { const r = await fn("plugin:guard|policyAccess", {}); if (!r.granted) { toast("请在系统页允许「勿扰」授权，回来即生效"); await fn("plugin:guard|openPolicyAccess", {}); } }
-          else { const r = await fn("plugin:guard|overlayGranted", {}); if (!r.granted) { toast("请允许「显示在其他应用上层」，回来即生效"); await fn("plugin:guard|openOverlay", {}); } }
+          else { const r = await fn("plugin:guard|overlayGranted", {}); if (!r.granted) { const res = await fn("plugin:guard|openOverlay", {}); const via = res && res.via; toast(via === "details" ? "请在应用详情 → 权限里开「显示悬浮窗」和「后台弹出界面」" : "请把「显示悬浮窗」和「后台弹出界面」两个开关都打开，回来即生效"); } }
         } catch (e) {}
       })();
     }

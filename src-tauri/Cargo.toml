@@ -1,6 +1,6 @@
 [package]
 name = "kaoyan-desk"
-version = "1.6.39"
+version = "1.6.40"
 edition = "2021"
 license = "MIT"
 authors = ["Kaoyan Desk contributors"]

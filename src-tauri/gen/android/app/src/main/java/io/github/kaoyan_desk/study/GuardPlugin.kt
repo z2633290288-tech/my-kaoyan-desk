@@ -59,15 +59,42 @@ class GuardPlugin(private val host: Activity) : Plugin(host) {
 
   @Command
   fun openOverlay(invoke: Invoke) {
+    val via = openOverlayPage()
+    val o = JSObject()
+    o.put("via", via)
+    invoke.resolve(o)
+  }
+
+  // 打开「显示悬浮窗 / 后台弹出界面」相关授权页，按系统适配：
+  // 1) MIUI / HyperOS 的应用权限编辑页（悬浮窗 + 后台弹出界面两个开关都在这）；
+  // 2) 原生安卓悬浮窗授权页（定位到本应用）；
+  // 3) 兜底：应用详情页（所有系统都有，用户从「权限」里手动开）。
+  private fun openOverlayPage(): String {
     try {
-      ctx.startActivity(
-        Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:" + ctx.packageName))
-          .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-      )
-      invoke.resolve(JSObject())
-    } catch (e: Throwable) {
-      invoke.reject("打开悬浮窗授权页失败：" + (e.message ?: ""))
-    }
+      val miui = Intent("miui.intent.action.APP_PERM_EDITOR")
+      miui.setClassName("com.miui.securitycenter", "com.miui.permcenter.permissions.PermissionsEditorActivity")
+      miui.putExtra("extra_pkgname", ctx.packageName)
+      miui.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+      if (miui.resolveActivity(ctx.packageManager) != null) {
+        ctx.startActivity(miui)
+        return "miui"
+      }
+    } catch (e: Throwable) {}
+    try {
+      val aosp = Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:" + ctx.packageName))
+      aosp.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+      if (aosp.resolveActivity(ctx.packageManager) != null) {
+        ctx.startActivity(aosp)
+        return "aosp"
+      }
+    } catch (e: Throwable) {}
+    try {
+      val details = Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:" + ctx.packageName))
+      details.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+      ctx.startActivity(details)
+      return "details"
+    } catch (e: Throwable) {}
+    return "none"
   }
 
   @Command
