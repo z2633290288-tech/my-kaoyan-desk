@@ -3,6 +3,8 @@
 //    左右切换日期；点击单个 App 打开近一周趋势弹层（7 天柱状图、当天高亮、合计/日均/最高）；390px 无横向溢出；
 // 2) 未开启「使用情况访问」权限：显示开启引导 → 去系统设置 → 返回后自动重新检查并加载；未授权时不请求 daily；
 // 3) 读取失败显示原因可重试；网页版 / 电脑版显示「仅安卓安装版支持」；更多页有「屏幕时间」入口；
+//    统计页（vStats）内嵌同一张屏幕时间卡片：加载、切换日期、点 App 看一周趋势；
+//    最近 7 天快捷按钮一点即切、记住上次选的日期（重进 / 刷新不跳回今天）、未来日期被拒（V1.6.33）；
 // 4) 原生侧配置：PACKAGE_USAGE_STATS、queries(MAIN/LAUNCHER)、usage 插件命令与 capabilities、UsagePlugin 关键实现。
 import { launchBrowser } from "./browser-helper.mjs";
 import assert from "node:assert/strict";
@@ -283,6 +285,148 @@ async function openApp(ctx) {
   assert.ok(web.txt.includes("仅安卓安装版支持") && web.txt.includes("网页版和电脑版读不到"), web.txt);
   assert.equal(web.rows, 0);
   assert.equal(web.overflow, 0);
+  await ctx.close();
+}
+
+// ---------- 6. 统计页（vStats）内嵌屏幕时间卡片 ----------
+{
+  const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, deviceScaleFactor: 2, userAgent: UA, serviceWorkers: "block" });
+  await ctx.addInitScript(usageInit({ granted: true }));
+  const page = await openApp(ctx);
+  await page.evaluate(() => go("stats"));
+  await page.waitForSelector("#main #usageCard .usage-row", { timeout: 6000 });
+  await page.waitForTimeout(200);
+  const st = await page.evaluate(() => ({
+    view: ui.view,
+    h1: document.querySelector(".page-head h1")?.textContent,
+    head: document.querySelector("#usageCard .card-head h2")?.textContent,
+    rows: [...document.querySelectorAll("#usageCard .usage-row .usage-name")].map(x => x.textContent),
+    date: document.querySelector("#usageCard .usage-title b")?.textContent,
+    today: window.__usage.today,
+    daily: window.__usage.calls.filter(c => c[0] === "plugin:usage|daily").map(c => c[1].date),
+    overflow: document.documentElement.scrollWidth - innerWidth,
+    statsStillThere: document.body.innerText.includes("近 6 个月趋势") && document.body.innerText.includes("专注统计"),
+  }));
+  assert.equal(st.view, "stats");
+  assert.equal(st.h1, "专注统计");
+  assert.equal(st.head, "屏幕时间", "统计页里应有屏幕时间卡片");
+  assert.deepEqual(st.rows, ["抖音", "微信读书", "微信", "ChatGPT", "小工具"], "统计页内同样按前台时长降序");
+  assert.equal(st.date, st.today);
+  assert.deepEqual(st.daily, [st.today], "进入统计页只请求一次当天数据");
+  assert.equal(st.overflow, 0, "统计页 390px 不应有横向溢出");
+  assert.equal(st.statsStillThere, true, "原有统计内容应保留");
+  // 统计页内切换日期
+  await page.locator('#usageCard [data-act="usageDay"][data-d="-1"]').click();
+  await page.waitForFunction(() => document.querySelector("#usageCard .usage-title b")?.textContent !== window.__usage.today, null, { timeout: 4000 });
+  await page.waitForTimeout(450);
+  const prev = await page.evaluate(() => ({
+    date: document.querySelector("#usageCard .usage-title b")?.textContent,
+    first: document.querySelector("#usageCard .usage-dur")?.textContent,
+    view: ui.view,
+    nextDisabled: document.querySelector('#usageCard [data-act="usageDay"][data-d="1"]').disabled,
+  }));
+  assert.equal(prev.view, "stats", "切换日期后仍留在统计页");
+  assert.notEqual(prev.date, st.today);
+  assert.equal(prev.first, "3 小时 25 分钟");
+  assert.equal(prev.nextDisabled, false);
+  // 统计页内点 App → 一周趋势弹层
+  await page.locator("#usageCard .usage-row").first().click();
+  await page.waitForSelector(".sheet .uw-col", { timeout: 5000 });
+  const wk = await page.evaluate(() => ({ title: document.querySelector(".sheet h2")?.textContent, cols: document.querySelectorAll(".uw-col").length }));
+  assert.equal(wk.title, "近一周 · 抖音");
+  assert.equal(wk.cols, 7);
+  await page.locator(".sheet .x").click();
+  await page.waitForTimeout(150);
+  await ctx.close();
+}
+
+// ---------- 7. 日期快捷选择（最近 7 天）与记住所选日期 ----------
+{
+  const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, deviceScaleFactor: 2, userAgent: UA, serviceWorkers: "block" });
+  await ctx.addInitScript(usageInit({ granted: true }));
+  let page = await openApp(ctx);
+  await page.evaluate(() => go("usage"));
+  await page.waitForSelector(".usage-row", { timeout: 6000 });
+  await page.waitForTimeout(200);
+
+  const chips = await page.evaluate(() => ({
+    n: document.querySelectorAll(".usage-days .usage-day").length,
+    labels: [...document.querySelectorAll(".usage-days .usage-day b")].map(x => x.textContent),
+    dates: [...document.querySelectorAll(".usage-days .usage-day")].map(x => x.dataset.d),
+    on: [...document.querySelectorAll(".usage-days .usage-day.on")].map(x => x.dataset.d),
+    today: window.__usage.today,
+  }));
+  assert.equal(chips.n, 7, "应显示最近 7 天快捷按钮");
+  assert.equal(chips.labels[6], "今天");
+  assert.equal(chips.labels[5], "昨天");
+  assert.equal(chips.dates[6], chips.today);
+  assert.deepEqual(chips.on, [chips.today], "默认高亮今天");
+
+  // 一点切换到昨天（不用点箭头）
+  const yesterday = chips.dates[5];
+  await page.locator(`.usage-days .usage-day[data-d="${yesterday}"]`).click();
+  await page.waitForFunction(d => document.querySelector(".usage-title b")?.textContent === d, yesterday, { timeout: 4000 });
+  await page.waitForSelector(".usage-row", { timeout: 5000 });
+  await page.waitForTimeout(300);
+  const picked = await page.evaluate(() => ({
+    date: document.querySelector(".usage-title b")?.textContent,
+    first: document.querySelector(".usage-dur")?.textContent,
+    on: [...document.querySelectorAll(".usage-days .usage-day.on")].map(x => x.dataset.d),
+    saved: DB.get("meta", "usageSel")?.date,
+  }));
+  assert.equal(picked.date, yesterday);
+  assert.equal(picked.first, "3 小时 25 分钟");
+  assert.deepEqual(picked.on, [yesterday], "高亮应移到昨天");
+  assert.equal(picked.saved, yesterday, "所选日期应写入 meta.usageSel");
+
+  // 刷新页面（相当于退出重进 / 重启应用）后仍停在上次选的昨天，不自动跳回今天
+  await page.reload();
+  await page.waitForFunction(() => document.querySelector("#main")?.innerHTML.length > 50, null, { timeout: 15000 });
+  await page.waitForTimeout(320);
+  await page.evaluate(() => { const q = document.querySelector(".quote"); if (q) q.click(); });
+  await page.waitForTimeout(420);
+  await page.evaluate(() => go("usage"));
+  await page.waitForSelector(".usage-row", { timeout: 6000 });
+  await page.waitForTimeout(250);
+  const afterReload = await page.evaluate(() => ({
+    date: document.querySelector(".usage-title b")?.textContent,
+    first: document.querySelector(".usage-dur")?.textContent,
+    on: [...document.querySelectorAll(".usage-days .usage-day.on")].map(x => x.dataset.d),
+    daily: window.__usage.calls.filter(c => c[0] === "plugin:usage|daily").map(c => c[1].date),
+  }));
+  assert.equal(afterReload.date, yesterday, "重进后应记住上次选的日期（不再自动跳回今天）");
+  assert.equal(afterReload.first, "3 小时 25 分钟");
+  assert.deepEqual(afterReload.on, [yesterday]);
+  assert.ok(afterReload.daily.includes(yesterday), "重进后应按记住的日期请求数据");
+
+  // 统计页同样记住日期，并可一点回今天
+  await page.evaluate(() => go("stats"));
+  await page.waitForSelector("#usageCard .usage-row", { timeout: 6000 });
+  await page.waitForTimeout(200);
+  assert.equal(await page.evaluate(() => document.querySelector("#usageCard .usage-title b")?.textContent), yesterday, "统计页也应停在上次选的日期");
+  await page.locator('#usageCard .usage-day[data-d="' + chips.today + '"]').click();
+  await page.waitForFunction(t => document.querySelector("#usageCard .usage-title b")?.textContent === t, chips.today, { timeout: 4000 });
+  await page.waitForTimeout(350);
+  const backToday = await page.evaluate(() => ({
+    view: ui.view,
+    date: document.querySelector("#usageCard .usage-title b")?.textContent,
+    on: [...document.querySelectorAll("#usageCard .usage-day.on")].map(x => x.dataset.d),
+    nextDisabled: document.querySelector('#usageCard [data-act="usageDay"][data-d="1"]').disabled,
+    saved: DB.get("meta", "usageSel")?.date,
+  }));
+  assert.equal(backToday.view, "stats");
+  assert.equal(backToday.date, chips.today);
+  assert.deepEqual(backToday.on, [chips.today]);
+  assert.equal(backToday.nextDisabled, true, "回到今天后右箭头禁用");
+  assert.equal(backToday.saved, "", "选回今天时清空保存的旧日期");
+
+  // 未来日期被拒绝
+  await page.evaluate(() => USAGE.pick(addDays(today(), 1)));
+  await page.waitForTimeout(200);
+  const future = await page.evaluate(() => ({ date: document.querySelector("#usageCard .usage-title b")?.textContent, toast: document.querySelector("#toast")?.textContent || "" }));
+  assert.equal(future.date, chips.today, "不能切到未来日期");
+  assert.ok(future.toast.includes("不能查看未来的日期"), future.toast);
+
   await ctx.close();
 }
 
