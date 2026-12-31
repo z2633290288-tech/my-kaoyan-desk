@@ -898,7 +898,7 @@ const MAX_IMPORT_CHARS = 256 * 1024 * 1024;
 const MAX_RECORD_CHARS = 1024 * 1024;
 const MAX_IMPORT_RECORDS = 50000;
 const MAX_IMPORT_PHOTOS = 5000;
-const APP_VERSION = "1.6.41";
+const APP_VERSION = "1.6.42";
 const DATA_SCHEMA_VERSION = 17;
 const SAFE_RECORD_ID = /^[^\u0000-\u001F\u007F\\<>"'&]{1,128}$/u;
 const FORBIDDEN_KEYS = new Set(["__proto__", "prototype", "constructor", "then"]);
@@ -5673,7 +5673,7 @@ async function aiPlanParse(d) {
 }
 /* ====================== 专注守护（V1.6.39） ====================== */
 function guardCfg() { const g = S().guard || {}; return { dnd: !!g.dnd, block: !!g.block, apps: Array.isArray(g.apps) ? g.apps.slice(0, 64) : [] }; }
-function guardSave(patch) { const g = { ...guardCfg(), ...patch }; saveS({ guard: g }); return g; }
+function guardSave(patch) { const g = { ...guardCfg(), ...patch }; saveS({ guard: g }); GUARD.refresh(); return g; }
 function guardNative() { return window.__TAURI__ && window.__TAURI__.core && typeof window.__TAURI__.core.invoke === "function" ? window.__TAURI__.core.invoke : null; }
 const GUARD = {
   active: false,
@@ -5686,9 +5686,16 @@ const GUARD = {
       catch (e) { toast("勿扰没开成：" + (typeof e === "string" ? e : "到 设置 → 专注守护 重新授权")); }
     }
     if (g.block) {
-      try { const r = await fn("plugin:guard|startGuard", { apps: g.apps.map(a => a.pkg) }); toast("专注守护已开启：白名单 " + ((r && r.apps) || g.apps.length) + " 个 App，切走会被拉回"); }
+      try { const r = await fn("plugin:guard|startGuard", guardArgs(g)); toast("专注守护已开启：白名单 " + ((r && r.apps) || g.apps.length) + " 个 App，切走会被拉回"); }
       catch (e) { toast("应用拦截没开成：" + (typeof e === "string" ? e : "")); }
     }
+  },
+  // 守护进行中改了配置（主要是白名单）：立即重推给原生，不用等下次专注
+  async refresh() {
+    if (!GUARD.active) return;
+    const fn = guardNative(); const g = guardCfg();
+    if (!fn || !g.block) return;
+    try { await fn("plugin:guard|startGuard", guardArgs(g)); } catch (e) {}
   },
   async release() {
     if (!GUARD.active) return;
@@ -5699,6 +5706,8 @@ const GUARD = {
     if (g.block) { try { await fn("plugin:guard|stopGuard", {}); } catch (e) {} }
   },
 };
+// 白名单参数双保险：数组为主，逗号串兜底（个别系统桥接对数组参数的处理不一致）
+function guardArgs(g) { const pkgs = g.apps.map(a => a.pkg); return { apps: pkgs, appsCsv: pkgs.join(",") }; }
 function guardCardHTML() {
   const g = guardCfg(); const native = !!guardNative();
   const appChips = g.apps.length ? g.apps.map(a => '<span class="chip c-eng" style="gap:4px">' + esc(a.label || a.pkg) + '<button class="x" data-act="guardAppDel" data-pkg="' + esc(a.pkg) + '" aria-label="移除">×</button></span>').join("") : '<span class="small muted">还没有放行的 App——专注期间所有其他 App 都会被拉回。</span>';
@@ -8417,7 +8426,12 @@ document.addEventListener("click", async e => {
     case "todoDone": { const x = DB.get("todos", id); if (!x) break; if (!x.done && x.autoKind === "smart-review" && x.reviewId) { sheetSmartReviewTask(x); break; } x.done = !x.done; if (x.done) x.completedAt = Date.now(); else delete x.completedAt; if (x.done && x.kps && x.kps.length) { let n = 0; x.kps.forEach(k => { if (!(prog(k).status)) { setStatus(k, 1); n++; } }); if (n) setTimeout(() => toast(n + " 个知识点已标为学过"), 900); } if (x.done) { x.date = today(); buzz(); const r = el.getBoundingClientRect(); burst(r.left + r.width / 2, r.top + r.height / 2); } DB.put("todos", x); if (x.done && todayTodos().every(t => t.done)) setTimeout(() => { toast("今天的待办全部完成 🎉"); burst(innerWidth / 2, innerHeight / 3, 30); }, 300); render(); break; }
     case "todoDel": { const x = DB.get("todos", id); if (!x) break; DB.del("todos", id); render(); toastUndo("已删除任务", () => { x.deleted = false; DB.put("todos", x); }); break; }
     case "todoDefer": { const x = ui.wt && ui.wt.id ? DB.get("todos", ui.wt.id) : null; if (!x || x.done) { toast("这条任务不能顺延"); break; } const base = x.date && x.date > today() ? x.date : today(); x.date = addDays(base, 1); DB.put("todos", x); closeSheet(); toast("已顺延到 " + x.date); render(); break; }
-    case "todoPlay": { const x = DB.get("todos", id); const t = tState(); if (tElapsed(t) > 0) { toast("先结束当前的计时"); go("focus"); break; } stopAlarm(); if (restState()) DB.del("meta", "rest"); if (document.body.classList.contains("zen")) document.body.classList.remove("zen"); DB.put("meta", { ...t, id: "timer", subj: x.subj, todoId: x.id, running: true, since: Date.now(), startedAt: Date.now(), acc: 0 }); GUARD.apply(); go("focus"); break; }
+    case "todoPlay": { const x = DB.get("todos", id); const t = tState(); if (tElapsed(t) > 0) { toast("先结束当前的计时"); go("focus"); break; } stopAlarm(); if (restState()) DB.del("meta", "rest"); if (document.body.classList.contains("zen")) document.body.classList.remove("zen");
+      // V1.6.42：待办设了预计时长（estimateMin）→ 用自定义倒计时按预计时长计时；没设则沿用当前模式
+      const est = Math.round(+x.estimateMin || 0);
+      const estPatch = (est >= 1 && est <= CUSTOM_MIN_MAX) ? { mode: "custom", customMin: est } : {};
+      DB.put("meta", { ...t, id: "timer", subj: x.subj, todoId: x.id, running: true, since: Date.now(), startedAt: Date.now(), acc: 0, ...estPatch });
+      GUARD.apply(); go("focus"); break; }
     case "pgGo": { const p = document.querySelectorAll(".pg")[+el.dataset.i]; if (p) p.scrollIntoView({ behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" }); break; }
     case "calPrev": case "calNext": { const m = ui.calMonth || today().slice(0, 7); const d = new Date(+m.slice(0, 4), +m.slice(5) - 1 + (a === "calNext" ? 1 : -1), 1); ui.calMonth = d.getFullYear() + "-" + pad(d.getMonth() + 1); render(); break; }
     case "calDay": sheetDay(el.dataset.d); break;
@@ -8502,7 +8516,9 @@ document.addEventListener("click", async e => {
       const g = guardCfg();
       if (g.apps.some(a => a.pkg === pkg)) { toast("已在白名单里"); break; }
       g.apps.push({ pkg, label }); if (g.apps.length > 64) g.apps = g.apps.slice(0, 64);
-      guardSave({ apps: g.apps }); render(); paintGuardAppList(); toast("已加入白名单：" + label); break;
+      const live = GUARD.active && guardCfg().block;
+      guardSave({ apps: g.apps }); render(); paintGuardAppList();
+      toast(live ? "已放行「" + label + "」· 立即生效，可以切过去了" : "已加入白名单：" + label + " · 下次专注开始生效"); break;
     }
     case "guardAppDel": { const g = guardCfg(); guardSave({ apps: g.apps.filter(a => a.pkg !== el.dataset.pkg) }); render(); if ($("#guardAppList")) paintGuardAppList(); break; }
     case "guardPermA11y": {
