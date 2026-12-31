@@ -898,7 +898,7 @@ const MAX_IMPORT_CHARS = 256 * 1024 * 1024;
 const MAX_RECORD_CHARS = 1024 * 1024;
 const MAX_IMPORT_RECORDS = 50000;
 const MAX_IMPORT_PHOTOS = 5000;
-const APP_VERSION = "1.6.38";
+const APP_VERSION = "1.6.39";
 const DATA_SCHEMA_VERSION = 17;
 const SAFE_RECORD_ID = /^[^\u0000-\u001F\u007F\\<>"'&]{1,128}$/u;
 const FORBIDDEN_KEYS = new Set(["__proto__", "prototype", "constructor", "then"]);
@@ -5024,6 +5024,7 @@ function restSVG(r) {
     '<text id="restTime" x="170" y="183" text-anchor="middle" class="pomo-time">' + restShow(remain) + '</text><text x="170" y="217" text-anchor="middle" class="pomo-sub">' + (r.done ? "休息结束" : "休息中") + "</text></svg>";
 }
 function beginRest(min, extra) {
+  GUARD.release();
   const m = Math.max(1, Math.min(REST_MAX_MIN, Math.round(+min || REST_DEFAULT_MIN)));
   const now = Date.now();
   DB.put("meta", { id: "rest", minutes: m, running: true, since: now, startedAt: now, acc: 0, done: false, ...(extra || {}) });
@@ -5170,7 +5171,7 @@ function tick() {
   const dur = tDur(t);
   if (dur && tElapsed(t) >= dur) {
     const mins = Math.round(dur / 60000), endAt = (t.since || Date.now()) + Math.max(0, dur - (t.acc || 0));
-    saveSession(t, mins); DB.put("meta", idleTimerMeta(t));
+    saveSession(t, mins); DB.put("meta", idleTimerMeta(t)); GUARD.release();
     document.body.classList.remove("zen");
     const rm = beginRest(restPrefMin(), { focusMinutes: mins, focusEndAt: Math.min(Date.now(), endAt), fromFocus: true });
     alarm("focus"); burst(innerWidth / 2, innerHeight / 2, 34); render();
@@ -5669,6 +5670,54 @@ async function aiPlanParse(d) {
   const its = parsePlan(d.text, d); const has = new Set(its.map(x => x.subj)); for (const k of SK) if (!has.has(k)) { const di = defaultItem(k, d); if (di) its.push(di); }
   if (!its.length) { toast("没认出内容，换行分开试试" + (aiErr ? "（" + aiErr + "）" : "")); return; }
   d.items = its; sheetImport(); if (aiErr) toast("AI 识别没成功（" + aiErr + "），已用本地识别");
+}
+/* ====================== 专注守护（V1.6.39） ====================== */
+function guardCfg() { const g = S().guard || {}; return { dnd: !!g.dnd, block: !!g.block, apps: Array.isArray(g.apps) ? g.apps.slice(0, 64) : [] }; }
+function guardSave(patch) { const g = { ...guardCfg(), ...patch }; saveS({ guard: g }); return g; }
+function guardNative() { return window.__TAURI__ && window.__TAURI__.core && typeof window.__TAURI__.core.invoke === "function" ? window.__TAURI__.core.invoke : null; }
+const GUARD = {
+  active: false,
+  async apply() {
+    const fn = guardNative(); const g = guardCfg();
+    if (!fn || (!g.dnd && !g.block)) { GUARD.active = false; return; }
+    GUARD.active = true;
+    if (g.dnd) {
+      try { await fn("plugin:guard|dnd", { on: true }); toast("已开启勿扰，专注结束自动恢复"); }
+      catch (e) { toast("勿扰没开成：" + (typeof e === "string" ? e : "到 设置 → 专注守护 重新授权")); }
+    }
+    if (g.block) {
+      try { const r = await fn("plugin:guard|startGuard", { apps: g.apps.map(a => a.pkg) }); toast("专注守护已开启：白名单 " + ((r && r.apps) || g.apps.length) + " 个 App，切走会被拉回"); }
+      catch (e) { toast("应用拦截没开成：" + (typeof e === "string" ? e : "")); }
+    }
+  },
+  async release() {
+    if (!GUARD.active) return;
+    GUARD.active = false;
+    const fn = guardNative(); if (!fn) return;
+    const g = guardCfg();
+    if (g.dnd) { try { await fn("plugin:guard|dnd", { on: false }); } catch (e) {} }
+    if (g.block) { try { await fn("plugin:guard|stopGuard", {}); } catch (e) {} }
+  },
+};
+function guardCardHTML() {
+  const g = guardCfg(); const native = !!guardNative();
+  const appChips = g.apps.length ? g.apps.map(a => '<span class="chip c-eng" style="gap:4px">' + esc(a.label || a.pkg) + '<button class="x" data-act="guardAppDel" data-pkg="' + esc(a.pkg) + '" aria-label="移除">×</button></span>').join("") : '<span class="small muted">还没有放行的 App——专注期间所有其他 App 都会被拉回。</span>';
+  return '<div class="card"><div class="card-head"><h2>专注守护</h2><span class="small muted">' + (native ? "默认关闭 · 仅安装版" : "需要安卓安装版") + '</span></div><div class="form">' +
+    '<p class="small muted" style="margin:0">点击专注开始后自动执行，休息和结束时自动恢复；白名单里的 App 不受拦截。只在本机生效，不上传任何数据。</p>' +
+    '<label class="row small" style="gap:8px;align-items:center"><input type="checkbox" id="guardDnd"' + (g.dnd ? " checked" : "") + (native ? "" : " disabled") + '> <b>勿扰</b>：静音其他 App 的通知提醒</label>' +
+    '<label class="row small" style="gap:8px;align-items:center"><input type="checkbox" id="guardBlock"' + (g.block ? " checked" : "") + (native ? "" : " disabled") + '> <b>拦截</b>：切到其他 App 会被自动拉回</label>' +
+    (native ? '<div class="small muted">第一次开启时系统会引导授权：勿扰需要「勿扰」特殊权限，拦截需要「显示在其他应用上层」权限。最长守护 3 小时自动停止。</div>' : '<div class="small muted">这两项依赖系统权限，网页版不可用；请用安卓安装版。</div>') +
+    '<div class="card-head" style="margin-top:4px"><h2 style="font-size:1.05rem">全局白名单</h2><span class="small muted">专注时放行、不打扰</span></div>' +
+    '<div class="row" style="flex-wrap:wrap;gap:6px">' + appChips + '</div>' +
+    '<button class="btn" data-act="guardPick"' + (native ? "" : " disabled") + '>+ 添加放行 App</button>' +
+    '</div></div>';
+}
+function paintGuardAppList() {
+  const box = $("#guardAppList"); if (!box) return;
+  const q = (($("#guardAppQ") || {}).value || "").trim().toLowerCase();
+  const wl = new Set(guardCfg().apps.map(a => a.pkg));
+  const list = (ui.guardAll || []).filter(a => !q || a.label.toLowerCase().includes(q) || a.pkg.toLowerCase().includes(q)).slice(0, 200);
+  box.innerHTML = list.length ? list.map(a => '<div class="li" style="padding:8px 2px;border-bottom:1px dashed var(--line)"><div class="grow"><b>' + esc(a.label) + '</b><span class="small muted" style="display:block">' + esc(a.pkg) + '</span></div><button class="btn sm ' + (wl.has(a.pkg) ? "danger" : "pri") + '" data-act="' + (wl.has(a.pkg) ? "guardAppDel" : "guardAppAdd") + '" data-pkg="' + esc(a.pkg) + '" data-label="' + esc(a.label) + '">' + (wl.has(a.pkg) ? "移除" : "加入") + "</button></div>").join("") : '<div class="empty">没有匹配的应用</div>';
 }
 function sheetImport() {
   const d = ui.wpd || (ui.wpd = { text: "", wk: [5, 6, 0].includes(new Date().getDay()) ? addDays(weekStart(), 7) : weekStart(), sunRest: true, span: 1, items: null, replace: true });
@@ -6679,7 +6728,8 @@ function vSetup() {
     (ui.confirm === "clear" ? '<div class="note-banner"><b class="warn">确定清除全部数据？</b> 这一步无法撤销，建议先导出备份。<div class="row" style="margin-top:8px"><button class="btn danger" data-act="doClear">确定清除</button><button class="btn" data-act="cancelConfirm">取消</button></div></div>' : "") +
     '<div id="exportBox"></div></div></div>' + lanCardHTML() + syncCardHTML() +
   '<div class="card"><div class="card-head"><h2>在手机和 iPad 上使用</h2></div><ol class="small" style="margin:0;padding-left:1.2em;display:grid;gap:6px"><li>用手机打开这个页面的链接。iPhone / iPad 建议用 Safari，安卓用 Chrome。</li><li>以后放到自己的网址后，可以点“分享 → 添加到主屏幕”，像 App 一样打开。</li><li>在上面的“多端同步”里登录同一个账号，各台设备的数据会自动合并。安卓 / Windows 安装版还可以用上方的“局域网互传（同一 Wi-Fi）”：配对一次后，两台都打开应用并连同一 Wi-Fi 会自动同步，不需要账号和网络，也不用每次进设置页。</li><li>没设置同步时，每台设备的数据是分开的，可以用导出 / 导入搬过去。</li></ol></div>' +
-  aiCardHTML();
+  aiCardHTML() +
+  guardCardHTML();
 }
 
 function aiCardHTML() {
@@ -8342,11 +8392,11 @@ document.addEventListener("click", async e => {
     case "bkSet": { const top = ($(".sheet") || {}).scrollTop || 0; bulkSet(el.dataset.s, el.dataset.ch, +el.dataset.st); buzz(); sheetBulk(el.dataset.s); const sh = $(".sheet"); if (sh) sh.scrollTop = top; render(); break; }
     case "chSet": { const undo = bulkSet(el.dataset.s, el.dataset.ch, +el.dataset.st); buzz(); render(); toastUndo("整章已标为「" + BK.find(x => x[0] === +el.dataset.st)[1] + "」", undo); break; }
     case "bulk": sheetBulk(ui.view === "kb" ? ui.kbSubj : null); break;
-    case "tmStart": { unlockAudio(); stopAlarm(); if (restState()) DB.del("meta", "rest"); const t = tState(); DB.put("meta", { ...t, id: "timer", running: true, since: Date.now(), startedAt: t.startedAt || Date.now(), acc: t.acc || 0 }); render(); break; }
-    case "tmPause": { const t = tState(); t.acc = tElapsed(t); t.running = false; DB.put("meta", { ...t, id: "timer" }); render(); break; }
-    case "tmStop": { const t = tState(); const min = Math.round(tElapsed(t) / 60000); if (min >= 1) { saveSession(t, min); burst(innerWidth / 2, innerHeight / 2, 24); toast("已记录 " + fmtMin(min) + "（" + hmOf(Date.now()) + " 结束）· 休息一下吧"); } else toast("不足 1 分钟，没有保存");
+    case "tmStart": { unlockAudio(); stopAlarm(); if (restState()) DB.del("meta", "rest"); const t = tState(); DB.put("meta", { ...t, id: "timer", running: true, since: Date.now(), startedAt: t.startedAt || Date.now(), acc: t.acc || 0 }); GUARD.apply(); render(); break; }
+    case "tmPause": { const t = tState(); t.acc = tElapsed(t); t.running = false; DB.put("meta", { ...t, id: "timer" }); GUARD.release(); render(); break; }
+    case "tmStop": { const t = tState(); const min = Math.round(tElapsed(t) / 60000); GUARD.release(); if (min >= 1) { saveSession(t, min); burst(innerWidth / 2, innerHeight / 2, 24); toast("已记录 " + fmtMin(min) + "（" + hmOf(Date.now()) + " 结束）· 休息一下吧"); } else toast("不足 1 分钟，没有保存");
       DB.put("meta", idleTimerMeta(t)); document.body.classList.remove("zen"); render(); break; }
-    case "tmReset": { const t = tState(); DB.put("meta", idleTimerMeta(t, { todoId: "" })); document.body.classList.remove("zen"); render(); break; }
+    case "tmReset": { const t = tState(); GUARD.release(); DB.put("meta", idleTimerMeta(t, { todoId: "" })); document.body.classList.remove("zen"); render(); break; }
     case "zen": document.body.classList.toggle("zen"); render(); break;
     case "restStart": { unlockAudio(); beginRest(+el.dataset.m || REST_DEFAULT_MIN, { manual: true }); document.body.classList.remove("zen"); render(); toast("休息 " + restState().minutes + " 分钟开始，到点会响铃提醒"); break; }
     case "restExtend": {
@@ -8361,7 +8411,7 @@ document.addEventListener("click", async e => {
     case "todoDone": { const x = DB.get("todos", id); if (!x) break; if (!x.done && x.autoKind === "smart-review" && x.reviewId) { sheetSmartReviewTask(x); break; } x.done = !x.done; if (x.done) x.completedAt = Date.now(); else delete x.completedAt; if (x.done && x.kps && x.kps.length) { let n = 0; x.kps.forEach(k => { if (!(prog(k).status)) { setStatus(k, 1); n++; } }); if (n) setTimeout(() => toast(n + " 个知识点已标为学过"), 900); } if (x.done) { x.date = today(); buzz(); const r = el.getBoundingClientRect(); burst(r.left + r.width / 2, r.top + r.height / 2); } DB.put("todos", x); if (x.done && todayTodos().every(t => t.done)) setTimeout(() => { toast("今天的待办全部完成 🎉"); burst(innerWidth / 2, innerHeight / 3, 30); }, 300); render(); break; }
     case "todoDel": { const x = DB.get("todos", id); if (!x) break; DB.del("todos", id); render(); toastUndo("已删除任务", () => { x.deleted = false; DB.put("todos", x); }); break; }
     case "todoDefer": { const x = ui.wt && ui.wt.id ? DB.get("todos", ui.wt.id) : null; if (!x || x.done) { toast("这条任务不能顺延"); break; } const base = x.date && x.date > today() ? x.date : today(); x.date = addDays(base, 1); DB.put("todos", x); closeSheet(); toast("已顺延到 " + x.date); render(); break; }
-    case "todoPlay": { const x = DB.get("todos", id); const t = tState(); if (tElapsed(t) > 0) { toast("先结束当前的计时"); go("focus"); break; } stopAlarm(); if (restState()) DB.del("meta", "rest"); if (document.body.classList.contains("zen")) document.body.classList.remove("zen"); DB.put("meta", { ...t, id: "timer", subj: x.subj, todoId: x.id, running: true, since: Date.now(), startedAt: Date.now(), acc: 0 }); go("focus"); break; }
+    case "todoPlay": { const x = DB.get("todos", id); const t = tState(); if (tElapsed(t) > 0) { toast("先结束当前的计时"); go("focus"); break; } stopAlarm(); if (restState()) DB.del("meta", "rest"); if (document.body.classList.contains("zen")) document.body.classList.remove("zen"); DB.put("meta", { ...t, id: "timer", subj: x.subj, todoId: x.id, running: true, since: Date.now(), startedAt: Date.now(), acc: 0 }); GUARD.apply(); go("focus"); break; }
     case "pgGo": { const p = document.querySelectorAll(".pg")[+el.dataset.i]; if (p) p.scrollIntoView({ behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" }); break; }
     case "calPrev": case "calNext": { const m = ui.calMonth || today().slice(0, 7); const d = new Date(+m.slice(0, 4), +m.slice(5) - 1 + (a === "calNext" ? 1 : -1), 1); ui.calMonth = d.getFullYear() + "-" + pad(d.getMonth() + 1); render(); break; }
     case "calDay": sheetDay(el.dataset.d); break;
@@ -8430,6 +8480,25 @@ document.addEventListener("click", async e => {
       try { await aiChat("收到后只回复两个字母：OK"); toast("AI 连接成功（" + model + "）"); } catch (e) { toast("AI 连接失败：" + (typeof e === "string" ? e : (e && e.message) || "未知错误")); }
       if (tbtn) { tbtn.disabled = false; tbtn.textContent = "测试连接"; } break; }
     case "aiClear": { saveAiCfg({ provider: "off", baseUrl: "", model: "", key: "" }); render(); toast("已清除 AI 配置，识别走本地"); break; }
+    case "guardPick": {
+      const fn = guardNative(); if (!fn) { toast("专注守护需要安卓安装版"); break; }
+      openSheet(sheetHead("选择放行的 App") + '<label class="f"><span>搜索</span><input id="guardAppQ" placeholder="应用名或包名"></label><div id="guardAppList"><div class="empty">正在读取已装应用…</div></div>' + '<button class="btn" data-act="close">完成</button>');
+      const q = $("#guardAppQ"); if (q) q.addEventListener("input", paintGuardAppList);
+      try {
+        const r = await fn("plugin:guard|installedApps", {});
+        ui.guardAll = (r.apps || []).map(a => ({ pkg: String((a && a.pkg) || ""), label: String((a && a.label) || (a && a.pkg) || "") })).filter(a => a.pkg);
+      } catch (e) { ui.guardAll = []; }
+      paintGuardAppList(); break;
+    }
+    case "guardAppAdd": {
+      const pkg = el.dataset.pkg || "", label = el.dataset.label || pkg;
+      if (!pkg) break;
+      const g = guardCfg();
+      if (g.apps.some(a => a.pkg === pkg)) { toast("已在白名单里"); break; }
+      g.apps.push({ pkg, label }); if (g.apps.length > 64) g.apps = g.apps.slice(0, 64);
+      guardSave({ apps: g.apps }); render(); paintGuardAppList(); toast("已加入白名单：" + label); break;
+    }
+    case "guardAppDel": { const g = guardCfg(); guardSave({ apps: g.apps.filter(a => a.pkg !== el.dataset.pkg) }); render(); if ($("#guardAppList")) paintGuardAppList(); break; }
     case "saveSettings": {
       const old = S(), oldMode = old.mode || "kaoyan";
       const mode = (($("#setMode") || {}).value && MODE_KEYS.includes($("#setMode").value)) ? $("#setMode").value : oldMode;
@@ -8786,6 +8855,22 @@ document.addEventListener("input", e => {
   if (e.target.id && e.target.id.startsWith("ex") && !e.target.id.startsWith("exam")) examDraftSave();
 });
 document.addEventListener("change", e => {
+  if (e.target.id === "guardDnd" || e.target.id === "guardBlock") {
+    const k = e.target.id === "guardDnd" ? "dnd" : "block";
+    const on = e.target.checked;
+    if (on && !guardNative()) { e.target.checked = false; toast("专注守护需要安卓安装版"); return; }
+    guardSave({ [k]: on });
+    if (on) {
+      const fn = guardNative();
+      (async () => {
+        try {
+          if (k === "dnd") { const r = await fn("plugin:guard|policyAccess", {}); if (!r.granted) { toast("请在系统页允许「勿扰」授权，回来即生效"); await fn("plugin:guard|openPolicyAccess", {}); } }
+          else { const r = await fn("plugin:guard|overlayGranted", {}); if (!r.granted) { toast("请允许「显示在其他应用上层」，回来即生效"); await fn("plugin:guard|openOverlay", {}); } }
+        } catch (e) {}
+      })();
+    }
+    return;
+  }
   if (e.target.id === "setAiProv") { const p = AI_PROVIDERS[e.target.value] || AI_PROVIDERS.off; const u = document.getElementById("setAiUrl"), m = document.getElementById("setAiModel"); if (p.baseUrl && u) u.value = p.baseUrl; if (p.model && m) m.value = p.model; }
   if (e.target.id === "updateAuto") { UPD.setAuto(e.target.checked); return; }
   if (e.target.id === "ecLessonChapter") { const c = knowledgeTree("cs").chapters.find(x => x.id === e.target.value); if (c && c.kps[0]) sheetElectronicLesson(c.kps[0].id); }

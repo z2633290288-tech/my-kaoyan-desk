@@ -18,6 +18,21 @@ fn main() {
                 tauri_build::InlinedPlugin::new()
                     .commands(&["vibrate", "cancel"])
                     .default_permission(tauri_build::DefaultPermissionRule::AllowAllCommands),
+            )
+            .plugin(
+                "guard",
+                tauri_build::InlinedPlugin::new()
+                    .commands(&[
+                        "policyAccess",
+                        "openPolicyAccess",
+                        "overlayGranted",
+                        "openOverlay",
+                        "dnd",
+                        "installedApps",
+                        "startGuard",
+                        "stopGuard",
+                    ])
+                    .default_permission(tauri_build::DefaultPermissionRule::AllowAllCommands),
             ),
     )
     .expect("failed to run tauri-build");
