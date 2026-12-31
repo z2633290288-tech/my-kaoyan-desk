@@ -1,4 +1,5 @@
 // V1.6.24 专升本 2028 总规划：规划页「2028 总规划」标签展示三阶段 / 周作息 / 四科做法；
+// V1.6.35 换新教材版：电子按新教材章节（1–11 模拟、12–17 数字），新增逐题失分账 / 阶段检查点 / 三条纪律；
 // 一键写入考试日期、四科目标分、学习目标、阶段目标和 9 条每周重复计划（每日计划），可重复同步且不覆盖用户自己的计划。
 import { launchBrowser } from "./browser-helper.mjs";
 import assert from "node:assert/strict";
@@ -48,12 +49,16 @@ await page.waitForTimeout(300);
 assert.equal(await page.locator('.plan-tabs button[data-t="blueprint"]').count(), 1);
 assert.equal(await page.locator('.plan-tabs button.on[data-t="blueprint"]').count(), 1);
 const txt = await page.locator("#main").textContent();
-for (const kw of ["专升本 2028 总规划", "425", "政治理论", "电子技术基础", "基础", "强化", "冲刺", "数电 1–6 章", "模电 0–9 章", "每天早", "周一 / 三 / 五", "Pom", "1500 核心", "1100 扩展", "新概念二", "9 条每周计划", "7 个阶段目标", "写入我的计划"]) {
+for (const kw of ["专升本 2028 总规划", "425", "政治理论", "电子技术基础", "基础", "强化", "冲刺", "第 3–5 章器件", "第 12–17 章数字", "第 1、2、6–11 章", "3000 词", "每天早", "周一 / 三 / 五", "Pom", "逐题失分账", "阶段检查点", "三条纪律", "硬指标", "9 条每周计划", "7 个阶段目标", "写入我的计划"]) {
   assert.ok(txt.includes(kw), "总规划页缺少：" + kw);
 }
+assert.ok(!txt.includes("新概念二"), "新教材版不应再出现新概念二");
+assert.ok(!txt.includes("1500 核心"), "新教材版不应再出现旧词汇口径");
 assert.equal(await page.locator("#main .bp-stage").count(), 3);
 assert.equal(await page.locator("#main .bp-score").count(), 4);
 assert.equal(await page.locator("#main .bp-method").count(), 4);
+assert.equal(await page.locator("#main .bp-budget").count(), 4, "应有 4 张逐题失分账卡");
+assert.equal(await page.locator("#main .bp-cp").count(), 5, "应有 5 行阶段检查点");
 assert.equal(await page.locator("#main .bp-week .li").count(), 5);
 
 // 写入前不会擅自修改考试日期和目标分
