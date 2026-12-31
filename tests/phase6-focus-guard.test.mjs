@@ -137,6 +137,26 @@ assert.ok(started >= 1, "专注开始应开启勿扰");
 const sGuard = await page.evaluate(() => window.__guardCalls.filter(c => c.cmd === "plugin:guard|startGuard").pop());
 assert.ok(sGuard, "专注开始应启动守护服务");
 assert.deepEqual((sGuard.args || {}).apps, ["com.example.dict", "com.tencent.mm"], "startGuard 应带白名单包名");
+assert.equal((sGuard.args || {}).appsCsv, "com.example.dict,com.tencent.mm", "startGuard 应带 appsCsv 兜底串");
+
+// 4.5 V1.6.42 守护活跃时改白名单：立即重推 startGuard（数组 + appsCsv 双参数），并提示立即生效
+await page.evaluate(() => go("setup"));
+await page.waitForTimeout(250);
+const sg0 = await page.evaluate(() => window.__guardCalls.filter(c => c.cmd === "plugin:guard|startGuard").length);
+await page.locator('[data-act="guardPick"]').click();
+await page.waitForSelector("#sheet .sheet");
+await page.waitForTimeout(300);
+await page.locator('#guardAppList [data-act="guardAppAdd"][data-pkg="com.example.music"]').click();
+await page.waitForTimeout(450);
+const sgAll = await page.evaluate(() => window.__guardCalls.filter(c => c.cmd === "plugin:guard|startGuard"));
+assert.equal(sgAll.length, sg0 + 1, "守护活跃时加白名单应立即重推 startGuard");
+assert.deepEqual(sgAll[sgAll.length - 1].args.apps, ["com.example.dict", "com.tencent.mm", "com.example.music"], "重推应带最新白名单");
+assert.equal(sgAll[sgAll.length - 1].args.appsCsv, "com.example.dict,com.tencent.mm,com.example.music", "重推应带 appsCsv 兜底");
+assert.ok((await page.locator("#toast").textContent()).includes("立即生效"), "应提示白名单立即生效");
+await page.locator('#sheet [data-act="close"]').first().click();
+await page.waitForTimeout(200);
+await page.evaluate(() => go("focus"));
+await page.waitForTimeout(250);
 await page.locator('[data-act="tmPause"]').click();
 await page.waitForTimeout(300);
 const paused = await page.evaluate(() => ({ dndOff: window.__guardCalls.some(c => c.cmd === "plugin:guard|dnd" && c.args.on === false), stopped: window.__guardCalls.some(c => c.cmd === "plugin:guard|stopGuard") }));

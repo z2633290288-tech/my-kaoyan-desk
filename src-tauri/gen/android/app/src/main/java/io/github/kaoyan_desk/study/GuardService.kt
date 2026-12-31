@@ -9,11 +9,13 @@ import android.app.usage.UsageEvents
 import android.app.usage.UsageStatsManager
 import android.content.Context
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.content.pm.ServiceInfo
 import android.os.Build
 import android.os.Handler
 import android.os.IBinder
 import android.os.Looper
+import android.view.inputmethod.InputMethodManager
 import android.widget.Toast
 
 // 专注守护前台服务（V1.6.39）：
@@ -23,17 +25,15 @@ import android.widget.Toast
 // Android 10+ 后台启动 Activity 依赖「显示在其他应用上层」权限（canDrawOverlays），由设置页引导用户授予。
 class GuardService : Service() {
   private val handler = Handler(Looper.getMainLooper())
-  private var whitelist: HashSet<String> = HashSet()
   private var startedAt = 0L
   private var bouncedPkg = ""
   private var bouncedAt = 0L
+  private var homePkg: String? = null
+  private var imePkgs: HashSet<String>? = null
 
   override fun onBind(intent: Intent?): IBinder? = null
 
   override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
-    val raw = intent?.getStringArrayExtra("apps") ?: arrayOf()
-    val stored = GuardStore.whitelist(this)
-    whitelist = if (stored.isNotEmpty()) HashSet(stored) else HashSet(raw.toList())
     startedAt = System.currentTimeMillis()
     val n = buildNotification()
     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
@@ -64,6 +64,8 @@ class GuardService : Service() {
           stopSelf()
           return
         }
+        // 每次轮询实时读白名单（V1.6.42）：专注中途在设置页增删白名单立即生效。
+        val whitelist = GuardStore.whitelist(this@GuardService)
         val usm = getSystemService(Context.USAGE_STATS_SERVICE) as? UsageStatsManager
         if (usm != null) {
           val events = usm.queryEvents(now - 5000, now)
@@ -74,13 +76,36 @@ class GuardService : Service() {
             // ACTIVITY_RESUMED = 1（旧系统上的 ACTIVITY_FOREGROUND 同值，编译期常量可安全用于所有 API）
             if (ev.eventType == UsageEvents.Event.ACTIVITY_RESUMED) fg = ev.packageName ?: ""
           }
-          if (fg.isNotEmpty() && fg != packageName && !whitelist.contains(fg)) bounce(fg, now)
+          if (fg.isNotEmpty() && fg != packageName && !isSystemish(fg) && !whitelist.contains(fg)) bounce(fg, now)
         }
         handler.postDelayed(this, POLL_MS)
       } catch (e: Throwable) {
         handler.postDelayed(this, POLL_MS * 2)
       }
     }
+  }
+
+  // 桌面 / 系统界面 / 输入法不属于「偷跑」，切过去不该被拉回（与无障碍拦截的过滤一致）。
+  private fun isSystemish(pkg: String): Boolean {
+    if (pkg == "android" || pkg == "com.android.systemui") return true
+    if (homePkg == null) {
+      try {
+        val home = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME)
+        homePkg = packageManager.resolveActivity(home, PackageManager.MATCH_DEFAULT_ONLY)?.activityInfo?.packageName
+      } catch (e: Throwable) {
+        homePkg = ""
+      }
+    }
+    if (pkg == homePkg) return true
+    if (imePkgs == null) {
+      imePkgs = HashSet()
+      try {
+        val ime = getSystemService(Context.INPUT_METHOD_SERVICE) as InputMethodManager
+        ime.enabledInputMethodList.forEach { imePkgs?.add(it.packageName) }
+      } catch (e: Throwable) {
+      }
+    }
+    return imePkgs?.contains(pkg) ?: false
   }
 
   private fun bounce(pkg: String, now: Long) {

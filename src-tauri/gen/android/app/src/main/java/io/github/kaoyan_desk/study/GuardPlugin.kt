@@ -162,6 +162,16 @@ class GuardPlugin(private val host: Activity) : Plugin(host) {
           if (p.isNotEmpty() && !apps.contains(p) && apps.size < 64) apps.add(p)
         }
       }
+      // 兜底（V1.6.42）：数组参数万一在桥接上丢失，用逗号分隔字符串补一枪（字符串参数已在真机验证可用）。
+      if (apps.isEmpty()) {
+        val csv = invoke.getArgs().optString("appsCsv", "")
+        if (csv.isNotBlank()) {
+          for (p in csv.split(",")) {
+            val t = p.trim()
+            if (t.isNotEmpty() && !apps.contains(t) && apps.size < 64) apps.add(t)
+          }
+        }
+      }
       GuardStore.setActive(ctx, apps)
       val intent = Intent(ctx, GuardService::class.java).putExtra("apps", apps.toTypedArray())
       if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) ctx.startForegroundService(intent) else ctx.startService(intent)
