@@ -31,6 +31,8 @@ fn main() {
                         "installedApps",
                         "startGuard",
                         "stopGuard",
+                        "a11yEnabled",
+                        "openA11y",
                     ])
                     .default_permission(tauri_build::DefaultPermissionRule::AllowAllCommands),
             ),

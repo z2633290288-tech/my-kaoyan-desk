@@ -162,6 +162,7 @@ class GuardPlugin(private val host: Activity) : Plugin(host) {
           if (p.isNotEmpty() && !apps.contains(p) && apps.size < 64) apps.add(p)
         }
       }
+      GuardStore.setActive(ctx, apps)
       val intent = Intent(ctx, GuardService::class.java).putExtra("apps", apps.toTypedArray())
       if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) ctx.startForegroundService(intent) else ctx.startService(intent)
       val o = JSObject()
@@ -175,10 +176,40 @@ class GuardPlugin(private val host: Activity) : Plugin(host) {
   @Command
   fun stopGuard(invoke: Invoke) {
     try {
+      GuardStore.setInactive(ctx)
       ctx.stopService(Intent(ctx, GuardService::class.java))
       invoke.resolve(JSObject())
     } catch (e: Throwable) {
       invoke.reject("停止守护失败：" + (e.message ?: ""))
+    }
+  }
+
+  // 无障碍守护是否已开启（V1.6.41：联想等没有悬浮窗授权页的系统用无障碍服务拦截）
+  private fun isA11yEnabled(): Boolean {
+    return try {
+      val enabled = Settings.Secure.getString(ctx.contentResolver, Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES) ?: ""
+      val full = ctx.packageName + "/" + GuardAccessibilityService::class.java.name
+      val short = ctx.packageName + "/." + GuardAccessibilityService::class.java.simpleName
+      enabled.split(':').any { val t = it.trim(); t.equals(full, true) || t.equals(short, true) }
+    } catch (e: Throwable) {
+      false
+    }
+  }
+
+  @Command
+  fun a11yEnabled(invoke: Invoke) {
+    val o = JSObject()
+    o.put("enabled", isA11yEnabled())
+    invoke.resolve(o)
+  }
+
+  @Command
+  fun openA11y(invoke: Invoke) {
+    try {
+      ctx.startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+      invoke.resolve(JSObject())
+    } catch (e: Throwable) {
+      invoke.reject("打开无障碍设置失败：" + (e.message ?: ""))
     }
   }
 }

@@ -1,21 +1,20 @@
 {
   "app": "kaoyan-desk",
-  "version": "1.6.40",
-  "releasedAt": "2026-12-31T11:45:44.901Z",
+  "version": "1.6.41",
+  "releasedAt": "2026-12-31T12:08:19.557Z",
   "notes": [
-    "新增专注守护：点击专注开始后自动开启系统勿扰（静音其他 App 通知），结束/暂停/进入休息自动恢复",
-    "专注期间切到其他 App 会被自动拉回（需授权「显示在其他应用上层」）；设置里可配置全局白名单放行指定 App",
-    "休息期间不拦截；最长守护 3 小时自动停止；仅安卓安装版",
-    "首次开启两个开关时系统会分别引导授权「勿扰」与「显示在其他应用上层」，允许一次即可"
+    "修复联想 ZUI 等没有悬浮窗授权页的设备：新增「无障碍守护」拦截路径，不依赖悬浮窗权限",
+    "设置 → 专注守护 开「拦截」→ 按引导去无障碍开启「上岸工作台 · 专注守护」即可（只监听窗口切换，不读屏幕内容）",
+    "悬浮窗与无障碍任一授权即可生效；已开无障碍时不再弹授权引导"
   ],
   "android": {
-    "url": "https://gcore.jsdelivr.net/gh/z2633290288-tech/my-kaoyan-desk@main/download/kaoyan-desk-arm64-1.6.40.apk",
+    "url": "https://gcore.jsdelivr.net/gh/z2633290288-tech/my-kaoyan-desk@main/download/kaoyan-desk-arm64-1.6.41.apk",
     "mirrors": [
-      "https://fastly.jsdelivr.net/gh/z2633290288-tech/my-kaoyan-desk@main/download/kaoyan-desk-arm64-1.6.40.apk",
-      "https://cdn.jsdelivr.net/gh/z2633290288-tech/my-kaoyan-desk@main/download/kaoyan-desk-arm64-1.6.40.apk",
-      "https://z2633290288-tech.github.io/my-kaoyan-desk/download/kaoyan-desk-arm64-1.6.40.apk"
+      "https://fastly.jsdelivr.net/gh/z2633290288-tech/my-kaoyan-desk@main/download/kaoyan-desk-arm64-1.6.41.apk",
+      "https://cdn.jsdelivr.net/gh/z2633290288-tech/my-kaoyan-desk@main/download/kaoyan-desk-arm64-1.6.41.apk",
+      "https://z2633290288-tech.github.io/my-kaoyan-desk/download/kaoyan-desk-arm64-1.6.41.apk"
     ],
-    "size": 9767510,
-    "sha256": "8b18032e8e1edeb5aa5c9735273c95a05ec0c4173fce0d1af82464470d2149ce"
+    "size": 9767566,
+    "sha256": "ee10dcdaa3451aabf4e5e0091b6bb920e20b6b8456f7a7b233860b483eba421c"
   }
 }

@@ -130,8 +130,9 @@ python3 -m http.server 8080 --bind 127.0.0.1
 
 ## 版本记录
 
-> 版本规则：`package.json`、`src-tauri/tauri.conf.json`、`src-tauri/Cargo.toml`、`APP_VERSION` 与产品迭代号保持一致（当前 `1.6.40`）；`DATA_SCHEMA_VERSION` 单独表示本机数据结构版本，详见 [版本规则](docs/versioning.md)。
+> 版本规则：`package.json`、`src-tauri/tauri.conf.json`、`src-tauri/Cargo.toml`、`APP_VERSION` 与产品迭代号保持一致（当前 `1.6.41`）；`DATA_SCHEMA_VERSION` 单独表示本机数据结构版本，详见 [版本规则](docs/versioning.md)。
 
+- V1.6.41：**专注守护 · 无障碍拦截（适配联想 ZUI 等无悬浮窗授权页的系统）**——新增 `GuardAccessibilityService`（只监听窗口切换、不读屏幕内容）：守护激活时切到非白名单 App 立即拉回；浮窗授权页缺失时引导开无障碍守护（设置 → 无障碍功能 → 上岸工作台 · 专注守护），悬浮窗与无障碍任一授权即可生效；新增 `GuardStore` 共享状态与 `a11yEnabled / openA11y` 命令。详见 [V1.6.41 无障碍拦截](docs/releases/v1.6.41/CHANGE_NOTES-v1.6.41.md)。
 - V1.6.40：**专注守护授权页适配国产系统**——小米/澎湃等系统搜不到原生悬浮窗授权页，且后台拉起还需「后台弹出界面」开关。openOverlay 改为适配链：MIUI 权限编辑页 → 原生授权页 → 应用详情页兜底，提示按落地页给出对应指引，卡内常驻手动路径说明。详见 [V1.6.40 授权页适配](docs/releases/v1.6.40/CHANGE_NOTES-v1.6.40.md)。
 - V1.6.39：**专注守护**——专注开始后自动开启系统勿扰（静音其他 App 通知，结束/暂停/进入休息自动恢复），并把偷跑出去的其他 App 自动拉回专注页（前台服务轮询 + 「显示在其他应用上层」权限）；设置 → 专注守护 可配置两个开关与全局白名单（从已装应用挑选放行）；休息期间不拦截，最长守护 3 小时自动停止；仅安卓安装版。详见 [V1.6.39 专注守护](docs/releases/v1.6.39/CHANGE_NOTES-v1.6.39.md)。
 - V1.6.38：**AI 识别星期对齐修复**——真机反馈识别结果整体错一天：提示词里 days 的星期编码（0=周日）与导入流程的约定（0=周一，weekStart 从周一起算）不一致。修复：提示词改为 0=周一…6=周日，并告知今天日期与星期（「今天 / 明天」可换算）；units 规则收紧（仅序号递进用 units，每天固定无编号任务用 task 填满 days）。详见 [V1.6.38 AI 识别星期对齐修复](docs/releases/v1.6.38/CHANGE_NOTES-v1.6.38.md)。

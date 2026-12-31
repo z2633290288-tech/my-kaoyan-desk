@@ -898,7 +898,7 @@ const MAX_IMPORT_CHARS = 256 * 1024 * 1024;
 const MAX_RECORD_CHARS = 1024 * 1024;
 const MAX_IMPORT_RECORDS = 50000;
 const MAX_IMPORT_PHOTOS = 5000;
-const APP_VERSION = "1.6.40";
+const APP_VERSION = "1.6.41";
 const DATA_SCHEMA_VERSION = 17;
 const SAFE_RECORD_ID = /^[^\u0000-\u001F\u007F\\<>"'&]{1,128}$/u;
 const FORBIDDEN_KEYS = new Set(["__proto__", "prototype", "constructor", "then"]);
@@ -5706,11 +5706,17 @@ function guardCardHTML() {
     '<p class="small muted" style="margin:0">点击专注开始后自动执行，休息和结束时自动恢复；白名单里的 App 不受拦截。只在本机生效，不上传任何数据。</p>' +
     '<label class="row small" style="gap:8px;align-items:center"><input type="checkbox" id="guardDnd"' + (g.dnd ? " checked" : "") + (native ? "" : " disabled") + '> <b>勿扰</b>：静音其他 App 的通知提醒</label>' +
     '<label class="row small" style="gap:8px;align-items:center"><input type="checkbox" id="guardBlock"' + (g.block ? " checked" : "") + (native ? "" : " disabled") + '> <b>拦截</b>：切到其他 App 会被自动拉回</label>' +
-    (native ? '<div class="small muted">第一次开启时系统会引导授权：勿扰需要「勿扰」特殊权限，拦截需要「显示悬浮窗」和「后台弹出界面」权限。如果授权页打不开或搜不到：系统设置 → 应用管理 → 上岸工作台 → 权限，把「显示悬浮窗」和「后台弹出界面」两个开关都打开（小米等国产系统必须两个都开）。最长守护 3 小时自动停止。</div>' : '<div class="small muted">这两项依赖系统权限，网页版不可用；请用安卓安装版。</div>') +
+    (native ? '<div class="small muted">第一次开启时系统会引导授权：勿扰需要「勿扰」特殊权限；拦截优先用「悬浮窗」权限，系统没有这个授权页（联想等常见）就开「无障碍守护」：设置 → 无障碍功能 → 上岸工作台 · 专注守护（只监听窗口切换，不读屏幕内容）。最长守护 3 小时自动停止。</div>' : '<div class="small muted">这两项依赖系统权限，网页版不可用；请用安卓安装版。</div>') +
     '<div class="card-head" style="margin-top:4px"><h2 style="font-size:1.05rem">全局白名单</h2><span class="small muted">专注时放行、不打扰</span></div>' +
     '<div class="row" style="flex-wrap:wrap;gap:6px">' + appChips + '</div>' +
     '<button class="btn" data-act="guardPick"' + (native ? "" : " disabled") + '>+ 添加放行 App</button>' +
     '</div></div>';
+}
+function sheetGuardPerm() {
+  openSheet(sheetHead("开启拦截权限") + '<p class="small muted" style="margin:0">「拦截」需要一个系统授权。部分系统（联想 ZUI 等）没有悬浮窗授权页，用「无障碍守护」即可——所有品牌都有这个页面：</p>' +
+    '<div style="padding:10px 0;border-bottom:1px dashed var(--line)"><b>方式一 · 无障碍守护（推荐）</b><div class="small muted" style="margin:4px 0 6px">打开后在无障碍列表里找到「上岸工作台 · 专注守护」开启。只监听窗口切换，不读取屏幕内容、不收集数据。</div><button class="btn pri" data-act="guardPermA11y" style="width:100%">去开启无障碍守护</button></div>' +
+    '<div style="padding:10px 0"><b>方式二 · 悬浮窗授权</b><div class="small muted" style="margin:4px 0 6px">如果你的系统支持「显示在其他应用上层 / 悬浮窗」，能找到就打开；找不到（如联想）用方式一。</div><button class="btn" data-act="guardPermOverlay" style="width:100%">去开悬浮窗授权</button></div>' +
+    '<button class="btn ghost" data-act="close" style="width:100%">先关掉拦截，以后再说</button>');
 }
 function paintGuardAppList() {
   const box = $("#guardAppList"); if (!box) return;
@@ -8499,6 +8505,18 @@ document.addEventListener("click", async e => {
       guardSave({ apps: g.apps }); render(); paintGuardAppList(); toast("已加入白名单：" + label); break;
     }
     case "guardAppDel": { const g = guardCfg(); guardSave({ apps: g.apps.filter(a => a.pkg !== el.dataset.pkg) }); render(); if ($("#guardAppList")) paintGuardAppList(); break; }
+    case "guardPermA11y": {
+      const fn = guardNative(); if (!fn) break;
+      try { await fn("plugin:guard|openA11y", {}); toast("在无障碍列表里找到「上岸工作台 · 专注守护」开启即可"); closeSheet(); }
+      catch (e) { toast("打不开无障碍设置：" + (typeof e === "string" ? e : "")); }
+      break;
+    }
+    case "guardPermOverlay": {
+      const fn = guardNative(); if (!fn) break;
+      try { const res = await fn("plugin:guard|openOverlay", {}); const via = res && res.via; toast(via === "details" ? "在应用详情里找悬浮窗；找不到就回来用无障碍方式" : "把「显示悬浮窗」打开即可；找不到就回来用无障碍方式"); closeSheet(); }
+      catch (e) { toast("授权页打不开，请用无障碍方式"); }
+      break;
+    }
     case "saveSettings": {
       const old = S(), oldMode = old.mode || "kaoyan";
       const mode = (($("#setMode") || {}).value && MODE_KEYS.includes($("#setMode").value)) ? $("#setMode").value : oldMode;
@@ -8865,7 +8883,11 @@ document.addEventListener("change", e => {
       (async () => {
         try {
           if (k === "dnd") { const r = await fn("plugin:guard|policyAccess", {}); if (!r.granted) { toast("请在系统页允许「勿扰」授权，回来即生效"); await fn("plugin:guard|openPolicyAccess", {}); } }
-          else { const r = await fn("plugin:guard|overlayGranted", {}); if (!r.granted) { const res = await fn("plugin:guard|openOverlay", {}); const via = res && res.via; toast(via === "details" ? "请在应用详情 → 权限里开「显示悬浮窗」和「后台弹出界面」" : "请把「显示悬浮窗」和「后台弹出界面」两个开关都打开，回来即生效"); } }
+          else {
+            const ov = await fn("plugin:guard|overlayGranted", {}); if (ov.granted) return;
+            const ay = await fn("plugin:guard|a11yEnabled", {}); if (ay.enabled) { toast("已用无障碍守护生效，专注时切走会被拉回"); return; }
+            sheetGuardPerm();
+          }
         } catch (e) {}
       })();
     }

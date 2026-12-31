@@ -1,4 +1,5 @@
 <resources>
     <string name="app_name">"上岸工作台"</string>
     <string name="main_activity_title">"上岸工作台"</string>
+    <string name="guard_a11y_desc">"专注守护：专注计时期间，切到非白名单 App 时自动把「上岸工作台」拉回前台。只监听窗口切换，不读取屏幕内容、不收集任何数据。"</string>
 </resources>
