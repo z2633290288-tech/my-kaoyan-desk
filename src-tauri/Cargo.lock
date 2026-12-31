@@ -1833,7 +1833,7 @@ dependencies = [
 
 [[package]]
 name = "kaoyan-desk"
-version = "1.6.36"
+version = "1.6.37"
 dependencies = [
  "base64 0.22.1",
  "reqwest 0.12.28",
