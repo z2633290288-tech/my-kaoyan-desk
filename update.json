@@ -1,19 +1,22 @@
 {
   "app": "kaoyan-desk",
-  "version": "1.6.35",
-  "releasedAt": "2026-12-31T07:50:03.637Z",
+  "version": "1.6.36",
+  "releasedAt": "2026-12-31T09:12:21.232Z",
   "notes": [
-    "规划页「2028 总规划」整体换成《目标 425 分 备考作战表（新教材版）》：电子章节按新教材重排（第 1–11 章模拟、第 12–17 章数字），新增逐题失分账、阶段检查点、三条纪律三张卡片，三阶段补硬指标，词汇口径改为《3000→4000 词汇计划》",
-    "写入行为不变：仍是 9 条每周计划 + 7 个阶段目标 + 学习目标 + 考试日期 2028-03-25 + 四科目标 80/80/85/180；已写入过的旧条目重新同步时按新内容更新"
+    "「导入学长的规划 → 识别」接入 AI：口语化规划也能认对科目、章节、讲次和跨度",
+    "设置 → AI 辅助 配置服务（推荐智谱 GLM glm-4-flash 免费额度，也支持 DeepSeek / Kimi / 自定义 OpenAI 兼容接口），Key 只存本机",
+    "AI 只在点「识别」时收到规划文本和知识库章节名，不上传学习记录、错题、笔记、照片",
+    "AI 失败自动退回本地识别，网页版行为不变",
+    "「更多」页移除屏幕时间入口（统计页里已有同一张卡片，功能不变）"
   ],
   "android": {
-    "url": "https://gcore.jsdelivr.net/gh/z2633290288-tech/my-kaoyan-desk@main/download/kaoyan-desk-arm64-1.6.35.apk",
+    "url": "https://gcore.jsdelivr.net/gh/z2633290288-tech/my-kaoyan-desk@main/download/kaoyan-desk-arm64-1.6.36.apk",
     "mirrors": [
-      "https://fastly.jsdelivr.net/gh/z2633290288-tech/my-kaoyan-desk@main/download/kaoyan-desk-arm64-1.6.35.apk",
-      "https://cdn.jsdelivr.net/gh/z2633290288-tech/my-kaoyan-desk@main/download/kaoyan-desk-arm64-1.6.35.apk",
-      "https://z2633290288-tech.github.io/my-kaoyan-desk/download/kaoyan-desk-arm64-1.6.35.apk"
+      "https://fastly.jsdelivr.net/gh/z2633290288-tech/my-kaoyan-desk@main/download/kaoyan-desk-arm64-1.6.36.apk",
+      "https://cdn.jsdelivr.net/gh/z2633290288-tech/my-kaoyan-desk@main/download/kaoyan-desk-arm64-1.6.36.apk",
+      "https://z2633290288-tech.github.io/my-kaoyan-desk/download/kaoyan-desk-arm64-1.6.36.apk"
     ],
-    "size": 8034902,
-    "sha256": "89b368929f293236d83b7907daa424d957e9f9702a8a7a95981645f5a45f8c05"
+    "size": 9755222,
+    "sha256": "90bff17ea89b3b40bda63c7521d1f1f64ff88588ac4cd5c2765faa838eaee668"
   }
 }

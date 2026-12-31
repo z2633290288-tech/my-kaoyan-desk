@@ -50,7 +50,7 @@ assert.match(moreText, /学习/);
 assert.match(moreText, /复习与计划/);
 assert.match(moreText, /数据与工具/);
 assert.equal(await page.locator("#main details").count(), 3);
-assert.equal(await page.locator("#main .more-grid button").count(), 12); // V1.6.31 新增「屏幕时间」入口
+assert.equal(await page.locator("#main .more-grid button").count(), 11); // V1.6.31 新增「屏幕时间」，V1.6.36 移除该入口（统计页已有）
 assert.equal(await page.locator("#main details[open]").count(), 3);
 assert.equal(await page.locator('#main .more-grid button[data-v="mistakes"]').count(), 0);
 assert.equal(await page.locator('#main button[data-v="today"]').count(), 0);

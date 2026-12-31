@@ -2,7 +2,7 @@
 // 1) 安卓安装版：读取系统「使用情况访问」记录 → 当天各 App 前台时长列表（名称、图标、时长、占比条、分钟刻度、合计）；
 //    左右切换日期；点击单个 App 打开近一周趋势弹层（7 天柱状图、当天高亮、合计/日均/最高）；390px 无横向溢出；
 // 2) 未开启「使用情况访问」权限：显示开启引导 → 去系统设置 → 返回后自动重新检查并加载；未授权时不请求 daily；
-// 3) 读取失败显示原因可重试；网页版 / 电脑版显示「仅安卓安装版支持」；更多页有「屏幕时间」入口；
+// 3) 读取失败显示原因可重试；网页版 / 电脑版显示「仅安卓安装版支持」；统计页内嵌同一张卡片；V1.6.36 起「更多」不再列屏幕时间入口（统计页已有）；
 //    统计页（vStats）内嵌同一张屏幕时间卡片：加载、切换日期、点 App 看一周趋势；
 //    最近 7 天快捷按钮一点即切、记住上次选的日期（重进 / 刷新不跳回今天）、未来日期被拒（V1.6.33）；
 // 4) 原生侧配置：PACKAGE_USAGE_STATS、queries(MAIN/LAUNCHER)、usage 插件命令与 capabilities、UsagePlugin 关键实现。
@@ -31,7 +31,8 @@ const url = `http://127.0.0.1:${server.address().port}/index.html`;
 {
   const html = await readFile(join(root, "index.html"), "utf8");
   assert.ok(html.includes('["usage","屏幕时间"]'), "VIEWS 应包含 usage 视图");
-  assert.ok(html.includes('["usage", "屏幕时间", "每天各 App 前台运行时长与一周趋势"]'), "更多页应有屏幕时间入口");
+  assert.ok(!html.includes('["usage", "屏幕时间", "每天各 App 前台运行时长与一周趋势"]'), "V1.6.36 起更多页不应再有屏幕时间入口（统计页已有）");
+  assert.ok(html.includes('usageCardHTML(true)'), "统计页应内嵌屏幕时间卡片");
   assert.ok(html.includes("plugin:usage|"), "前端应通过 plugin:usage| 调用原生插件");
   assert.ok(html.includes("usage: vUsage") && html.includes("function vUsage()"), "render 应分发到 vUsage");
   const manifest = await readFile(join(root, "src-tauri/gen/android/app/src/main/AndroidManifest.xml"), "utf8");
@@ -114,10 +115,8 @@ async function openApp(ctx) {
   await ctx.addInitScript(usageInit({ granted: true }));
   const page = await openApp(ctx);
 
-  // 更多页有入口，点击进入
-  await page.evaluate(() => go("more"));
-  await page.waitForSelector('.more-grid button[data-v="usage"]');
-  await page.locator('.more-grid button[data-v="usage"]').click();
+  // V1.6.36 起「更多」不再列屏幕时间入口，独立页经 #usage 直达
+  await page.evaluate(() => go("usage"));
   await page.waitForSelector(".usage-row", { timeout: 6000 });
   await page.waitForTimeout(250);
 

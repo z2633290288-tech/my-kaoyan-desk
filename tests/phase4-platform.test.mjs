@@ -277,13 +277,14 @@ async function openPage() {
   const privacy = await page.evaluate(async () => {
     const s = vSetup(); const sync = syncCardHTML();
     const ai = await AI.suggest("note", { text: "secret" });
-    return { setup: s, sync, ai, keyStored: DB.get("meta", "aiCfg") };
+    return { setup: s, sync, ai, keyStored: DB.get("meta", "aiCfg"), aiCfgLocalOnly: isSyncableRecord("meta", { id: "aiCfg" }) };
   });
-  assert.match(privacy.setup, /应用版本/);
-  assert.match(privacy.setup, /AI 辅助（预留）/);
+  assert.match(privacy.setup, /AI 辅助/);
+  assert.match(privacy.setup, /不上传学习记录/);
   assert.match(privacy.sync, /同步只上传学习记录和照片/);
   assert.equal(privacy.ai.fallback, "local-analysis");
   assert.equal(privacy.keyStored, null);
+  assert.equal(privacy.aiCfgLocalOnly, false, "meta/aiCfg 应在 LOCAL_ONLY_META 中：不随云同步上传");
   assert.deepEqual(errors, []);
   await context.close();
 }

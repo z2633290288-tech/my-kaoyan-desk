@@ -80,7 +80,7 @@ for (const r of tabResults) {
 }
 const more = tabResults.find(x => x.tab === "more-groups");
 assert.equal(more.groups, 3);
-assert.equal(more.buttons, 12); // 知识体系、考试模式、错题、计划、题库入口已下掉/合并；V1.6.31 新增「屏幕时间」
+assert.equal(more.buttons, 11); // 知识体系、考试模式、错题、计划、题库入口已下掉/合并；V1.6.31 新增「屏幕时间」，V1.6.36 移除（统计页已有）
 
 assert.deepEqual(errors, []);
 await browser.close();

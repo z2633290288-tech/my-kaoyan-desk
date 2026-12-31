@@ -338,6 +338,83 @@ async fn export_file(_name: String, _content: String) -> Reply<bool> {
     Err("Android 版暂不支持直接保存导出文件".into())
 }
 
+// AI 识别（V1.6.36）：把用户在设置里配置的 OpenAI 兼容 chat/completions 接口转发一次。
+// 只做透明代理：Key 与请求只来自本机用户配置，响应原样返回给前端做 JSON 校验。
+#[tauri::command]
+async fn ai_chat(
+    base_url: String,
+    api_key: String,
+    model: String,
+    system: Option<String>,
+    prompt: String,
+) -> Reply<String> {
+    if !(base_url.starts_with("https://")
+        || base_url.starts_with("http://127.0.0.1")
+        || base_url.starts_with("http://localhost"))
+    {
+        return Err("接口地址必须是 https:// 开头".into());
+    }
+    if base_url.len() > 2_048 || model.len() > 200 || api_key.len() > 4_096 {
+        return Err("AI 配置超出长度限制".into());
+    }
+    if prompt.is_empty() || prompt.len() > 200_000 {
+        return Err("提示文本为空或超过 200KB".into());
+    }
+    let client = reqwest::Client::builder()
+        .timeout(std::time::Duration::from_secs(60))
+        .connect_timeout(std::time::Duration::from_secs(15))
+        .build()
+        .map_err(|e| format!("AI 客户端初始化失败：{e}"))?;
+    let mut messages = Vec::with_capacity(2);
+    if let Some(sys) = system.filter(|s| !s.trim().is_empty()) {
+        if sys.len() <= 32_000 {
+            messages.push(serde_json::json!({"role": "system", "content": sys}));
+        }
+    }
+    messages.push(serde_json::json!({"role": "user", "content": prompt}));
+    let body = serde_json::json!({
+        "model": model,
+        "messages": messages,
+        "temperature": 0.1,
+        "max_tokens": 4000,
+        "stream": false,
+    });
+    let resp = client
+        .post(&base_url)
+        .header("Authorization", format!("Bearer {api_key}"))
+        .json(&body)
+        .send()
+        .await
+        .map_err(|e| {
+            if e.is_timeout() {
+                "AI 接口超时（60 秒）".to_string()
+            } else if e.is_connect() {
+                "AI 接口连接失败，检查网络或接口地址".to_string()
+            } else {
+                format!("AI 请求失败：{e}")
+            }
+        })?;
+    let status = resp.status();
+    let data: Value = resp.json().await.map_err(|_| "AI 返回的不是 JSON".to_string())?;
+    if !status.is_success() {
+        let msg = data
+            .get("error")
+            .and_then(|e| e.get("message"))
+            .and_then(Value::as_str)
+            .or_else(|| data.get("message").and_then(Value::as_str))
+            .unwrap_or("未知错误");
+        return Err(format!("AI 接口错误 {status}：{msg}"));
+    }
+    let content = data
+        .get("choices")
+        .and_then(|c| c.get(0))
+        .and_then(|c| c.get("message"))
+        .and_then(|m| m.get("content"))
+        .and_then(Value::as_str)
+        .ok_or("AI 返回缺少内容")?;
+    Ok(content.to_string())
+}
+
 #[cfg(target_os = "android")]
 mod updater {
     use tauri::{
@@ -425,6 +502,7 @@ pub fn run() {
             read_photo,
             clear_photos,
             export_file,
+            ai_chat,
             lan::lan_start,
             lan::lan_stop,
             lan::lan_host_poll,
