@@ -58,6 +58,7 @@ node tests/phase6-csp-inline-style.test.mjs
 node tests/phase6-tablet-focus-layout.test.mjs
 node tests/phase6-screen-time.test.mjs
 node tests/phase6-haptics.test.mjs
+node tests/phase6-zen-center.test.mjs
 ```
 
 - `phase1-security.test.mjs`：图片白名单、备份校验、恶意导入、页面渲染、页面切换、刷新后数据、导入失败回滚。
@@ -112,8 +113,9 @@ node tests/phase6-haptics.test.mjs
 - `phase6-tablet-focus-layout.test.mjs`：V1.6.30 平板显示与专注页间距——`html.native` 安全区归零规则与 `:root` 变量定义、页面内只有 4 处 `env(safe-area-inset*)`；平板 1100×720 模拟原生 `__TAURI__` + 30px 顶部 / 40px 左侧安全区时 `.topnav` padding-top 为 10px、`html` 为 0、`main` 左边距 28px（不再叠加），网页版同样变量下仍为 40 / 30 / 40（env 路径保留）；`.focus-normal` 宽屏 gap 22px、手机 12px，模式行与科目行间距平板 28px / 手机 16px；390px 无横向溢出、首屏可见科目行，全程无页面错误。
 - `phase6-screen-time.test.mjs`：V1.6.31 屏幕时间（App 前台运行时间）——静态检查 `VIEWS`/更多页入口/`plugin:usage|`/AndroidManifest（`PACKAGE_USAGE_STATS`、`<queries>` MAIN/LAUNCHER、`xmlns:tools`）/`build.rs` 四个命令/`capabilities` 的 `usage:default`/`lib.rs` 注册 `UsagePlugin`/Kotlin 关键 API；安卓 390px 模拟原生桥：更多页入口进入、5 行按降序与时长文案、条宽比例与最小宽度、刻度 0…480、合计、今天禁用右箭头、只请求一次当天数据；切换前一天/回到今天；点击打开一周趋势弹层（7 列、当天高亮、100% 柱高、「—」、合计/最高、`week` 参数、关闭）；未授权卡片文案、不请求 daily、`openSettings` 调用、授权后 `visibilitychange` 自动加载；读取失败显示原因并可重试；平板 1100 无溢出、网页版显示「仅安卓安装版支持」；V1.6.33 起还覆盖**统计页（vStats）内嵌屏幕时间卡片**：卡片标题「屏幕时间」、5 行按降序、只请求一次当天数据、统计页无横向溢出、原有统计内容保留、统计页内切换日期仍留在统计页、点行打开一周趋势弹层并关闭；最近 7 天快捷按钮（今天/昨天/周几，一点即切、高亮跟随）、所选日期写入 `meta.usageSel` 后刷新（退出重进）仍停在上次选的日期（独立页与统计页都一样）、点今天回今天并清空保存、未来日期被拒绝并提示。
 - `phase6-haptics.test.mjs`：V1.6.32 原生震动——静态检查 `HAPTIC` 模块、`plugin:haptics|vibrate / cancel`、`alarm` 不再直接依赖 `navigator.vibrate`、`build.rs`/`capabilities`/`lib.rs` 注册与 `HapticsPlugin.kt` 关键 API；安卓模拟桥：专注到点立即调用原生震动 `{pattern:[500,200,500,200,500], alarm:true}`、不调用 `navigator.vibrate` 震动、进入休息页、1.7 秒后第 2 轮、`stopAlarm` 调用 `cancel` 后不再震动、休息结束 `{pattern:[300,150,300,150,300], alarm:true}`、原生失败回退 `navigator.vibrate`；网页版仍用 `navigator.vibrate` 与 `vibrate(0)`。
+- `phase6-zen-center.test.mjs`：V1.6.34 沉浸模式整屏居中——手机 390×844：沉浸前窄屏布局为贴顶（flex-start），进入沉浸后 `.focus-page` 占满整屏可用高度（top=14、bottom≥vh-17）、内容块整体垂直居中（偏移≤8px）、main 底部内边距 16px、无纵向/横向滚动，退出沉浸恢复贴顶布局；平板 1100×720：沉浸下 bottom≥vh-23、底部内边距 22px、内容块居中。
 - Rust 后端参数校验、SQLite 读写和局域网传输层测试（含发现回环、照片列表、/nudge 路径白名单）在 `src-tauri/lib.rs`、`src-tauri/lan.rs` 的 `#[cfg(test)]` 模块中；`verify.yml` 会安装 Linux Tauri 依赖并运行 `cargo test --locked --manifest-path src-tauri/Cargo.toml`。
 
 这两个 Playwright 测试会启动本机临时 HTTP 服务，不会修改项目数据文件；桌面桥接测试会先生成被 `.gitignore` 忽略的 `src-tauri/web/`。
 
-GitHub Actions 的 `verify.yml` 会安装 `playwright` 包并使用系统 Chrome（`PLAYWRIGHT_CHANNEL=chrome`）运行全部五十二套测试，避免在 CI 中额外下载 Chromium。
+GitHub Actions 的 `verify.yml` 会安装 `playwright` 包并使用系统 Chrome（`PLAYWRIGHT_CHANNEL=chrome`）运行全部五十三套测试，避免在 CI 中额外下载 Chromium。
