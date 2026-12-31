@@ -1,6 +1,6 @@
 [package]
 name = "kaoyan-desk"
-version = "1.6.35"
+version = "1.6.36"
 edition = "2021"
 license = "MIT"
 authors = ["Kaoyan Desk contributors"]
@@ -23,6 +23,7 @@ tauri = { version = "2", features = [] }
 base64 = "0.22"
 rusqlite = { version = "0.37", features = ["bundled"] }
 serde_json = "1"
+reqwest = { version = "0.12", default-features = false, features = ["rustls-tls", "json"] }
 
 [target.'cfg(not(target_os = "android"))'.dependencies]
 rfd = "0.15"

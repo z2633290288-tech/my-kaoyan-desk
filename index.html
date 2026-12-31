@@ -898,7 +898,7 @@ const MAX_IMPORT_CHARS = 256 * 1024 * 1024;
 const MAX_RECORD_CHARS = 1024 * 1024;
 const MAX_IMPORT_RECORDS = 50000;
 const MAX_IMPORT_PHOTOS = 5000;
-const APP_VERSION = "1.6.35";
+const APP_VERSION = "1.6.36";
 const DATA_SCHEMA_VERSION = 17;
 const SAFE_RECORD_ID = /^[^\u0000-\u001F\u007F\\<>"'&]{1,128}$/u;
 const FORBIDDEN_KEYS = new Set(["__proto__", "prototype", "constructor", "then"]);
@@ -3473,7 +3473,6 @@ function vMore() {
       ["summary", "年度总结", "年度学习总结和导出"],
       ["graph", "图谱", "知识掌握情况一览"],
       ["school", "院校", "分数线与关键时间点"],
-      ["usage", "屏幕时间", "每天各 App 前台运行时长与一周趋势"],
       ["notices", "通知中心", "提醒、报告和同步状态"],
       ["setup", "设置", "备份、恢复和系统设置"]
     ]]
@@ -5565,13 +5564,110 @@ function busyDay(d) {
   for (const x of ts) { let b = cand[0]; for (const c of cand) if (load[c] < load[b]) b = c; x.date = b; load[b]++; DB.put("todos", x); }
   return { n: ts.length, undo: () => old.forEach(o => DB.put("todos", o)) };
 }
+/* ====================== AI 识别（V1.6.36） ====================== */
+const AI_PROVIDERS = {
+  off: { name: "不使用 AI（本地识别）", baseUrl: "", model: "" },
+  zhipu: { name: "智谱 GLM", baseUrl: "https://open.bigmodel.cn/api/paas/v4/chat/completions", model: "glm-4-flash" },
+  deepseek: { name: "DeepSeek", baseUrl: "https://api.deepseek.com/chat/completions", model: "deepseek-chat" },
+  moonshot: { name: "Kimi", baseUrl: "https://api.moonshot.cn/v1/chat/completions", model: "moonshot-v1-8k" },
+  custom: { name: "自定义（OpenAI 兼容）", baseUrl: "", model: "" },
+};
+function aiCfg() { const a = DB.get("meta", "aiCfg") || {}; return { provider: AI_PROVIDERS[a.provider] ? a.provider : "off", baseUrl: String(a.baseUrl || ""), model: String(a.model || ""), key: String(a.key || "") }; }
+function saveAiCfg(patch) { DB.put("meta", { id: "aiCfg", ...aiCfg(), ...patch, updatedAt: Date.now() }); }
+function aiReady() { const c = aiCfg(); return c.provider !== "off" && !!c.baseUrl && !!c.model && !!c.key; }
+function aiInvoke() { return window.__TAURI__ && window.__TAURI__.core && typeof window.__TAURI__.core.invoke === "function" ? window.__TAURI__.core.invoke : null; }
+async function aiChat(prompt, system) {
+  const fn = aiInvoke();
+  if (!fn) throw "AI 识别要装到桌面 / 安卓版才能用，网页版请继续用本地识别";
+  const c = aiCfg();
+  if (!aiReady()) throw "先到 设置 → AI 辅助 配置服务和 Key";
+  return String(await fn("ai_chat", { baseUrl: c.baseUrl, apiKey: c.key, model: c.model, system: system || "", prompt: String(prompt).slice(0, 200000) }) || "");
+}
+function extractJson(text) {
+  let t = String(text || "").trim();
+  const fence = t.match(/```(?:json)?\s*([\s\S]*?)```/i); if (fence) t = fence[1].trim();
+  const a = t.indexOf("{"), b = t.lastIndexOf("}");
+  if (a < 0 || b <= a) throw "AI 没返回 JSON";
+  return JSON.parse(t.slice(a, b + 1));
+}
+async function aiParsePlan(text, d) {
+  const subjList = SK.map(k => SUBJ[k].name + "=" + k).join("、");
+  const kbList = SK.map(k => k + " 章节名: " + (KB[k] || []).map(c => c.name).join("、")).join("\n");
+  const sys = "你是备考规划解析器，只输出一个 JSON 对象，不要解释，不要 markdown 代码块。";
+  const prompt = "把用户粘贴的备考规划解析成 JSON。\n" +
+    "可用科目（subj 字段只能取这些键值）：" + subjList + "。\n" +
+    "各科知识库章节名（block 的 chapters 尽量照抄这些名字）：\n" + kbList + "\n" +
+    '输出格式：{"span":1到4的整数,"items":[...]}。span=文本说几周内完成（取整数周，没写就 ' + (+d.span || 1) + "）。\n" +
+    "items 每个元素四选一：\n" +
+    '1) {"kind":"units","subj":"科目","pre":"课程或资料名前缀","unit":"讲","from":1,"to":6,"days":[周几]} — 看/听第 X 到第 Y 讲（节/课/单元/集/章）；序号用阿拉伯数字；unit 取 讲|节|课|单元|集|章 之一。\n' +
+    '2) {"kind":"block","subj":"科目","chapters":["章节名"],"days":[周几]} — 学完某些章节/知识点/专题；chapters 从上面章节名里挑最接近的，可给多个。\n' +
+    '3) {"kind":"task","subj":"科目","title":"任务名","days":[周几]} — 具体任务（做真题、写作文、刷题等），title 不超过 30 字。\n' +
+    '4) {"kind":"skip","subj":"科目","title":"这段时间先不排"} — 文本说某科先放一放/暂停/不学。\n' +
+    "days 用 0-6（0=周日，1=周一…6=周六），文本没写周几就给 []。一行里有几件事就拆几个 item；文本没提到的内容不要编；不要输出注释。\n" +
+    "规划文本：\n<<<\n" + text.slice(0, 5000) + "\n>>>";
+  const json = extractJson(await aiChat(prompt, sys));
+  if (!json || !Array.isArray(json.items)) throw "AI 返回结构不对";
+  const nrmDays = v => [...new Set((Array.isArray(v) ? v : []).map(x => +x).filter(x => Number.isInteger(x) && x >= 0 && x <= 6))].sort();
+  const items = [];
+  for (const it of json.items.slice(0, 40)) {
+    if (!it || typeof it !== "object") continue;
+    const kind = it.kind; let subj = SK.includes(it.subj) ? it.subj : null;
+    if (kind === "skip") { if (subj) items.push({ k: uid(), kind: "skip", subj, title: "这段时间先不排", days: [], auto: false }); continue; }
+    if (!subj) continue;
+    if (kind === "units") {
+      const a = Math.max(1, Math.floor(+it.from || 1)); const b = Math.min(a + 39, Math.max(a, Math.floor(+it.to || a)));
+      const pre = String(it.pre || SUBJ[subj].name).slice(0, 24); const unit = /^(讲|节|课|单元|集|章)$/.test(it.unit) ? it.unit : "讲";
+      const days = nrmDays(it.days);
+      items.push({ k: uid(), kind: "units", subj, pre, unit, units: Array.from({ length: b - a + 1 }, (_, i) => a + i), title: pre + " 第 " + a + (b > a ? "-" + b : "") + " " + unit, days: days.length ? days : workdays(d), auto: false });
+      continue;
+    }
+    if (kind === "block") {
+      const names = (Array.isArray(it.chapters) ? it.chapters : []).map(x => String(x).trim()).filter(Boolean).slice(0, 8);
+      const days = nrmDays(it.days);
+      const chs = []; const seen = new Set();
+      for (const nm of names) for (const c of matchKB(subj, nm)) if (!seen.has(c.name)) { seen.add(c.name); chs.push(c); }
+      if (chs.length) {
+        const kps = chs.flatMap(c => c.kps).filter(k => (prog(k.id).status || 0) !== 3);
+        items.push({ k: uid(), kind: "block", subj, kps: (kps.length ? kps : chs.flatMap(c => c.kps)).map(k => k.id), title: chs.map(c => c.name).join("、").slice(0, 60), days: days.length ? days : workdays(d), auto: false });
+      } else if (names.length) {
+        items.push({ k: uid(), kind: "task", subj, title: names.join("、").slice(0, 60), days, auto: !days.length });
+      }
+      continue;
+    }
+    if (kind === "task") {
+      const title = String(it.title || "").trim().slice(0, 60); if (!title) continue;
+      const days = nrmDays(it.days);
+      items.push({ k: uid(), kind: "task", subj, title, days, auto: !days.length });
+    }
+  }
+  const sp = Math.floor(+json.span || 0);
+  if (sp >= 1 && sp <= 4 && !d.spanSet) d.span = sp;
+  spreadDays(items.filter(x => x.kind === "task"), d.sunRest);
+  return items;
+}
+async function aiPlanParse(d) {
+  const btn = document.querySelector('#sheet [data-act="wpParse"]');
+  if (btn) { btn.disabled = true; btn.textContent = "AI 识别中…"; }
+  let items = null, aiErr = "";
+  try { items = await aiParsePlan(d.text, d); } catch (e) { aiErr = typeof e === "string" ? e : (e && e.message) || ""; }
+  if (d !== ui.wpd) return;
+  if (items && items.length) {
+    const has = new Set(items.map(x => x.subj)); for (const k of SK) if (!has.has(k)) { const di = defaultItem(k, d); if (di) items.push(di); }
+    d.items = items; sheetImport(); toast("AI 认出 " + items.length + " 块内容，检查一下再排进去");
+    return;
+  }
+  const its = parsePlan(d.text, d); const has = new Set(its.map(x => x.subj)); for (const k of SK) if (!has.has(k)) { const di = defaultItem(k, d); if (di) its.push(di); }
+  if (!its.length) { toast("没认出内容，换行分开试试" + (aiErr ? "（" + aiErr + "）" : "")); return; }
+  d.items = its; sheetImport(); if (aiErr) toast("AI 识别没成功（" + aiErr + "），已用本地识别");
+}
 function sheetImport() {
   const d = ui.wpd || (ui.wpd = { text: "", wk: [5, 6, 0].includes(new Date().getDay()) ? addDays(weekStart(), 7) : weekStart(), sunRest: true, span: 1, items: null, replace: true });
   if (!d.items) {
     openSheet(sheetHead("导入学长的规划") + '<textarea id="wpText" rows="8" placeholder="把学长发的规划整段粘贴进来&#10;&#10;例如：&#10;数学：张宇基础 30 讲 第 1-6 讲；高数看完极限和导数&#10;408：数据结构 线性表、栈和队列">' + esc(d.text) + "</textarea>" +
       '<div class="small muted">从哪周开始</div><div class="row" style="gap:6px">' + [weekStart(), addDays(weekStart(), 7)].map((w, i) => '<button class="pillbtn' + (d.wk === w ? " on" : "") + '" data-act="wpWk" data-d="' + w + '">' + (i ? "下周 " : "本周 ") + wkLabel(w) + "</button>").join("") + "</div>" +
       '<div class="small muted">这些内容多久完成（文字里写了“两周内”会自动选）</div><div class="row" style="gap:6px">' + [1, 2, 3, 4].map(n => '<button class="pillbtn' + (d.span === n ? " on" : "") + '" data-act="wpSpan" data-n="' + n + '">' + n + " 周</button>").join("") + '<button class="pillbtn' + (d.sunRest ? " on" : "") + '" data-act="wpSun">周日留作机动</button></div>' +
-      '<button class="btn pri" data-act="wpParse" style="width:100%">识别</button><div class="row" style="justify-content:space-between"><button class="btn ghost sm" data-act="wpTpl">给学长一个模板</button><button class="btn ghost sm" data-act="wpDef">学长这次没给，按默认节奏排</button></div>');
+      '<button class="btn pri" data-act="wpParse" style="width:100%">识别</button><div class="row" style="justify-content:space-between"><button class="btn ghost sm" data-act="wpTpl">给学长一个模板</button><button class="btn ghost sm" data-act="wpDef">学长这次没给，按默认节奏排</button></div>' +
+      '<div class="small muted" style="margin-top:6px">' + (aiReady() ? "AI 已接管识别：乱一点、口语一点的规划也能认对科目、章节和讲次，认完可逐条改；AI 失败会自动退回本地识别。" : aiInvoke() ? "想认得更准？到 设置 → AI 辅助 选一个服务并填上 Key，AI 会自动接管这里的识别。" : "本地识别按行拆分；AI 识别（认得更准）需安装版并在 设置 → AI 辅助 配置后自动生效。") + "</div>");
     return;
   }
   const bad = d.items.filter(x => !x.subj).length; const old = planTodos(d.wk).filter(x => x.plan && !x.done).length;
@@ -6573,7 +6669,22 @@ function vSetup() {
     (ui.confirm === "clear" ? '<div class="note-banner"><b class="warn">确定清除全部数据？</b> 这一步无法撤销，建议先导出备份。<div class="row" style="margin-top:8px"><button class="btn danger" data-act="doClear">确定清除</button><button class="btn" data-act="cancelConfirm">取消</button></div></div>' : "") +
     '<div id="exportBox"></div></div></div>' + lanCardHTML() + syncCardHTML() +
   '<div class="card"><div class="card-head"><h2>在手机和 iPad 上使用</h2></div><ol class="small" style="margin:0;padding-left:1.2em;display:grid;gap:6px"><li>用手机打开这个页面的链接。iPhone / iPad 建议用 Safari，安卓用 Chrome。</li><li>以后放到自己的网址后，可以点“分享 → 添加到主屏幕”，像 App 一样打开。</li><li>在上面的“多端同步”里登录同一个账号，各台设备的数据会自动合并。安卓 / Windows 安装版还可以用上方的“局域网互传（同一 Wi-Fi）”：配对一次后，两台都打开应用并连同一 Wi-Fi 会自动同步，不需要账号和网络，也不用每次进设置页。</li><li>没设置同步时，每台设备的数据是分开的，可以用导出 / 导入搬过去。</li></ol></div>' +
-  '<div class="card"><div class="card-head"><h2>AI 辅助（预留）</h2><span class="small muted">默认关闭</span></div><p class="small muted" style="margin:0">当前版本不调用外部 AI 服务，也不会上传学习记录、错题、笔记或图片。后续接入时必须由用户显式同意并单独配置；本机分析、复习和统计功能不依赖 AI。</p></div>';
+  aiCardHTML();
+}
+
+function aiCardHTML() {
+  const c = aiCfg(); const p = AI_PROVIDERS;
+  return '<div class="card"><div class="card-head"><h2>AI 辅助</h2><span class="small muted">' + (aiReady() ? "已启用 · 用于规划识别" : "默认关闭") + '</span></div><div class="form">' +
+    '<p class="small muted" style="margin:0">让「导入学长的规划」的识别更聪明：贴进来更乱、更口语的规划也能认对科目、章节和讲次。只在点「识别」时把规划文本和知识库章节名发给所选服务，<b>不上传学习记录、错题、笔记或图片</b>；API Key 存在本机专用记录里，<b>不进备份、不随云同步 / 局域网互传上传</b>。AI 识别需安装版（安卓 / Windows），网页版自动退回本地识别。</p>' +
+    '<label class="f"><span>AI 服务</span><select id="setAiProv">' + Object.keys(p).map(k => '<option value="' + k + '"' + (c.provider === k ? " selected" : "") + ">" + esc(p[k].name) + "</option>").join("") + '</select></label>' +
+    '<div class="grid g2" style="gap:10px">' +
+      '<label class="f"><span>接口地址</span><input type="text" id="setAiUrl" value="' + esc(c.baseUrl) + '" placeholder="https://…/chat/completions"></label>' +
+      '<label class="f"><span>模型</span><input type="text" id="setAiModel" value="' + esc(c.model) + '" placeholder="glm-4-flash"></label>' +
+    '</div>' +
+    '<label class="f"><span>API Key</span><input type="password" id="setAiKey" value="' + esc(c.key) + '" autocomplete="off" placeholder="在所选服务的后台创建"></label>' +
+    '<div class="row"><button class="btn pri" data-act="aiSave">保存 AI 配置</button><button class="btn" data-act="aiTest">测试连接</button>' + (c.provider !== "off" || c.baseUrl || c.key ? '<button class="btn danger" data-act="aiClear">清除</button>' : "") + '</div>' +
+    '<div class="small muted">推荐智谱 GLM：glm-4-flash 对规划识别够用且有免费额度；DeepSeek / Kimi / 其他 OpenAI 兼容接口也行。保存后「导入学长的规划 → 识别」自动走 AI。</div>' +
+    '</div></div>';
 }
 
 /* ====================== 更多（手机） ====================== */
@@ -6632,7 +6743,7 @@ function compress(file, maxSide) {
 }
 
 /* ====================== 备份 ====================== */
-const LOCAL_ONLY_META = ["syncCfg", "syncState", "timer", "bulkSeen", "device", "notifications", "activityLog", "backupState", "modeIsolation", "lanCfg"];
+const LOCAL_ONLY_META = ["syncCfg", "syncState", "timer", "bulkSeen", "device", "notifications", "activityLog", "backupState", "modeIsolation", "lanCfg", "aiCfg"];
 function backupAllowed(col, record) {
   return col !== "meta" || !LOCAL_ONLY_META.includes(record.id);
 }
@@ -7876,7 +7987,7 @@ const USAGE = (() => {
 })();
 
 const USAGE_NOTE = "*根据手机系统日志推算，非精确数据仅供参考；数据只在本机读取，不会上传。";
-// 屏幕时间卡片：统计页（vStats）与独立的「更多 → 屏幕时间」页（vUsage）共用
+// 屏幕时间卡片：统计页内嵌（V1.6.33 起），独立页 vUsage 保留（直连 #usage 可达）但「更多」不再列入（V1.6.36）
 function usageCardHTML(withHead) {
   const date = USAGE.curDate(), isToday = date === today();
   const wd = "周" + "日一二三四五六"[new Date(date + "T00:00:00").getDay()];
@@ -8196,6 +8307,7 @@ document.addEventListener("click", async e => {
     case "wpSun": ui.wpd.text = ($("#wpText") || {}).value ?? ui.wpd.text; ui.wpd.sunRest = !ui.wpd.sunRest; sheetImport(); break;
     case "wpSpan": ui.wpd.text = ($("#wpText") || {}).value ?? ui.wpd.text; ui.wpd.span = +el.dataset.n; ui.wpd.spanSet = true; sheetImport(); break;
     case "wpParse": case "wpDef": { const d = ui.wpd; d.text = a === "wpDef" ? "" : $("#wpText").value; { const rr = a === "wpParse" && parseReply(d.text); if (rr) { closeSheet(); receiveReply(rr); break; } } if (a === "wpParse" && !d.text.trim()) { toast("先把规划粘贴进来"); return; }
+      if (a === "wpParse" && aiReady()) { aiPlanParse(d); break; }
       const its = a === "wpDef" ? [] : parsePlan(d.text, d); const has = new Set(its.map(x => x.subj)); for (const k of SK) if (!has.has(k)) { const di = defaultItem(k, d); if (di) its.push(di); }
       if (!its.length) { toast("没认出内容，换行分开试试"); return; } d.items = its; sheetImport(); break; }
     case "wpBack": ui.wpd.items = null; sheetImport(); break;
@@ -8295,6 +8407,19 @@ document.addEventListener("click", async e => {
     case "ecToggleFavorite": { const k = el.dataset.k, tree = JSON.parse(JSON.stringify(knowledgeTree("cs"))), kp = tree.chapters.flatMap(c => c.kps).find(x => x.id === k); if (!kp) break; kp.favorite = !kp.favorite; saveKnowledgeTree("cs", tree); sheetElectronicLesson(k); break; }
     case "ecToggleAnswer": { const k = el.dataset.k; if (ui.ecShowPractice.has(k)) ui.ecShowPractice.delete(k); else ui.ecShowPractice.add(k); sheetElectronicLesson(k); break; }
     case "ecSaveLessonNote": { const k = el.dataset.k, tree = JSON.parse(JSON.stringify(knowledgeTree("cs"))), kp = tree.chapters.flatMap(c => c.kps).find(x => x.id === k); if (!kp) break; kp.note = (($("#ecLessonNote") || {}).value || "").trim(); saveKnowledgeTree("cs", tree); sheetElectronicLesson(k); toast("笔记已保存"); break; }
+    case "aiSave": case "aiTest": {
+      const prov = AI_PROVIDERS[($("#setAiProv") || {}).value] ? $("#setAiProv").value : "off";
+      const baseUrl = (($("#setAiUrl") || {}).value || "").trim();
+      const model = (($("#setAiModel") || {}).value || "").trim();
+      const key = (($("#setAiKey") || {}).value || "").trim();
+      if (prov !== "off" && prov !== "custom" && !/^https:\/\//.test(baseUrl)) { toast("接口地址要用 https:// 开头"); return; }
+      saveAiCfg({ provider: prov, baseUrl, model, key });
+      if (a === "aiSave") { render(); toast(prov === "off" ? "AI 已关闭，识别走本地" : aiReady() ? "AI 配置已保存，「识别」已交给 AI" : "已保存，还差接口地址 / 模型 / Key"); break; }
+      if (!aiReady()) { render(); toast("先选服务并填好接口地址 / 模型 / Key"); break; }
+      const tbtn = el; if (tbtn) { tbtn.disabled = true; tbtn.textContent = "测试中…"; }
+      try { await aiChat("收到后只回复两个字母：OK"); toast("AI 连接成功（" + model + "）"); } catch (e) { toast("AI 连接失败：" + (typeof e === "string" ? e : (e && e.message) || "未知错误")); }
+      if (tbtn) { tbtn.disabled = false; tbtn.textContent = "测试连接"; } break; }
+    case "aiClear": { saveAiCfg({ provider: "off", baseUrl: "", model: "", key: "" }); render(); toast("已清除 AI 配置，识别走本地"); break; }
     case "saveSettings": {
       const old = S(), oldMode = old.mode || "kaoyan";
       const mode = (($("#setMode") || {}).value && MODE_KEYS.includes($("#setMode").value)) ? $("#setMode").value : oldMode;
@@ -8651,6 +8776,7 @@ document.addEventListener("input", e => {
   if (e.target.id && e.target.id.startsWith("ex") && !e.target.id.startsWith("exam")) examDraftSave();
 });
 document.addEventListener("change", e => {
+  if (e.target.id === "setAiProv") { const p = AI_PROVIDERS[e.target.value] || AI_PROVIDERS.off; const u = document.getElementById("setAiUrl"), m = document.getElementById("setAiModel"); if (p.baseUrl && u) u.value = p.baseUrl; if (p.model && m) m.value = p.model; }
   if (e.target.id === "updateAuto") { UPD.setAuto(e.target.checked); return; }
   if (e.target.id === "ecLessonChapter") { const c = knowledgeTree("cs").chapters.find(x => x.id === e.target.value); if (c && c.kps[0]) sheetElectronicLesson(c.kps[0].id); }
   if (e.target.id === "mfReason") { ui.mf.reason = e.target.value; render(); }
