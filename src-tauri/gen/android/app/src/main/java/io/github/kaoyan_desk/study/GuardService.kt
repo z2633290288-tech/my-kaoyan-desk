@@ -32,7 +32,8 @@ class GuardService : Service() {
 
   override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
     val raw = intent?.getStringArrayExtra("apps") ?: arrayOf()
-    whitelist = HashSet(raw.toList())
+    val stored = GuardStore.whitelist(this)
+    whitelist = if (stored.isNotEmpty()) HashSet(stored) else HashSet(raw.toList())
     startedAt = System.currentTimeMillis()
     val n = buildNotification()
     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
@@ -59,7 +60,7 @@ class GuardService : Service() {
     override fun run() {
       try {
         val now = System.currentTimeMillis()
-        if (now - startedAt >= GUARD_MAX_MS) {
+        if (now - startedAt >= GUARD_MAX_MS || !GuardStore.isActive(this@GuardService)) {
           stopSelf()
           return
         }

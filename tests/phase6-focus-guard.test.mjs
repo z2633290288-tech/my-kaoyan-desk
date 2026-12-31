@@ -52,7 +52,9 @@ await page.evaluate(() => {
       window.__guardCalls.push({ cmd, args: args || {} });
       const sub = String(cmd).split("|")[1];
       if (sub === "policyAccess") return { granted: true };
-      if (sub === "overlayGranted") return { granted: true };
+      if (sub === "overlayGranted") return { granted: window.__overlay !== false };
+      if (sub === "a11yEnabled") return { enabled: !!window.__a11y };
+      if (sub === "openA11y") { window.__a11yCalls = (window.__a11yCalls || 0) + 1; return {}; }
       if (sub === "installedApps") return { apps: [{ pkg: "com.tencent.mm", label: "微信" }, { pkg: "com.example.dict", label: "西西词典" }, { pkg: "com.example.music", label: "网抑云" }] };
       return {};
     }
@@ -62,8 +64,8 @@ await page.evaluate(() => {
 await page.evaluate(() => render());
 await page.waitForTimeout(250);
 const setTxt2 = await page.locator("#main").textContent();
-assert.ok(setTxt2.includes("后台弹出界面"), "安装版卡内应有小米系手动路径说明");
-assert.ok(setTxt2.includes("应用管理"), "安装版卡内应提示应用管理兜底路径");
+assert.ok(setTxt2.includes("无障碍守护"), "安装版卡内应有无障碍拦截说明");
+assert.ok(setTxt2.includes("专注守护"), "安装版卡内应有专注守护提示");
 await page.check("#guardDnd");
 await page.waitForTimeout(300);
 await page.check("#guardBlock");
@@ -105,6 +107,25 @@ await page.locator('#sheet [data-act="close"]').first().click();
 await page.waitForTimeout(150);
 const chips = await page.locator("#main").textContent();
 assert.ok(chips.includes("西西词典") && chips.includes("微信"), "设置页应显示白名单 chips");
+
+// 3.5 没有悬浮窗授权页的设备（联想 ZUI 等）：拦截开关弹出双路径引导，无障碍优先；已开无障碍后不再弹
+await page.evaluate(() => { window.__overlay = false; window.__a11y = false; window.__a11yCalls = 0; guardSave({ block: false }); render(); });
+await page.waitForTimeout(250);
+await page.check("#guardBlock");
+await page.waitForTimeout(500);
+const permTxt = await page.locator("#sheet").textContent();
+assert.ok(permTxt.includes("开启拦截权限"), "无悬浮窗权限时应弹出权限引导");
+assert.ok(permTxt.includes("无障碍守护"), "引导层应提供无障碍方式");
+await page.locator('[data-act="guardPermA11y"]').click();
+await page.waitForTimeout(350);
+assert.equal(await page.evaluate(() => window.__a11yCalls), 1, "点无障碍引导应调用 openA11y");
+await page.evaluate(() => { window.__a11y = true; guardSave({ block: false }); render(); });
+await page.waitForTimeout(250);
+await page.check("#guardBlock");
+await page.waitForTimeout(500);
+assert.equal(await page.locator("#sheet .sheet").count(), 0, "无障碍已开启时不应再弹引导");
+assert.ok((await page.locator("#toast").textContent()).includes("无障碍守护"), "应提示无障碍守护生效");
+await page.evaluate(() => { window.__overlay = true; });
 
 // 4. 专注开始触发守护；暂停释放；继续再开启；结束释放
 await page.evaluate(() => go("focus"));

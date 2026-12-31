@@ -53,6 +53,20 @@
                 android:value="focus-guard：专注期间轮询前台应用并把非白名单 App 拉回本应用" />
         </service>
 
+        <!-- 专注守护 · 无障碍拦截（V1.6.41）：没有悬浮窗授权页的系统（联想 ZUI 等）走这里 -->
+        <service
+            android:name=".GuardAccessibilityService"
+            android:exported="false"
+            android:label="专注守护"
+            android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE">
+            <intent-filter>
+                <action android:name="android.accessibilityservice.AccessibilityService" />
+            </intent-filter>
+            <meta-data
+                android:name="android.accessibilityservice"
+                android:resource="@xml/guard_accessibility" />
+        </service>
+
         <provider
           android:name="androidx.core.content.FileProvider"
           android:authorities="${applicationId}.fileprovider"
