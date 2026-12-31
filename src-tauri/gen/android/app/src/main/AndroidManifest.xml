@@ -18,6 +18,11 @@
             <action android:name="android.intent.action.MAIN" />
             <category android:name="android.intent.category.LAUNCHER" />
         </intent>
+        <!-- 桌面（Launcher）包可见性：专注守护需要识别「回到桌面」事件并放行，Android 11+ 不声明查不到 -->
+        <intent>
+            <action android:name="android.intent.action.MAIN" />
+            <category android:name="android.intent.category.HOME" />
+        </intent>
         <!-- MIUI/HyperOS 权限编辑页（专注守护的悬浮窗 / 后台弹出界面授权） -->
         <package android:name="com.miui.securitycenter" />
     </queries>

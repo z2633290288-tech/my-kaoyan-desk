@@ -188,6 +188,15 @@ const ov = await page.evaluate(() => document.documentElement.scrollWidth - wind
 assert.ok(ov <= 0, "设置页手机横向溢出 " + ov);
 
 assert.deepEqual(errors, []);
+
+// 7. V1.6.43 静态检查：Manifest 声明桌面可见性（queries HOME），无障碍拦截有宽限延迟与取消机制
+const { readFileSync } = await import("node:fs");
+const manifest = readFileSync(join(root, "src-tauri/gen/android/app/src/main/AndroidManifest.xml"), "utf8");
+assert.ok(manifest.includes("android.intent.category.HOME"), "queries 应声明 HOME（Android 11+ 才能识别桌面包名并放行）");
+const a11ySrc = readFileSync(join(root, "src-tauri/gen/android/app/src/main/java/io/github/kaoyan_desk/study/GuardAccessibilityService.kt"), "utf8");
+assert.ok(a11ySrc.includes("BOUNCE_DELAY_MS") && a11ySrc.includes("postDelayed"), "无障碍拉回应有宽限延迟");
+assert.ok(a11ySrc.includes("removeCallbacksAndMessages"), "放行窗口应能取消未决拉回");
+
 await context.close();
 await browser.close();
 server.close();

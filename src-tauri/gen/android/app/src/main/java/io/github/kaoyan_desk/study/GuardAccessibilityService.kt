@@ -4,6 +4,8 @@ import android.accessibilityservice.AccessibilityService
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.os.Handler
+import android.os.Looper
 import android.view.accessibility.AccessibilityEvent
 import android.view.inputmethod.InputMethodManager
 import android.widget.Toast
@@ -13,7 +15,13 @@ import android.widget.Toast
 // 只监听窗口切换事件（typeWindowStateChanged），不读取屏幕内容（canRetrieveWindowContent=false）、不收集任何数据。
 // 专注守护激活（GuardStore.isActive）时，前台窗口属于非白名单、非系统包（桌面 / 系统界面 / 输入法 / 本应用）→ 把本应用拉回前台。
 // 无障碍服务由系统绑定，属于 Android 10+ 后台启动 Activity 的豁免场景，不需要悬浮窗权限。
+//
+// V1.6.43 宽限拉回：事件触发后延迟 800ms 才拉回，期间如果窗口切到白名单 / 桌面 / 本应用就取消——
+// 用户从专注里退桌面、点开白名单 App（词典等）的启动过渡来得及完成，不会被中途弹回。
 class GuardAccessibilityService : AccessibilityService() {
+
+  private val handler = Handler(Looper.getMainLooper())
+  private var pendingPkg = ""
 
   override fun onAccessibilityEvent(event: AccessibilityEvent?) {
     try {
@@ -21,9 +29,20 @@ class GuardAccessibilityService : AccessibilityService() {
       if (!GuardStore.isActive(this)) return
       val pkg = event.packageName?.toString() ?: return
       if (pkg == packageName) return
-      if (isSystemPkg(pkg)) return
-      if (GuardStore.whitelist(this).contains(pkg)) return
-      bounce(pkg)
+      if (isSystemPkg(pkg) || GuardStore.whitelist(this).contains(pkg)) {
+        // 放行的窗口（白名单 / 桌面 / 系统界面）：取消还未生效的拉回
+        if (pendingPkg.isNotEmpty()) {
+          handler.removeCallbacksAndMessages(null)
+          pendingPkg = ""
+        }
+        return
+      }
+      if (pkg == pendingPkg) return // 同一包名已有未决拉回，不重复排
+      pendingPkg = pkg
+      handler.postDelayed({
+        pendingPkg = ""
+        if (GuardStore.isActive(this@GuardAccessibilityService)) bounce(pkg)
+      }, BOUNCE_DELAY_MS)
     } catch (e: Throwable) {
     }
   }
@@ -65,4 +84,8 @@ class GuardAccessibilityService : AccessibilityService() {
   }
 
   override fun onInterrupt() {}
+
+  companion object {
+    private const val BOUNCE_DELAY_MS = 800L
+  }
 }
