@@ -130,8 +130,9 @@ python3 -m http.server 8080 --bind 127.0.0.1
 
 ## 版本记录
 
-> 版本规则：`package.json`、`src-tauri/tauri.conf.json`、`src-tauri/Cargo.toml`、`APP_VERSION` 与产品迭代号保持一致（当前 `1.6.33`）；`DATA_SCHEMA_VERSION` 单独表示本机数据结构版本，详见 [版本规则](docs/versioning.md)。
+> 版本规则：`package.json`、`src-tauri/tauri.conf.json`、`src-tauri/Cargo.toml`、`APP_VERSION` 与产品迭代号保持一致（当前 `1.6.34`）；`DATA_SCHEMA_VERSION` 单独表示本机数据结构版本，详见 [版本规则](docs/versioning.md)。
 
+- V1.6.34：**沉浸模式整屏居中**——手机竖屏的沉浸模式此前内容贴顶、底部空一大块（窄屏布局未居中），且沉浸下仍保留给底部导航预留的 56~100px 内边距；现在沉浸（番茄钟 / 休息）时内容在整屏垂直居中、铺满视口，退出沉浸恢复原布局；平板沉浸的底部空隙也一并消除。详见 [V1.6.34 沉浸模式整屏居中](docs/v1.6.34-zen-center.md)。
 - V1.6.33：**屏幕时间加入统计页 + 记住日期 + 最近 7 天快捷选择**——①「专注统计」（更多 → 统计）里新增「屏幕时间」卡片，与更多 → 屏幕时间页共用同一模块：按天看各 App 前台运行时长、点单个 App 看近一周趋势、未授权引导、网页版说明都一致，统计页原有内容（KPI、任务统计、近 6 个月趋势、专注日历等）全部保留；② 卡片日期行下新增「最近 7 天」快捷按钮（今天 / 昨天 / 周几 + 日期，横向滑动），一点即切，不用反复点箭头；③ 上次选的日期保存在 `meta.usageSel`，退出重进 / 刷新 / 重启后仍停在那一天，不再自动跳回今天（选回今天即清空；未来日期会被拒绝）；`USAGE` 模块的渲染/权限重查不再限定单一视图，统计页下也能正常刷新与返回重载。
 - V1.6.32：番茄钟到点提醒改用**原生震动**——V1.6.25 的震动依赖网页 `navigator.vibrate()`，在安卓 WebView 里经常不生效；本版新增安卓原生 `HapticsPlugin`（`plugin:haptics|vibrate / cancel`，系统 `Vibrator` + `VibrationEffect`，Android 13+ 提醒用 `USAGE_ALARM` 属性），专注到点 3 下强震、休息结束 2 轮柔和震动、轻触反馈也走原生，停止提醒时调用 `cancel`；网页版与原生调用失败时回退 `navigator.vibrate()`。详见 [V1.6.32 原生震动](docs/v1.6.32-native-vibrate.md)。
 - V1.6.31：新增**屏幕时间（App 前台运行时间）**（安卓安装版）——「更多 → 屏幕时间」按天列出各 App 前台运行时长（图标、名称、时长、占比条、分钟刻度、合计），可左右切换日期；点击单个 App 查看近一周趋势柱状图（当天高亮、合计 / 日均 / 最高）；首次使用引导开启系统「使用情况访问」权限（`PACKAGE_USAGE_STATS`），授权返回后自动加载；读取失败可重试，网页版 / 电脑版显示「仅安卓安装版支持」；数据只在本机读取不上传。原生新增 `UsagePlugin`（`plugin:usage|permission / openSettings / daily / week`）。详见 [V1.6.31 屏幕时间](docs/v1.6.31-screen-time.md)。

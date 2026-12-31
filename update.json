@@ -1,20 +1,19 @@
 {
   "app": "kaoyan-desk",
-  "version": "1.6.33",
-  "releasedAt": "2026-12-30T17:03:08.393Z",
+  "version": "1.6.34",
+  "releasedAt": "2026-12-31T06:48:00.126Z",
   "notes": [
-    "「更多 → 统计」（专注统计）里新增「屏幕时间」卡片：直接在统计页看各 App 前台运行时长与近一周趋势",
-    "新增「最近 7 天」快捷按钮（今天/昨天/周几），一点即切；记住上次选的日期，退出重进不再跳回今天",
-    "支持点单个 App 看一周趋势、首次使用引导开启「使用情况访问」权限；「更多 → 屏幕时间」独立页面仍保留"
+    "沉浸模式（番茄钟/休息全屏）在手机竖屏上内容改为整屏垂直居中：不再贴顶、底部不再空一大块",
+    "沉浸下去掉了为底部导航预留的空白内边距，平板沉浸的底部空隙也一并消除；退出沉浸恢复原布局"
   ],
   "android": {
-    "url": "https://gcore.jsdelivr.net/gh/z2633290288-tech/my-kaoyan-desk@main/download/kaoyan-desk-arm64-1.6.33.apk",
+    "url": "https://gcore.jsdelivr.net/gh/z2633290288-tech/my-kaoyan-desk@main/download/kaoyan-desk-arm64-1.6.34.apk",
     "mirrors": [
-      "https://fastly.jsdelivr.net/gh/z2633290288-tech/my-kaoyan-desk@main/download/kaoyan-desk-arm64-1.6.33.apk",
-      "https://cdn.jsdelivr.net/gh/z2633290288-tech/my-kaoyan-desk@main/download/kaoyan-desk-arm64-1.6.33.apk",
-      "https://z2633290288-tech.github.io/my-kaoyan-desk/download/kaoyan-desk-arm64-1.6.33.apk"
+      "https://fastly.jsdelivr.net/gh/z2633290288-tech/my-kaoyan-desk@main/download/kaoyan-desk-arm64-1.6.34.apk",
+      "https://cdn.jsdelivr.net/gh/z2633290288-tech/my-kaoyan-desk@main/download/kaoyan-desk-arm64-1.6.34.apk",
+      "https://z2633290288-tech.github.io/my-kaoyan-desk/download/kaoyan-desk-arm64-1.6.34.apk"
     ],
     "size": 8034902,
-    "sha256": "b7e75a0702f2202e4078347cfba39dc819021151ee9a8e83df376eeb5537139f"
+    "sha256": "60fe085e34247a492d1851a4a2ad63b26efa5bfe7179d1a54802e5863b957525"
   }
 }

@@ -195,6 +195,9 @@ jobs:
       - name: Phase 6 native haptics tests
         env: { PLAYWRIGHT_CHANNEL: chrome }
         run: node tests/phase6-haptics.test.mjs
+      - name: Phase 6 zen center tests
+        env: { PLAYWRIGHT_CHANNEL: chrome }
+        run: node tests/phase6-zen-center.test.mjs
   rust:
     runs-on: ubuntu-latest
     timeout-minutes: 30
