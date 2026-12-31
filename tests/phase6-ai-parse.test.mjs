@@ -65,7 +65,8 @@ await page.evaluate(() => {
     if (cmd === "ai_chat") {
       window.__aiCalls.push(args);
       if (window.__aiFail) throw "模拟 AI 宕机";
-      return '```json\n{"span":2,"items":[{"kind":"units","subj":"math","pre":"张宇基础30讲","unit":"讲","from":1,"to":6,"days":[1,3,5]},{"kind":"block","subj":"math","chapters":["函数极限连续","一元函数微分学"],"days":[2,4]},{"kind":"task","subj":"eng","title":"做一套阅读真题","days":[]}]}\n```';
+      const payload = window.__aiResp || { span: 2, items: [{ kind: "units", subj: "math", pre: "张宇基础30讲", unit: "讲", from: 1, to: 6, days: [1, 3, 5] }, { kind: "block", subj: "math", chapters: ["函数极限连续", "一元函数微分学"], days: [2, 4] }, { kind: "task", subj: "eng", title: "做一套阅读真题", days: [] }] };
+      return "```json\n" + JSON.stringify(payload) + "\n```";
     }
     throw "未知命令 " + cmd;
   } } };
@@ -111,6 +112,34 @@ assert.ok(todos.length >= 4, "应排进若干条（units 6 讲 + block 知识点
 assert.ok(todos.some(x => x.subj === "math" && x.title.includes("张宇")), "应有张宇讲次的任务");
 assert.ok(todos.some(x => x.subj === "eng"), "应有英语任务");
 
+// 3.5 AI 按天重复输出相同任务 / 整章 block：应合并成一个 item（days 取并集）；小节级 task 保留
+await page.evaluate(() => {
+  ui.wpd = null;
+  window.__aiResp = { span: 1, items: [
+    { kind: "task", subj: "eng", title: "小白阅读册 1 篇", days: [3] },
+    { kind: "task", subj: "eng", title: "小白阅读册 1 篇", days: [4] },
+    { kind: "task", subj: "eng", title: "小白阅读册 1 篇", days: [5] },
+    { kind: "task", subj: "math", title: "1.1 映射与函数", days: [3] },
+    { kind: "block", subj: "math", chapters: ["函数极限连续"], days: [3] },
+    { kind: "block", subj: "math", chapters: ["函数极限连续"], days: [4] },
+  ] };
+});
+await page.locator('[data-act="wpImport"]').click();
+await page.waitForSelector("#sheet .sheet");
+await page.fill("#wpText", "重复条目合并测试");
+await page.locator('[data-act="wpParse"]').click();
+await page.waitForTimeout(700);
+const mg = await page.evaluate(() => ui.wpd.items.map(x => ({ kind: x.kind, def: !!x.def, subj: x.subj, title: x.title, days: x.days.slice() })));
+assert.equal(mg.filter(x => x.title === "小白阅读册 1 篇").length, 1, "相同 task 应合并为一条");
+assert.deepEqual(mg.find(x => x.title === "小白阅读册 1 篇").days, [3, 4, 5], "合并后 days 应为并集");
+assert.ok(mg.some(x => x.kind === "task" && x.title === "1.1 映射与函数"), "小节级 task 应原样保留");
+const aiBlocks = mg.filter(x => x.kind === "block" && !x.def);
+assert.equal(aiBlocks.length, 1, "相同 block 应合并为一条");
+assert.deepEqual(aiBlocks[0].days, [3, 4], "合并 block 的 days 应为并集");
+assert.equal(await page.evaluate(() => window.__aiCalls.length), 3, "识别应再调一次 AI");
+await page.locator('#sheet [data-act="close"]').first().click();
+await page.waitForTimeout(150);
+
 // 4. AI 失败自动退回本地识别
 await page.evaluate(() => { ui.wpd = null; window.__aiFail = true; });
 await page.locator('[data-act="wpImport"]').click();
@@ -120,7 +149,7 @@ await page.locator('[data-act="wpParse"]').click();
 await page.waitForTimeout(700);
 const fb = await page.evaluate(() => ({ n: ui.wpd && ui.wpd.items ? ui.wpd.items.length : 0 }));
 assert.ok(fb.n >= 1, "AI 失败应退回本地识别并出结果");
-assert.equal(await page.evaluate(() => window.__aiCalls.length), 3, "失败前应实际尝试过 AI");
+assert.equal(await page.evaluate(() => window.__aiCalls.length), 4, "失败前应实际尝试过 AI");
 await page.locator('#sheet [data-act="close"]').first().click();
 await page.waitForTimeout(150);
 
@@ -143,7 +172,7 @@ await page.locator('[data-act="wpParse"]').click();
 await page.waitForTimeout(500);
 const n2 = await page.evaluate(() => ui.wpd && ui.wpd.items ? ui.wpd.items.length : 0);
 assert.ok(n2 >= 1, "本地识别应出结果");
-assert.equal(await page.evaluate(() => window.__aiCalls.length), 3, "清除后不应再调 AI");
+assert.equal(await page.evaluate(() => window.__aiCalls.length), 4, "清除后不应再调 AI");
 
 // 6. 手机 390px：设置页与导入确认层不横向溢出
 await page.setViewportSize({ width: 390, height: 844 });

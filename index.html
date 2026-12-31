@@ -898,7 +898,7 @@ const MAX_IMPORT_CHARS = 256 * 1024 * 1024;
 const MAX_RECORD_CHARS = 1024 * 1024;
 const MAX_IMPORT_RECORDS = 50000;
 const MAX_IMPORT_PHOTOS = 5000;
-const APP_VERSION = "1.6.36";
+const APP_VERSION = "1.6.37";
 const DATA_SCHEMA_VERSION = 17;
 const SAFE_RECORD_ID = /^[^\u0000-\u001F\u007F\\<>"'&]{1,128}$/u;
 const FORBIDDEN_KEYS = new Set(["__proto__", "prototype", "constructor", "then"]);
@@ -5596,14 +5596,14 @@ async function aiParsePlan(text, d) {
   const sys = "你是备考规划解析器，只输出一个 JSON 对象，不要解释，不要 markdown 代码块。";
   const prompt = "把用户粘贴的备考规划解析成 JSON。\n" +
     "可用科目（subj 字段只能取这些键值）：" + subjList + "。\n" +
-    "各科知识库章节名（block 的 chapters 尽量照抄这些名字）：\n" + kbList + "\n" +
+    "各科知识库章节名（仅当文本明确说学完某章/某知识点群时，block 的 chapters 才照抄这些名字）：\n" + kbList + "\n" +
     '输出格式：{"span":1到4的整数,"items":[...]}。span=文本说几周内完成（取整数周，没写就 ' + (+d.span || 1) + "）。\n" +
-    "items 每个元素四选一：\n" +
-    '1) {"kind":"units","subj":"科目","pre":"课程或资料名前缀","unit":"讲","from":1,"to":6,"days":[周几]} — 看/听第 X 到第 Y 讲（节/课/单元/集/章）；序号用阿拉伯数字；unit 取 讲|节|课|单元|集|章 之一。\n' +
-    '2) {"kind":"block","subj":"科目","chapters":["章节名"],"days":[周几]} — 学完某些章节/知识点/专题；chapters 从上面章节名里挑最接近的，可给多个。\n' +
-    '3) {"kind":"task","subj":"科目","title":"任务名","days":[周几]} — 具体任务（做真题、写作文、刷题等），title 不超过 30 字。\n' +
+    "items 每个元素四选一（days 用 0-6，0=周日，1=周一…6=周六；文本没写周几就给 []）：\n" +
+    '1) {"kind":"units","subj":"科目","pre":"课程或资料名前缀","unit":"讲","from":1,"to":4,"days":[周几]} — 同一份资料按天连续推进（每天 1 课 / 1 讲 / 1 篇，序号递增）时，必须只用一个 item：from 是起始序号，to 是结束序号，days 按天排列；【禁止】每天重复输出一个相同的 item。\n' +
+    '2) {"kind":"block","subj":"科目","chapters":["章节名"],"days":[周几]} — 仅当文本明确说「学完某章 / 某几个知识点」这种粗粒度表述时使用；chapters 从上面章节名里挑最接近的。\n' +
+    '3) {"kind":"task","subj":"科目","title":"任务名","days":[周几]} — 具体任务。文本按教材小节细排（如 1.1、1.2、3.2 这种小节号）时，【必须】每个小节单独一个 task，title 保留小节号和名称（如「1.1 映射与函数」），【禁止】聚合成整章 block。\n' +
     '4) {"kind":"skip","subj":"科目","title":"这段时间先不排"} — 文本说某科先放一放/暂停/不学。\n' +
-    "days 用 0-6（0=周日，1=周一…6=周六），文本没写周几就给 []。一行里有几件事就拆几个 item；文本没提到的内容不要编；不要输出注释。\n" +
+    "重要：完全相同的任务出现在多个日期时，只输出一个 item 并用 days 数组列出全部日期，不要每天各输出一条；一行里有几件不同的事就拆几个 item；文本没提到的内容不要编；不要输出注释。\n" +
     "规划文本：\n<<<\n" + text.slice(0, 5000) + "\n>>>";
   const json = extractJson(await aiChat(prompt, sys));
   if (!json || !Array.isArray(json.items)) throw "AI 返回结构不对";
@@ -5642,8 +5642,16 @@ async function aiParsePlan(text, d) {
   }
   const sp = Math.floor(+json.span || 0);
   if (sp >= 1 && sp <= 4 && !d.spanSet) d.span = sp;
-  spreadDays(items.filter(x => x.kind === "task"), d.sunRest);
-  return items;
+  const merged = [];
+  for (const it of items) {
+    if (it.kind === "task" || it.kind === "units" || it.kind === "block") {
+      const twin = merged.find(x => x.kind === it.kind && x.subj === it.subj && x.title === it.title && (it.kind !== "units" || x.unit === it.unit));
+      if (twin) { twin.days = [...new Set(twin.days.concat(it.days))].sort(); if (it.kind === "task") twin.auto = twin.auto && it.auto; continue; }
+    }
+    merged.push(it);
+  }
+  spreadDays(merged.filter(x => x.kind === "task"), d.sunRest);
+  return merged;
 }
 async function aiPlanParse(d) {
   const btn = document.querySelector('#sheet [data-act="wpParse"]');

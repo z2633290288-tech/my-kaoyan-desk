@@ -1,22 +1,21 @@
 {
   "app": "kaoyan-desk",
-  "version": "1.6.36",
-  "releasedAt": "2026-12-31T09:12:21.232Z",
+  "version": "1.6.37",
+  "releasedAt": "2026-12-31T09:45:11.871Z",
   "notes": [
-    "「导入学长的规划 → 识别」接入 AI：口语化规划也能认对科目、章节、讲次和跨度",
-    "设置 → AI 辅助 配置服务（推荐智谱 GLM glm-4-flash 免费额度，也支持 DeepSeek / Kimi / 自定义 OpenAI 兼容接口），Key 只存本机",
-    "AI 只在点「识别」时收到规划文本和知识库章节名，不上传学习记录、错题、笔记、照片",
-    "AI 失败自动退回本地识别，网页版行为不变",
-    "「更多」页移除屏幕时间入口（统计页里已有同一张卡片，功能不变）"
+    "修复 AI 识别两类坏结果：整章块每天重复（每天挂同一章全部知识点）、教材小节级内容被聚合成整章",
+    "提示词收紧：小节内容逐条成任务并保留小节号；相同任务跨多天只输出一条用 days 表达；按天递进的资料用一个 units",
+    "代码安全网：识别结果自动合并重复条目（days 取并集），不再依赖 AI 听话",
+    "之前识别乱掉的一周：更新后重新导入一次（勾选「替换这周之前导入、还没做的」）即可整体换干净"
   ],
   "android": {
-    "url": "https://gcore.jsdelivr.net/gh/z2633290288-tech/my-kaoyan-desk@main/download/kaoyan-desk-arm64-1.6.36.apk",
+    "url": "https://gcore.jsdelivr.net/gh/z2633290288-tech/my-kaoyan-desk@main/download/kaoyan-desk-arm64-1.6.37.apk",
     "mirrors": [
-      "https://fastly.jsdelivr.net/gh/z2633290288-tech/my-kaoyan-desk@main/download/kaoyan-desk-arm64-1.6.36.apk",
-      "https://cdn.jsdelivr.net/gh/z2633290288-tech/my-kaoyan-desk@main/download/kaoyan-desk-arm64-1.6.36.apk",
-      "https://z2633290288-tech.github.io/my-kaoyan-desk/download/kaoyan-desk-arm64-1.6.36.apk"
+      "https://fastly.jsdelivr.net/gh/z2633290288-tech/my-kaoyan-desk@main/download/kaoyan-desk-arm64-1.6.37.apk",
+      "https://cdn.jsdelivr.net/gh/z2633290288-tech/my-kaoyan-desk@main/download/kaoyan-desk-arm64-1.6.37.apk",
+      "https://z2633290288-tech.github.io/my-kaoyan-desk/download/kaoyan-desk-arm64-1.6.37.apk"
     ],
     "size": 9755222,
-    "sha256": "90bff17ea89b3b40bda63c7521d1f1f64ff88588ac4cd5c2765faa838eaee668"
+    "sha256": "5598d6c0599a8b3279d5f737491126c1b21eb97342bf333c2dad870f65717bcf"
   }
 }
