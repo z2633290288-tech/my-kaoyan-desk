@@ -898,7 +898,7 @@ const MAX_IMPORT_CHARS = 256 * 1024 * 1024;
 const MAX_RECORD_CHARS = 1024 * 1024;
 const MAX_IMPORT_RECORDS = 50000;
 const MAX_IMPORT_PHOTOS = 5000;
-const APP_VERSION = "1.6.43";
+const APP_VERSION = "1.6.44";
 const DATA_SCHEMA_VERSION = 17;
 const SAFE_RECORD_ID = /^[^\u0000-\u001F\u007F\\<>"'&]{1,128}$/u;
 const FORBIDDEN_KEYS = new Set(["__proto__", "prototype", "constructor", "then"]);
@@ -5000,7 +5000,7 @@ function modeLabel(t) {
 }
 function tState() { return timerState() || { id: "timer", mode: "p25", subj: "math", running: false, acc: 0 }; }
 function tElapsed(t) { return (t.acc || 0) + (t.running ? Date.now() - t.since : 0); }
-function idleTimerMeta(t, extra) { const o = { ...t, id: "timer", running: false, acc: 0, ...(extra || {}) }; delete o.since; return o; }
+function idleTimerMeta(t, extra) { const o = { ...t, id: "timer", running: false, acc: 0, ...(extra || {}) }; delete o.since; delete o.startedAt; return o; }
 function tDur(t) {
   if (t.mode === "custom") return customMinOf(t) * 60000;
   const m = MODES.find(x => x[0] === (t.mode || "p25")); return m ? m[2] * 60000 : 0;
@@ -8407,7 +8407,11 @@ document.addEventListener("click", async e => {
     case "bkSet": { const top = ($(".sheet") || {}).scrollTop || 0; bulkSet(el.dataset.s, el.dataset.ch, +el.dataset.st); buzz(); sheetBulk(el.dataset.s); const sh = $(".sheet"); if (sh) sh.scrollTop = top; render(); break; }
     case "chSet": { const undo = bulkSet(el.dataset.s, el.dataset.ch, +el.dataset.st); buzz(); render(); toastUndo("整章已标为「" + BK.find(x => x[0] === +el.dataset.st)[1] + "」", undo); break; }
     case "bulk": sheetBulk(ui.view === "kb" ? ui.kbSubj : null); break;
-    case "tmStart": { unlockAudio(); stopAlarm(); if (restState()) DB.del("meta", "rest"); const t = tState(); DB.put("meta", { ...t, id: "timer", running: true, since: Date.now(), startedAt: t.startedAt || Date.now(), acc: t.acc || 0 }); GUARD.apply(); render(); break; }
+    case "tmStart": { unlockAudio(); stopAlarm(); if (restState()) DB.del("meta", "rest"); const t = tState();
+      // V1.6.44：没有累计时长的开始是全新会话——startedAt 必须刷新，否则复用上次会话的 startedAt，
+      // 结束时 saveSession 按 startedAt 去重会把本次时长整段丢弃（正计时每轮手动结束，最容易踩）。
+      const freshStart = !(t.acc > 0);
+      DB.put("meta", { ...t, id: "timer", running: true, since: Date.now(), startedAt: freshStart ? Date.now() : (t.startedAt || Date.now()), acc: t.acc || 0 }); GUARD.apply(); render(); break; }
     case "tmPause": { const t = tState(); t.acc = tElapsed(t); t.running = false; DB.put("meta", { ...t, id: "timer" }); GUARD.release(); render(); break; }
     case "tmStop": { const t = tState(); const min = Math.round(tElapsed(t) / 60000); GUARD.release(); if (min >= 1) { saveSession(t, min); burst(innerWidth / 2, innerHeight / 2, 24); toast("已记录 " + fmtMin(min) + "（" + hmOf(Date.now()) + " 结束）· 休息一下吧"); } else toast("不足 1 分钟，没有保存");
       DB.put("meta", idleTimerMeta(t)); document.body.classList.remove("zen"); render(); break; }

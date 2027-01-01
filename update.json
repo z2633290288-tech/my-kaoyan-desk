@@ -1,19 +1,20 @@
 {
   "app": "kaoyan-desk",
-  "version": "1.6.43",
-  "releasedAt": "2026-12-31T12:57:58.801Z",
+  "version": "1.6.44",
+  "releasedAt": "2027-01-01T13:17:25.453Z",
   "notes": [
-    "修复专注中退回桌面被立刻拉回的问题：补声明桌面包可见性（Android 11+ 需要），回桌面现在能正常停留、点图标",
-    "拉回加 800ms 宽限：点开白名单 App（词典等）的启动过程不会被中途弹回；真切到别的 App 约 0.8 秒后仍会被拉回"
+    "修复专注时长统计：正计时（及其他模式第二轮起）的专注时间此前可能整段不进统计",
+    "根因：上次会话结束后残留开始时间标识，下次开始复用它，结束时被防重复机制丢弃或记到旧会话那天",
+    "现在每轮新开始都正确记账；暂停后继续仍算同一会话、时长合并；历史数据不受影响"
   ],
   "android": {
-    "url": "https://gcore.jsdelivr.net/gh/z2633290288-tech/my-kaoyan-desk@main/download/kaoyan-desk-arm64-1.6.43.apk",
+    "url": "https://gcore.jsdelivr.net/gh/z2633290288-tech/my-kaoyan-desk@main/download/kaoyan-desk-arm64-1.6.44.apk",
     "mirrors": [
-      "https://fastly.jsdelivr.net/gh/z2633290288-tech/my-kaoyan-desk@main/download/kaoyan-desk-arm64-1.6.43.apk",
-      "https://cdn.jsdelivr.net/gh/z2633290288-tech/my-kaoyan-desk@main/download/kaoyan-desk-arm64-1.6.43.apk",
-      "https://z2633290288-tech.github.io/my-kaoyan-desk/download/kaoyan-desk-arm64-1.6.43.apk"
+      "https://fastly.jsdelivr.net/gh/z2633290288-tech/my-kaoyan-desk@main/download/kaoyan-desk-arm64-1.6.44.apk",
+      "https://cdn.jsdelivr.net/gh/z2633290288-tech/my-kaoyan-desk@main/download/kaoyan-desk-arm64-1.6.44.apk",
+      "https://z2633290288-tech.github.io/my-kaoyan-desk/download/kaoyan-desk-arm64-1.6.44.apk"
     ],
     "size": 9767566,
-    "sha256": "92146c703f06acf446fc479fb65cb25fbee05eb54e076877d58664be01679be5"
+    "sha256": "ef78699de4781752392f44082af236e6ea9a0d039b2907a307a9e67033a3064f"
   }
 }
