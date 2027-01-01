@@ -1,6 +1,6 @@
 {
   "productName": "Kaoyan Desk",
-  "version": "1.6.44",
+  "version": "1.6.45",
   "identifier": "io.github.kaoyan-desk.study",
   "build": { "frontendDist": "web", "beforeBuildCommand": "node src-tauri/prepare.mjs" },
   "app": {

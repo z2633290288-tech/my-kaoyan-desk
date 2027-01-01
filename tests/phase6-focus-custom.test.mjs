@@ -116,8 +116,8 @@ await page.click('[data-act="tmPause"]');
 await page.waitForSelector('[data-act="tmStart"]', { timeout: 5000 });
 assert.deepEqual(await page.evaluate(() => { const t = DB.get("meta", "timer") || {}; return { mode: t.mode, customMin: t.customMin, running: !!t.running }; }), { mode: "custom", customMin: 37, running: false });
 
-// 放弃后仍保留自定义时长，回到 37:00 准备开始
-await page.click('[data-act="tmReset"]');
+// 放弃后仍保留自定义时长，回到 37:00 准备开始（V1.6.45 起放弃由长按触发，测试直接调最终动作）
+await page.evaluate(() => doFocusGiveUp());
 await page.waitForFunction(() => (document.querySelector("#pomoTime")?.textContent || "") === "37:00" && document.querySelector(".pomo-sub")?.textContent === "准备开始", null, { timeout: 5000 });
 const afterReset = await page.evaluate(() => ({ t: DB.get("meta", "timer") || {}, on: document.querySelector(".mode button.on")?.textContent.trim(), time: document.querySelector("#pomoTime")?.textContent, sub: document.querySelector(".pomo-sub")?.textContent }));
 assert.equal(afterReset.t.mode, "custom");

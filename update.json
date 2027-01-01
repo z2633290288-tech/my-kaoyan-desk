@@ -1,20 +1,20 @@
 {
   "app": "kaoyan-desk",
-  "version": "1.6.44",
-  "releasedAt": "2027-01-01T13:17:25.453Z",
+  "version": "1.6.45",
+  "releasedAt": "2027-01-01T14:58:12.201Z",
   "notes": [
-    "修复专注时长统计：正计时（及其他模式第二轮起）的专注时间此前可能整段不进统计",
-    "根因：上次会话结束后残留开始时间标识，下次开始复用它，结束时被防重复机制丢弃或记到旧会话那天",
-    "现在每轮新开始都正确记账；暂停后继续仍算同一会话、时长合并；历史数据不受影响"
+    "专注中的「放弃」按钮改为长按 3 秒才生效：按住时按钮红色填充铺满作为进度提示，松开取消",
+    "快速单击只提示「长按 3 秒才能放弃」，不再误触清零计时；长按成功轻震动确认",
+    "放弃仍然不保存本次时长；「完成并保存」按钮保持单击直达"
   ],
   "android": {
-    "url": "https://gcore.jsdelivr.net/gh/z2633290288-tech/my-kaoyan-desk@main/download/kaoyan-desk-arm64-1.6.44.apk",
+    "url": "https://gcore.jsdelivr.net/gh/z2633290288-tech/my-kaoyan-desk@main/download/kaoyan-desk-arm64-1.6.45.apk",
     "mirrors": [
-      "https://fastly.jsdelivr.net/gh/z2633290288-tech/my-kaoyan-desk@main/download/kaoyan-desk-arm64-1.6.44.apk",
-      "https://cdn.jsdelivr.net/gh/z2633290288-tech/my-kaoyan-desk@main/download/kaoyan-desk-arm64-1.6.44.apk",
-      "https://z2633290288-tech.github.io/my-kaoyan-desk/download/kaoyan-desk-arm64-1.6.44.apk"
+      "https://fastly.jsdelivr.net/gh/z2633290288-tech/my-kaoyan-desk@main/download/kaoyan-desk-arm64-1.6.45.apk",
+      "https://cdn.jsdelivr.net/gh/z2633290288-tech/my-kaoyan-desk@main/download/kaoyan-desk-arm64-1.6.45.apk",
+      "https://z2633290288-tech.github.io/my-kaoyan-desk/download/kaoyan-desk-arm64-1.6.45.apk"
     ],
     "size": 9767566,
-    "sha256": "ef78699de4781752392f44082af236e6ea9a0d039b2907a307a9e67033a3064f"
+    "sha256": "ce0ec86f2633432ac00bcb0bb5030caf2ee85bd97318fc7d2e65ceacf0990bdf"
   }
 }
