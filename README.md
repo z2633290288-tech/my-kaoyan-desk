@@ -130,8 +130,9 @@ python3 -m http.server 8080 --bind 127.0.0.1
 
 ## 版本记录
 
-> 版本规则：`package.json`、`src-tauri/tauri.conf.json`、`src-tauri/Cargo.toml`、`APP_VERSION` 与产品迭代号保持一致（当前 `1.6.44`）；`DATA_SCHEMA_VERSION` 单独表示本机数据结构版本，详见 [版本规则](docs/versioning.md)。
+> 版本规则：`package.json`、`src-tauri/tauri.conf.json`、`src-tauri/Cargo.toml`、`APP_VERSION` 与产品迭代号保持一致（当前 `1.6.45`）；`DATA_SCHEMA_VERSION` 单独表示本机数据结构版本，详见 [版本规则](docs/versioning.md)。
 
+- V1.6.45：**放弃按钮长按防误触**——专注中的「放弃」改为长按 3 秒才生效：按住时按钮红色填充从左往右铺满（松开取消），快速单击只提示不放弃，长按成功轻震动确认且不保存本次时长；防止专注计时被误触清零。详见 [V1.6.45 放弃长按](docs/releases/v1.6.45/CHANGE_NOTES-v1.6.45.md)。
 - V1.6.44：**专注时长统计修复**——真机反馈正计时的专注时间不进统计。根因：会话结束后 meta 残留上次的 `startedAt`，下次开始的会话复用它，结束时被 saveSession 的同 startedAt 去重整段丢弃（或日期记到旧会话那天）；正计时每轮手动结束最容易踩，番茄第二轮同样受影响。修复：结束/重置/到点后清 startedAt，tmStart 在无累计时长（非暂停恢复）时强制刷新；暂停恢复仍是同一会话。详见 [V1.6.44 统计修复](docs/releases/v1.6.44/CHANGE_NOTES-v1.6.44.md)。
 - V1.6.43：**专注守护 · 回桌面放行 + 宽限拉回**——真机反馈无障碍拦截下回桌面被立刻拉回、来不及点开白名单 App。修复：Manifest `<queries>` 补 `CATEGORY_HOME`（Android 11+ 才能识别桌面包名并放行）；无障碍拉回加 800ms 宽限，期间切到白名单 / 桌面 / 本应用即取消未决拉回。详见 [V1.6.43 回桌面放行](docs/releases/v1.6.43/CHANGE_NOTES-v1.6.43.md)。
 - V1.6.42：**专注守护白名单热生效修复**——真机反馈：专注中把 App 加入全局白名单后切过去仍被拉回。根因：白名单只在专注开始（startGuard）时写入原生共享存储，守护进行中的修改原生无从知晓；前台服务轮询还把白名单缓存在成员变量里。修复：GuardService 每次轮询实时读共享存储；设置页在守护活跃时改白名单立即重推 startGuard（并传 appsCsv 字符串兜底参数防数组桥接差异）；补齐桌面 / 输入法 / 系统界面过滤（切桌面不再被拉回）；白名单增删按守护状态提示「立即生效 / 下次专注生效」。详见 [V1.6.42 白名单热生效](docs/releases/v1.6.42/CHANGE_NOTES-v1.6.42.md)。

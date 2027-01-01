@@ -101,9 +101,7 @@ const dayTotal2 = await page.evaluate(ts => minutesByDay()[ts], todayStr);
 assert.equal(dayTotal2, 7, "统计应为 5+2=7 分钟");
 
 // 5. 正计时模式全链路（用户报告场景）：切 up → 开始 → 停 → 入库
-await page.evaluate(() => {
-  document.querySelector('[data-act="tmReset"]')?.click();
-});
+await page.evaluate(() => doFocusGiveUp());
 await page.waitForTimeout(250);
 await page.locator('[data-act="tmMode"][data-m="up"]').click();
 await page.waitForTimeout(250);

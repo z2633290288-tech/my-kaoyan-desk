@@ -151,6 +151,11 @@ main.focusmode .mark img{width:100%;height:100%;object-fit:contain}
 .cbtn.main{width:82px;height:82px;background:#fff;color:var(--b);border:0}
 .cbtn svg{width:24px;height:24px}
 .cbtn.main svg{width:30px;height:30px}
+/* 放弃按钮：长按 3 秒才真正放弃（V1.6.45 防误触），按住时红色填充从左往右铺满 */
+.cbtn.giveup{position:relative;overflow:hidden;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;touch-action:none}
+.cbtn.giveup .gu-fill{position:absolute;left:0;top:0;bottom:0;width:0;background:var(--danger,#e05a47);opacity:.30;border-radius:inherit}
+.cbtn.giveup.holding .gu-fill{width:100%;transition:width 3s linear}
+.cbtn.giveup svg{position:relative}
 .clabel{font-size:.74rem;color:rgba(255,255,255,.7);margin-top:6px}
 .mode{display:inline-flex;flex-wrap:wrap;justify-content:center;gap:4px;padding:4px;border-radius:22px;background:rgba(255,255,255,.12);max-width:100%}
 .mode button{border:0;background:none;padding:6px 14px;border-radius:999px;color:rgba(255,255,255,.75);font-weight:650;font-size:.86rem}
@@ -898,7 +903,7 @@ const MAX_IMPORT_CHARS = 256 * 1024 * 1024;
 const MAX_RECORD_CHARS = 1024 * 1024;
 const MAX_IMPORT_RECORDS = 50000;
 const MAX_IMPORT_PHOTOS = 5000;
-const APP_VERSION = "1.6.44";
+const APP_VERSION = "1.6.45";
 const DATA_SCHEMA_VERSION = 17;
 const SAFE_RECORD_ID = /^[^\u0000-\u001F\u007F\\<>"'&]{1,128}$/u;
 const FORBIDDEN_KEYS = new Set(["__proto__", "prototype", "constructor", "then"]);
@@ -5001,6 +5006,41 @@ function modeLabel(t) {
 function tState() { return timerState() || { id: "timer", mode: "p25", subj: "math", running: false, acc: 0 }; }
 function tElapsed(t) { return (t.acc || 0) + (t.running ? Date.now() - t.since : 0); }
 function idleTimerMeta(t, extra) { const o = { ...t, id: "timer", running: false, acc: 0, ...(extra || {}) }; delete o.since; delete o.startedAt; return o; }
+/* 放弃本次专注（V1.6.45）：不保存时长，直接清空计时并恢复守护状态；由长按 3 秒触发（见 giveUpHold），case tmReset 兼容保留 */
+function doFocusGiveUp() {
+  const t = tState();
+  DB.put("meta", idleTimerMeta(t, { todoId: "" }));
+  GUARD.release();
+  document.body.classList.remove("zen");
+  render();
+  toast("已放弃本次专注");
+}
+/* 放弃按钮长按 3 秒：pointerdown 开始 3s 计时（按钮填充层同步铺满），松开 / 打断取消；
+   长按成功后的合成 click 用 giveUpFired 时间戳拦截，快速单击给提示但不放弃 */
+let giveUpHold = null;
+let giveUpFired = 0;
+function giveUpHoldAbort() {
+  if (!giveUpHold) return;
+  clearTimeout(giveUpHold.timer);
+  giveUpHold.btn.classList.remove("holding");
+  giveUpHold = null;
+}
+document.addEventListener("pointerdown", e => {
+  const el = e.target && e.target.closest ? e.target.closest('[data-act="giveUp"]') : null;
+  if (!el || giveUpHold) return;
+  giveUpHold = { btn: el, timer: 0 };
+  el.classList.add("holding");
+  HAPTIC.vibrate(30);
+  giveUpHold.timer = setTimeout(() => {
+    giveUpHoldAbort();
+    giveUpFired = Date.now();
+    HAPTIC.vibrate([40, 60, 40]);
+    doFocusGiveUp();
+  }, 3000);
+});
+document.addEventListener("pointerup", () => giveUpHoldAbort());
+document.addEventListener("pointercancel", () => giveUpHoldAbort());
+document.addEventListener("contextmenu", e => { if (e.target && e.target.closest && e.target.closest('[data-act="giveUp"]')) e.preventDefault(); });
 function tDur(t) {
   if (t.mode === "custom") return customMinOf(t) * 60000;
   const m = MODES.find(x => x[0] === (t.mode || "p25")); return m ? m[2] * 60000 : 0;
@@ -5079,7 +5119,7 @@ function vFocus() {
     (todo ? '<div class="task">' + esc(todo.title) + '</div>' : "") +
     '<div class="subj-pick zen-hide" style="width:min(420px,100%)">' + SK.map(s => '<button class="c-' + s + (t.subj === s ? " on" : "") + '" data-act="tmSubj" data-s="' + s + '"' + (started ? " disabled" : "") + ">" + SUBJ[s].name + "</button>").join("") + "</div>" +
     '<div class="pomo" id="pomoBox">' + pomoSVG(t) + "</div>" +
-    '<div class="ctrl">' + (started ? '<div><button class="cbtn" data-act="tmReset" aria-label="放弃">' + ico("x", 2.2) + '</button><div class="clabel">放弃</div></div>' : "") +
+    '<div class="ctrl">' + (started ? '<div><button class="cbtn giveup" data-act="giveUp" aria-label="长按 3 秒放弃"><span class="gu-fill"></span>' + ico("x", 2.2) + '</button><div class="clabel">长按放弃</div></div>' : "") +
       '<div><button class="cbtn main" data-act="' + (t.running ? "tmPause" : "tmStart") + '" aria-label="' + (t.running ? "暂停" : "开始") + '">' + ico(t.running ? "pause" : "play") + '</button><div class="clabel">' + (t.running ? "暂停" : started ? "继续" : "开始") + "</div></div>" +
       (started ? '<div><button class="cbtn" data-act="tmStop" aria-label="完成并保存">' + ico("check", 2.4) + '</button><div class="clabel">完成</div></div>' : "") +
       '<div><button class="cbtn" data-act="zen" aria-label="沉浸模式">' + ico("zen") + '</button><div class="clabel">' + (document.body.classList.contains("zen") ? "退出沉浸" : "沉浸") + "</div></div></div>" +
@@ -8415,7 +8455,8 @@ document.addEventListener("click", async e => {
     case "tmPause": { const t = tState(); t.acc = tElapsed(t); t.running = false; DB.put("meta", { ...t, id: "timer" }); GUARD.release(); render(); break; }
     case "tmStop": { const t = tState(); const min = Math.round(tElapsed(t) / 60000); GUARD.release(); if (min >= 1) { saveSession(t, min); burst(innerWidth / 2, innerHeight / 2, 24); toast("已记录 " + fmtMin(min) + "（" + hmOf(Date.now()) + " 结束）· 休息一下吧"); } else toast("不足 1 分钟，没有保存");
       DB.put("meta", idleTimerMeta(t)); document.body.classList.remove("zen"); render(); break; }
-    case "tmReset": { const t = tState(); GUARD.release(); DB.put("meta", idleTimerMeta(t, { todoId: "" })); document.body.classList.remove("zen"); render(); break; }
+    case "tmReset": { doFocusGiveUp(); break; }
+    case "giveUp": { if (Date.now() - giveUpFired < 800) break; toast("长按 3 秒才能放弃"); break; }
     case "zen": document.body.classList.toggle("zen"); render(); break;
     case "restStart": { unlockAudio(); beginRest(+el.dataset.m || REST_DEFAULT_MIN, { manual: true }); document.body.classList.remove("zen"); render(); toast("休息 " + restState().minutes + " 分钟开始，到点会响铃提醒"); break; }
     case "restExtend": {
